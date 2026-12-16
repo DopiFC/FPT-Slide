@@ -1,0 +1,267 @@
+import React from 'react';
+import type { ImageAssetKey, SlideData, SlideImageSlot } from '../../types/presentation';
+import { AnimatedNumber } from '../AnimatedNumber';
+import { DraggableResizableBox, EditableText, useCanvasEditor } from '../CanvasEditorContext';
+import { EditableImageFrame } from '../EditableImageFrame';
+
+const ACCENT_TOP_BAR = {
+  blue: 'bg-[#0066B3]',
+  orange: 'bg-[#F37021]',
+  green: 'bg-[#0DB14B]',
+};
+
+const ACCENT_TEXT = {
+  blue: 'text-[#0066B3]',
+  orange: 'text-[#F37021]',
+  green: 'text-[#0DB14B]',
+};
+
+interface GalleryLayoutProps {
+  slide: SlideData;
+  customImages: Partial<Record<ImageAssetKey, string>>;
+  onReplaceImage: (key: ImageAssetKey, dataUrl: string) => void;
+  onResetImage: (key: ImageAssetKey) => void;
+}
+
+export const BentoGalleryLayout: React.FC<GalleryLayoutProps> = ({
+  slide,
+  customImages,
+  onReplaceImage,
+  onResetImage,
+}) => {
+  const ctx = useCanvasEditor();
+  const bento = slide.bento;
+  if (!bento) return null;
+
+  const updateImageSlot = (idx: number, patch: Partial<SlideImageSlot>) => {
+    if (!ctx) return;
+    const images = bento.images.map((img, i) => (i === idx ? { ...img, ...patch } : img));
+    ctx.onUpdateSlide({ ...slide, bento: { ...bento, images } });
+  };
+
+  return (
+    <div className="h-full flex flex-col justify-between gap-5">
+      <div className="stagger-1">
+        <EditableText
+          as="p"
+          styleKey="kicker"
+          value={slide.kicker}
+          onCommit={(kicker) => ctx?.onUpdateSlide({ ...slide, kicker })}
+          className="text-sm font-semibold text-[#0066B3] mb-1.5"
+        />
+        <EditableText
+          as="h2"
+          styleKey="title"
+          value={slide.title}
+          onCommit={(title) => ctx?.onUpdateSlide({ ...slide, title })}
+          className="font-display font-extrabold text-3xl lg:text-[38px] leading-[1.16] text-[#061B3A]"
+        />
+        {slide.subtitle && (
+          <EditableText
+            as="p"
+            styleKey="subtitle"
+            value={slide.subtitle}
+            onCommit={(subtitle) => ctx?.onUpdateSlide({ ...slide, subtitle })}
+            className="mt-2 text-lg text-slate-600 leading-relaxed"
+          />
+        )}
+      </div>
+
+      {/* Bento Grid: 2–3 Editorial FPT Photos + 3 Metric/Narrative Cards */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch stagger-2">
+        <div className="lg:col-span-7 grid grid-cols-2 grid-rows-[1.25fr_1fr] gap-3.5 h-full min-h-0">
+          {bento.images[0] && (
+            <DraggableResizableBox blockId="bento-img-0" label="Ảnh Bento chính" className="col-span-2 row-span-1 h-full min-h-0">
+              <EditableImageFrame
+                imageKey={bento.images[0].imageKey}
+                customUrl={bento.images[0].customUrl ?? customImages[bento.images[0].imageKey]}
+                caption={bento.images[0].caption}
+                fit={bento.images[0].fit}
+                compact
+                onReplaceImage={(k, url) => {
+                  onReplaceImage(k, url);
+                  updateImageSlot(0, { customUrl: url });
+                }}
+                onResetImage={(k) => {
+                  onResetImage(k);
+                  updateImageSlot(0, { customUrl: undefined });
+                }}
+                onChangeFit={(fit) => updateImageSlot(0, { fit })}
+                onChangeAssetKey={(imageKey) => updateImageSlot(0, { imageKey, customUrl: undefined })}
+              />
+            </DraggableResizableBox>
+          )}
+
+          {bento.images.slice(1, 3).map((slot, i) => (
+            <DraggableResizableBox
+              key={slot.id}
+              blockId={`bento-img-${i + 1}`}
+              label={`Ảnh Bento ${i + 2}`}
+              className="col-span-1 row-span-1 h-full min-h-0"
+            >
+              <EditableImageFrame
+                imageKey={slot.imageKey}
+                customUrl={slot.customUrl ?? customImages[slot.imageKey]}
+                caption={slot.caption}
+                fit={slot.fit}
+                compact
+                onReplaceImage={(k, url) => {
+                  onReplaceImage(k, url);
+                  updateImageSlot(i + 1, { customUrl: url });
+                }}
+                onResetImage={(k) => {
+                  onResetImage(k);
+                  updateImageSlot(i + 1, { customUrl: undefined });
+                }}
+                onChangeFit={(fit) => updateImageSlot(i + 1, { fit })}
+                onChangeAssetKey={(imageKey) =>
+                  updateImageSlot(i + 1, { imageKey, customUrl: undefined })
+                }
+              />
+            </DraggableResizableBox>
+          ))}
+        </div>
+
+        <div className="lg:col-span-5 flex flex-col justify-between gap-3 h-full min-h-0">
+          {bento.cards.map((card, idx) => (
+            <DraggableResizableBox
+              key={`${card.title}-${idx}`}
+              blockId={`bento-card-${idx}`}
+              label={`Thẻ Bento ${idx + 1}`}
+              className="flex-1 min-h-0"
+            >
+              <div className="h-full rounded-2xl bg-white border border-[#E2E8F0] shadow-xs overflow-hidden flex flex-col">
+                <div className={`h-1.5 w-full shrink-0 ${ACCENT_TOP_BAR[card.accent]}`} />
+                <div className="p-4 flex-1 flex flex-col justify-center min-h-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <EditableText
+                      as="h3"
+                      styleKey={`bento-title-${idx}`}
+                      value={card.title}
+                      onCommit={(title) => {
+                        const cards = bento.cards.map((c, i) => (i === idx ? { ...c, title } : c));
+                        ctx?.onUpdateSlide({ ...slide, bento: { ...bento, cards } });
+                      }}
+                      className="font-display font-bold text-base text-[#061B3A]"
+                    />
+                    {card.metric && (
+                      <span
+                        className={`font-mono font-extrabold text-lg tabular-nums shrink-0 ${ACCENT_TEXT[card.accent]}`}
+                      >
+                        <AnimatedNumber value={card.metric} delayMs={idx * 90} />
+                      </span>
+                    )}
+                  </div>
+                  <EditableText
+                    as="p"
+                    styleKey={`bento-text-${idx}`}
+                    value={card.text}
+                    onCommit={(text) => {
+                      const cards = bento.cards.map((c, i) => (i === idx ? { ...c, text } : c));
+                      ctx?.onUpdateSlide({ ...slide, bento: { ...bento, cards } });
+                    }}
+                    className="mt-1.5 text-sm text-slate-600 leading-relaxed line-clamp-3"
+                  />
+                </div>
+              </div>
+            </DraggableResizableBox>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const PhotoShowcaseLayout: React.FC<GalleryLayoutProps> = ({
+  slide,
+  customImages,
+  onReplaceImage,
+  onResetImage,
+}) => {
+  const ctx = useCanvasEditor();
+  const showcase = slide.photoShowcase;
+  if (!showcase) return null;
+
+  const updateImageSlot = (idx: number, patch: Partial<SlideImageSlot>) => {
+    if (!ctx) return;
+    const images = showcase.images.map((img, i) => (i === idx ? { ...img, ...patch } : img));
+    ctx.onUpdateSlide({ ...slide, photoShowcase: { ...showcase, images } });
+  };
+
+  return (
+    <div className="h-full flex flex-col justify-between gap-5">
+      <div className="stagger-1">
+        <EditableText
+          as="p"
+          styleKey="kicker"
+          value={slide.kicker}
+          onCommit={(kicker) => ctx?.onUpdateSlide({ ...slide, kicker })}
+          className="text-sm font-semibold text-[#0066B3] mb-1.5"
+        />
+        <EditableText
+          as="h2"
+          styleKey="title"
+          value={slide.title}
+          onCommit={(title) => ctx?.onUpdateSlide({ ...slide, title })}
+          className="font-display font-extrabold text-3xl lg:text-[38px] leading-[1.16] text-[#061B3A]"
+        />
+        {slide.subtitle && (
+          <EditableText
+            as="p"
+            styleKey="subtitle"
+            value={slide.subtitle}
+            onCommit={(subtitle) => ctx?.onUpdateSlide({ ...slide, subtitle })}
+            className="mt-2 text-lg text-slate-600 leading-relaxed"
+          />
+        )}
+      </div>
+
+      {/* 4-Photo Gallery Grid */}
+      <div className="flex-1 min-h-0 grid grid-cols-2 lg:grid-cols-4 gap-4 stagger-2">
+        {showcase.images.slice(0, 4).map((slot, idx) => (
+          <DraggableResizableBox
+            key={slot.id}
+            blockId={`showcase-img-${idx}`}
+            label={`Ảnh bộ sưu tập ${idx + 1}`}
+            className="h-full"
+          >
+            <EditableImageFrame
+              imageKey={slot.imageKey}
+              customUrl={slot.customUrl ?? customImages[slot.imageKey]}
+              caption={slot.caption}
+              fit={slot.fit}
+              onReplaceImage={(k, url) => {
+                onReplaceImage(k, url);
+                updateImageSlot(idx, { customUrl: url });
+              }}
+              onResetImage={(k) => {
+                onResetImage(k);
+                updateImageSlot(idx, { customUrl: undefined });
+              }}
+              onChangeFit={(fit) => updateImageSlot(idx, { fit })}
+              onChangeAssetKey={(imageKey) =>
+                updateImageSlot(idx, { imageKey, customUrl: undefined })
+              }
+            />
+          </DraggableResizableBox>
+        ))}
+      </div>
+
+      {/* Bottom 3 Highlights */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 stagger-3">
+        {showcase.highlights.map((h, idx) => (
+          <div
+            key={`${h.label}-${idx}`}
+            className="rounded-2xl bg-white border border-[#E2E8F0] shadow-xs overflow-hidden"
+          >
+            <div className={`h-1 w-full ${ACCENT_TOP_BAR[h.accent]}`} />
+            <div className="p-4">
+              <p className={`text-sm font-bold ${ACCENT_TEXT[h.accent]}`}>{h.label}</p>
+              <p className="mt-1 text-sm text-slate-600 leading-snug">{h.text}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

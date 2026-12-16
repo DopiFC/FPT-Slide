@@ -1,0 +1,252 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  GripVertical,
+  Image as ImageIcon,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import type { SlideData, SlideLayout } from '../types/presentation';
+import { getSlideVisualImages } from '../data/assets';
+
+interface SlideSorterSidebarProps {
+  slides: SlideData[];
+  currentIndex: number;
+  onSelectSlide: (index: number) => void;
+  onReorderSlides: (fromIndex: number, toIndex: number) => void;
+  onAddSlideAfter: (index: number) => void;
+  onDuplicateSlide: (index: number) => void;
+  onDeleteSlide: (index: number) => void;
+}
+
+const LAYOUT_SHORT_LABELS: Record<SlideLayout, string> = {
+  cover: 'Trang bìa',
+  'section-divider': 'Mở chương',
+  'big-kpi': 'KPI + Ảnh',
+  'split-image': 'Ảnh – Chữ',
+  'interactive-tabs': 'Tab + Ảnh',
+  'process-timeline': 'Timeline',
+  'data-chart': 'Biểu đồ',
+  'comparison-grid': 'So sánh',
+  'ecosystem-matrix': 'Bảng ma trận',
+  'audience-quiz': 'Quiz',
+  quote: 'Trích dẫn',
+  'bento-gallery': 'Bento Ảnh',
+  'photo-showcase': '4 Ảnh',
+  'closing-qa': 'Tổng kết',
+};
+
+export const SlideSorterSidebar: React.FC<SlideSorterSidebarProps> = ({
+  slides,
+  currentIndex,
+  onSelectSlide,
+  onReorderSlides,
+  onAddSlideAfter,
+  onDuplicateSlide,
+  onDeleteSlide,
+}) => {
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null);
+  const activeCardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    activeCardRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [currentIndex]);
+
+  return (
+    <aside
+      aria-label="Danh sách và sắp xếp thứ tự slide"
+      data-testid="slide-sorter-sidebar"
+      className="w-[236px] shrink-0 bg-white border-r border-[#E2E8F0] flex flex-col h-full overflow-hidden"
+    >
+      {/* Sidebar Header */}
+      <div className="px-3 py-2.5 border-b border-[#E2E8F0] bg-[#F4F6F9] flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <p className="text-xs font-bold text-[#061B3A]">Danh sách Slide</p>
+          <p className="text-[11px] font-mono text-slate-500 tabular-nums">
+            {slides.length} slides · Kéo để sắp xếp
+          </p>
+        </div>
+        <button
+          type="button"
+          data-testid="add-slide-btn"
+          onClick={() => onAddSlideAfter(currentIndex)}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0066B3] hover:bg-[#005291] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>Thêm</span>
+        </button>
+      </div>
+
+      {/* Scrollable Slide Thumbnails */}
+      <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
+        {slides.map((s, idx) => {
+          const isActive = idx === currentIndex;
+          const isDark = s.theme === 'dark';
+          const isDropTarget = dropTargetIndex === idx && dragIndex !== null && dragIndex !== idx;
+          const imageCount = getSlideVisualImages(s).length;
+
+          return (
+            <div
+              key={`${s.id}-${idx}`}
+              ref={isActive ? activeCardRef : undefined}
+              draggable
+              data-testid={`sidebar-slide-item-${idx}`}
+              onDragStart={(e) => {
+                setDragIndex(idx);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', String(idx));
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (dropTargetIndex !== idx) setDropTargetIndex(idx);
+              }}
+              onDragLeave={() => {
+                if (dropTargetIndex === idx) setDropTargetIndex(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const from = dragIndex ?? Number.parseInt(e.dataTransfer.getData('text/plain'), 10);
+                if (!Number.isNaN(from) && from !== idx) {
+                  onReorderSlides(from, idx);
+                }
+                setDragIndex(null);
+                setDropTargetIndex(null);
+              }}
+              onDragEnd={() => {
+                setDragIndex(null);
+                setDropTargetIndex(null);
+              }}
+              className={`group rounded-xl border transition-all select-none ${
+                isDropTarget
+                  ? 'border-[#F37021] ring-2 ring-[#F37021]/30'
+                  : isActive
+                    ? 'border-[#0066B3] bg-[#0066B3]/[0.04] ring-1 ring-[#0066B3]/30'
+                    : 'border-[#E2E8F0] bg-white hover:border-slate-300'
+              } ${dragIndex === idx ? 'opacity-50' : 'opacity-100'}`}
+            >
+              {/* Clickable Mini Slide Preview */}
+              <button
+                type="button"
+                onClick={() => onSelectSlide(idx)}
+                className="w-full text-left p-2 cursor-pointer"
+              >
+                <div className="flex items-start gap-2">
+                  <div className="flex flex-col items-center gap-1 pt-0.5 shrink-0 text-slate-400">
+                    <GripVertical className="w-3.5 h-3.5 cursor-grab" />
+                    <span
+                      className={`font-mono text-[11px] font-bold tabular-nums ${
+                        isActive ? 'text-[#0066B3]' : 'text-slate-500'
+                      }`}
+                    >
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                  </div>
+
+                  {/* Mini 16:9 visual card preview */}
+                  <div
+                    className={`flex-1 min-w-0 rounded-lg border overflow-hidden ${
+                      isDark
+                        ? 'bg-[#061B3A] border-[#1E3A5F] text-white'
+                        : s.theme === 'muted'
+                          ? 'bg-[#F4F6F9] border-[#E2E8F0] text-[#061B3A]'
+                          : 'bg-white border-[#E2E8F0] text-[#061B3A]'
+                    }`}
+                  >
+                    <div
+                      className="h-1 w-full"
+                      style={{
+                        background:
+                          s.chapterNumber % 3 === 1
+                            ? '#0066B3'
+                            : s.chapterNumber % 3 === 2
+                              ? '#F37021'
+                              : '#0DB14B',
+                      }}
+                    />
+                    <div className="p-2">
+                      <p
+                        className={`text-[11px] font-bold leading-snug line-clamp-2 ${
+                          isDark ? 'text-white' : 'text-[#061B3A]'
+                        }`}
+                      >
+                        {s.title}
+                      </p>
+                      <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
+                        <span
+                          className={`font-semibold truncate ${
+                            isDark ? 'text-[#FF9859]' : 'text-[#0066B3]'
+                          }`}
+                        >
+                          {LAYOUT_SHORT_LABELS[s.layout]}
+                        </span>
+                        {imageCount > 0 && (
+                          <span
+                            className={`inline-flex items-center gap-0.5 font-mono shrink-0 ${
+                              isDark ? 'text-white/60' : 'text-slate-400'
+                            }`}
+                          >
+                            <ImageIcon className="w-2.5 h-2.5" />
+                            {imageCount}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </button>
+
+              {/* Quick Row Actions (Move Up/Down, Duplicate, Delete) */}
+              <div className="px-2 pb-1.5 flex items-center justify-end gap-1 border-t border-slate-100 pt-1">
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => onReorderSlides(idx, idx - 1)}
+                  title="Đưa lên trên"
+                  aria-label={`Đưa slide ${idx + 1} lên trên`}
+                  className="p-1 rounded hover:bg-slate-100 text-slate-500 disabled:opacity-30 cursor-pointer"
+                >
+                  <ArrowUp className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === slides.length - 1}
+                  onClick={() => onReorderSlides(idx, idx + 1)}
+                  title="Đưa xuống dưới"
+                  aria-label={`Đưa slide ${idx + 1} xuống dưới`}
+                  className="p-1 rounded hover:bg-slate-100 text-slate-500 disabled:opacity-30 cursor-pointer"
+                >
+                  <ArrowDown className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  data-testid={`duplicate-slide-btn-${idx}`}
+                  onClick={() => onDuplicateSlide(idx)}
+                  title="Nhân bản slide này"
+                  aria-label={`Nhân bản slide ${idx + 1}`}
+                  className="p-1 rounded hover:bg-[#0066B3]/10 text-slate-500 hover:text-[#0066B3] cursor-pointer"
+                >
+                  <Copy className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  data-testid={`delete-slide-btn-${idx}`}
+                  disabled={slides.length <= 1}
+                  onClick={() => onDeleteSlide(idx)}
+                  title="Xóa slide này"
+                  aria-label={`Xóa slide ${idx + 1}`}
+                  className="p-1 rounded hover:bg-red-50 text-slate-500 hover:text-red-600 disabled:opacity-30 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </aside>
+  );
+};

@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "PresentationDeck": {
+      "title": "PresentationDeck",
+      "description": "Metadata chung của bộ slide trình chiếu Tập đoàn FPT (tiêu đề, logo tùy chỉnh, ảnh tùy chỉnh và thứ tự các slide).",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Tiêu đề bộ trình chiếu",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "logoUrl": {
+          "type": "string",
+          "description": "URL hoặc Data URL của Logo FPT tùy chỉnh (chuỗi rỗng nếu dùng logo chuẩn)",
+          "maxLength": 350000
+        },
+        "customImages": {
+          "type": "object",
+          "description": "Bản đồ ảnh tùy chỉnh theo ImageAssetKey"
+        },
+        "slideOrder": {
+          "type": "array",
+          "description": "Danh sách thứ tự ID (chuỗi số) của các slide trong bộ trình chiếu"
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Cờ công khai cho phép người có link xem và trình chiếu"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm cập nhật gần nhất theo serverTimestamp"
+        },
+        "updatedBy": {
+          "type": "string",
+          "format": "email",
+          "description": "Email người cập nhật gần nhất",
+          "maxLength": 160
+        }
+      },
+      "required": ["title", "logoUrl", "customImages", "slideOrder", "isPublic", "updatedAt", "updatedBy"]
+    },
+    "PresentationSlide": {
+      "title": "PresentationSlide",
+      "description": "Nội dung chi tiết từng slide tách riêng thành 1 document để cộng tác không xung đột và tối ưu dung lượng.",
+      "type": "object",
+      "properties": {
+        "slideId": {
+          "type": "string",
+          "description": "Định danh chuỗi khớp với document ID của slide",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "deckId": {
+          "type": "string",
+          "description": "ID bộ trình chiếu cha (fpt-deck)",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "data": {
+          "type": "object",
+          "description": "Đối tượng SlideData dạng native Map (layout, title, charts, table, blocks, speakerNotes...)"
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Cờ công khai cho phép người xem đồng bộ realtime"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm cập nhật slide theo serverTimestamp"
+        },
+        "updatedBy": {
+          "type": "string",
+          "format": "email",
+          "description": "Email người chỉnh sửa slide gần nhất",
+          "maxLength": 160
+        }
+      },
+      "required": ["slideId", "deckId", "data", "isPublic", "updatedAt", "updatedBy"]
+    },
+    "AllowedEditor": {
+      "title": "AllowedEditor",
+      "description": "Danh sách tài khoản cộng tác viên được Admin cố định cấp quyền chỉnh sửa chung (qua Google Email hoặc User/Password do Admin cấp).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email chuẩn hóa viết thường khớp với document ID (user ngắn tự quy đổi sang user@fpt-deck.app)",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "username": {
+          "type": "string",
+          "description": "Tên đăng nhập ngắn do Admin cấp (chuỗi rỗng nếu cấp qua Google Email)",
+          "maxLength": 64
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Tên hiển thị của cộng tác viên",
+          "maxLength": 120
+        },
+        "authMethod": {
+          "type": "string",
+          "enum": ["google", "password"],
+          "description": "Phương thức đăng nhập được Admin cấp phép"
+        },
+        "provisionedUid": {
+          "type": "string",
+          "description": "Firebase Auth UID do Admin tạo (bắt buộc khi authMethod là password để chống giả mạo)",
+          "maxLength": 128
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm Admin cấp quyền theo serverTimestamp"
+        },
+        "addedBy": {
+          "type": "string",
+          "format": "email",
+          "description": "Email của Admin cấp quyền (nhgb2605@gmail.com)",
+          "maxLength": 160
+        }
+      },
+      "required": ["email", "username", "displayName", "authMethod", "provisionedUid", "addedAt", "addedBy"]
+    },
+    "CollaboratorPresence": {
+      "title": "CollaboratorPresence",
+      "description": "Trạng thái trực tuyến và slide hiện tại của Admin/Cộng tác viên đang mở ứng dụng.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID khớp với document ID",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "deckId": {
+          "type": "string",
+          "description": "ID bộ trình chiếu cha (fpt-deck)",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email của cộng tác viên",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Tên hiển thị Google của cộng tác viên",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Ảnh đại diện Google (URL hoặc rỗng)",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "editor"],
+          "description": "Vai trò đã xác thực"
+        },
+        "currentSlideId": {
+          "type": "number",
+          "description": "ID của slide đang xem hoặc chỉnh sửa"
+        },
+        "isEditing": {
+          "type": "boolean",
+          "description": "Đang bật chế độ Chỉnh sửa hay Trình chiếu"
+        },
+        "lastActive": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm hoạt động gần nhất theo serverTimestamp"
+        }
+      },
+      "required": ["uid", "deckId", "email", "displayName", "photoURL", "role", "currentSlideId", "isEditing", "lastActive"]
+    }
+  },
+  "firestore": {
+    "/presentations/{deckId}": {
+      "schema": {
+        "$ref": "#/entities/PresentationDeck"
+      },
+      "description": "Metadata của bộ trình chiếu (mặc định presentations/fpt-deck). Công khai cho người có link xem, chỉ Admin và AllowedEditor được ghi."
+    },
+    "/presentations/{deckId}/slides/{slideId}": {
+      "schema": {
+        "$ref": "#/entities/PresentationSlide"
+      },
+      "description": "Mỗi slide là 1 document độc lập để chỉnh sửa đồng thời không ghi đè lẫn nhau. Công khai cho người xem, chỉ Admin và AllowedEditor được ghi."
+    },
+    "/allowed_editors/{email}": {
+      "schema": {
+        "$ref": "#/entities/AllowedEditor"
+      },
+      "description": "Danh sách email được cấp quyền chỉnh sửa. Chỉ Admin được liệt kê/thêm/xóa; người dùng đăng nhập chỉ được get đúng document khớp email của chính mình."
+    },
+    "/presentations/{deckId}/presence/{uid}": {
+      "schema": {
+        "$ref": "#/entities/CollaboratorPresence"
+      },
+      "description": "Trạng thái cộng tác viên trực tuyến. Chỉ Admin và AllowedEditor được đọc danh sách để bảo vệ PII; mỗi cộng tác viên chỉ được ghi/xóa document khớp UID của mình."
+    }
+  }
+}

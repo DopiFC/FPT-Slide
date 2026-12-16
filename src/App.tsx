@@ -1,0 +1,829 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { slidesData } from './data/slidesData';
+import type {
+  ImageAssetKey,
+  SlideData,
+  SlideLayout,
+  TransitionMode,
+} from './types/presentation';
+import {
+  clampSlideIndex,
+  mergeSlidesWithOverrides,
+  SLIDES_STORAGE_KEY,
+  TOTAL_DURATION_SECONDS,
+} from './utils/presentation';
+import {
+  convertSlideToLayout,
+  createFreeformBlock,
+  createNewSlideAfter,
+  deleteSlideAt,
+  duplicateSlideAt,
+  parseProjectState,
+  PROJECT_STORAGE_KEY,
+  reorderSlides,
+  serializeProjectState,
+} from './utils/editorHelpers';
+import { triggerBlobDownload } from './utils/exportPptx';
+import { useCollaborativeDeck } from './firebase/useCollaborativeDeck';
+import { SlideRenderer } from './components/SlideRenderer';
+import { EditorWorkspaceBars } from './components/EditorWorkspaceBars';
+import { SlideSorterSidebar } from './components/SlideSorterSidebar';
+import { PresenterToolbar } from './components/PresenterToolbar';
+import { GridOverviewModal } from './components/GridOverviewModal';
+import { SpeakerNotesDrawer } from './components/SpeakerNotesDrawer';
+import { SlideEditorDrawer } from './components/SlideEditorDrawer';
+import { ExportModal } from './components/ExportModal';
+import { SharePermissionsModal } from './components/SharePermissionsModal';
+import { LoginModal } from './components/LoginModal';
+
+interface InitialProject {
+  slides: SlideData[];
+  customLogoUrl: string | null;
+  customImages: Partial<Record<ImageAssetKey, string>>;
+}
+
+function loadInitialProject(): InitialProject {
+  if (typeof window === 'undefined') {
+    return { slides: slidesData, customLogoUrl: null, customImages: {} };
+  }
+  try {
+    const rawV2 = window.localStorage.getItem(PROJECT_STORAGE_KEY);
+    if (rawV2) {
+      const parsed = parseProjectState(rawV2, slidesData);
+      if (parsed) return parsed;
+    }
+    const rawLegacy = window.localStorage.getItem(SLIDES_STORAGE_KEY);
+    if (rawLegacy) {
+      const parsed = parseProjectState(rawLegacy, slidesData);
+      if (parsed) return parsed;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return { slides: slidesData, customLogoUrl: null, customImages: {} };
+}
+
+function getInitialSlideIndex(total: number): number {
+  if (typeof window === 'undefined') return 0;
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('slide');
+  if (!raw) return 0;
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed)) return 0;
+  return clampSlideIndex(parsed - 1, total);
+}
+
+export default function App() {
+  const initialProject = useMemo(loadInitialProject, []);
+
+  const [slides, setSlides] = useState<SlideData[]>(initialProject.slides);
+  const [customLogoUrl, setCustomLogoUrl] = useState<string | null>(
+    initialProject.customLogoUrl
+  );
+  const [customImages, setCustomImages] = useState<Partial<Record<ImageAssetKey, string>>>(
+    initialProject.customImages
+  );
+
+  const [currentIndex, setCurrentIndex] = useState<number>(() =>
+    getInitialSlideIndex(initialProject.slides.length)
+  );
+  const [direction, setDirection] = useState<'next' | 'prev'>('next');
+  const [transitionMode, setTransitionMode] = useState<TransitionMode>('slide');
+
+  // Visual Edit Mode vs Present Mode + Drawers/Modals
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [activeStyleKey, setActiveStyleKey] = useState<string | null>(null);
+  const [isGridOpen, setIsGridOpen] = useState(false);
+  const [isNotesOpen, setIsNotesOpen] = useState(false);
+  const [isEditorDrawerOpen, setIsEditorDrawerOpen] = useState(false);
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const statusTimerRef = useRef<number | null>(null);
+  const isFirstRenderRef = useRef(true);
+  const slidesRef = useRef(slides);
+  slidesRef.current = slides;
+  const logoRef = useRef(customLogoUrl);
+  logoRef.current = customLogoUrl;
+  const imagesRef = useRef(customImages);
+  imagesRef.current = customImages;
+
+  const flashStatus = useCallback((msg: string) => {
+    setStatusMessage(msg);
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    statusTimerRef.current = window.setTimeout(() => {
+      setStatusMessage(null);
+    }, 3200);
+  }, []);
+
+  const currentSlide = slides[currentIndex] ?? slides[0];
+
+  const handleCloudStateApplied = useCallback(
+    (payload: {
+      slides: SlideData[];
+      customLogoUrl: string | null;
+      customImages: Partial<Record<ImageAssetKey, string>>;
+    }) => {
+      setSlides(payload.slides);
+      setCustomLogoUrl(payload.customLogoUrl);
+      setCustomImages(payload.customImages);
+    },
+    []
+  );
+
+  // Firebase Auth + 3-Tier RBAC + Realtime Per-Slide Cloud Sync + Presence UI
+  const collab = useCollaborativeDeck({
+    defaultSlides: slidesData,
+    currentSlideId: currentSlide.id,
+    isEditMode,
+    onCloudStateApplied: handleCloudStateApplied,
+    onStatusFlash: flashStatus,
+  });
+
+  const { canEdit, isAdmin } = collab;
+
+  // Khóa cứng Edit Mode, Drawer sửa và Modal phân quyền ngay lập tức nếu mất quyền
+  useEffect(() => {
+    if (!canEdit) {
+      setIsEditMode(false);
+      setIsEditorDrawerOpen(false);
+      setActiveStyleKey(null);
+    }
+    if (!isAdmin) {
+      setIsShareModalOpen(false);
+    }
+  }, [canEdit, isAdmin]);
+
+  // Auto-save local cache (chỉ phục vụ xem offline hoặc chế độ demo; khi Cloud hoạt động, Cloud là nguồn sự thật)
+  useEffect(() => {
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false;
+      return;
+    }
+    try {
+      const payload = serializeProjectState({
+        slides,
+        customLogoUrl,
+        customImages,
+      });
+      window.localStorage.setItem(PROJECT_STORAGE_KEY, payload);
+    } catch {
+      // Ignore quota / private browsing errors
+    }
+  }, [slides, customLogoUrl, customImages]);
+
+  // Keep currentIndex valid if slides are deleted or synced
+  useEffect(() => {
+    setCurrentIndex((prev) => clampSlideIndex(prev, slides.length));
+  }, [slides.length]);
+
+  useEffect(() => {
+    setActiveStyleKey(null);
+  }, [currentIndex]);
+
+  // 90-minute presenter countdown timer
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(TOTAL_DURATION_SECONDS);
+  const [isTimerRunning, setIsTimerRunning] = useState<boolean>(false);
+
+  const goToSlide = useCallback(
+    (targetIndex: number) => {
+      const clamped = clampSlideIndex(targetIndex, slides.length);
+      setDirection(clamped >= currentIndex ? 'next' : 'prev');
+      setCurrentIndex(clamped);
+    },
+    [currentIndex, slides.length]
+  );
+
+  const handleNext = useCallback(() => {
+    setDirection('next');
+    setCurrentIndex((prev) => clampSlideIndex(prev + 1, slides.length));
+  }, [slides.length]);
+
+  const handlePrev = useCallback(() => {
+    setDirection('prev');
+    setCurrentIndex((prev) => clampSlideIndex(prev - 1, slides.length));
+  }, [slides.length]);
+
+  const toggleNotes = useCallback(() => {
+    setIsNotesOpen((open) => {
+      if (!open) setIsEditorDrawerOpen(false);
+      return !open;
+    });
+  }, []);
+
+  const toggleEditMode = useCallback(() => {
+    if (!canEdit) return;
+    setIsEditMode((edit) => {
+      if (edit) setIsEditorDrawerOpen(false);
+      return !edit;
+    });
+  }, [canEdit]);
+
+  const toggleEditorDrawer = useCallback(() => {
+    if (!canEdit) return;
+    setIsEditorDrawerOpen((open) => {
+      if (!open) setIsNotesOpen(false);
+      return !open;
+    });
+  }, [canEdit]);
+
+  const toggleFullscreen = useCallback(() => {
+    if (typeof document === 'undefined') return;
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isTimerRunning) return;
+    const id = window.setInterval(() => {
+      setRemainingSeconds((sec) => (sec > 0 ? sec - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isTimerRunning]);
+
+  // Keyboard shortcuts (bỏ qua phím E hoàn toàn nếu là Khách xem)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          Boolean(target.closest('[contenteditable="true"]')));
+
+      if (isTyping) {
+        if (e.key === 'Escape') {
+          (document.activeElement as HTMLElement | null)?.blur?.();
+        }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (isLoginModalOpen) setIsLoginModalOpen(false);
+        else if (isShareModalOpen) setIsShareModalOpen(false);
+        else if (isExportOpen) setIsExportOpen(false);
+        else if (isGridOpen) setIsGridOpen(false);
+        else if (isEditorDrawerOpen) setIsEditorDrawerOpen(false);
+        else if (isNotesOpen) setIsNotesOpen(false);
+        return;
+      }
+
+      if (isLoginModalOpen || isShareModalOpen) return;
+
+      if (e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        setIsExportOpen((open) => !open);
+        return;
+      }
+
+      if (isExportOpen) return;
+
+      if (e.key === 'g' || e.key === 'G') {
+        e.preventDefault();
+        setIsGridOpen((open) => !open);
+        return;
+      }
+
+      if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        toggleNotes();
+        return;
+      }
+
+      if (e.key === 'e' || e.key === 'E') {
+        if (!canEdit) return;
+        e.preventDefault();
+        toggleEditMode();
+        return;
+      }
+
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+
+      if (isGridOpen) return;
+
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+        if (e.key === ' ' && target && target.tagName === 'BUTTON') return;
+        e.preventDefault();
+        handleNext();
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        handlePrev();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        goToSlide(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        goToSlide(slides.length - 1);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    canEdit,
+    handleNext,
+    handlePrev,
+    goToSlide,
+    isGridOpen,
+    isExportOpen,
+    isLoginModalOpen,
+    isShareModalOpen,
+    isEditorDrawerOpen,
+    isNotesOpen,
+    slides.length,
+    toggleNotes,
+    toggleEditMode,
+    toggleFullscreen,
+  ]);
+
+  // =========================================================================
+  // Protected Mutation Handlers (Strictly guarded by canEdit + Cloud Sync)
+  // =========================================================================
+
+  const handleUploadLogo = useCallback(
+    (url: string) => {
+      if (!canEdit) return;
+      setCustomLogoUrl(url);
+      void collab.syncDeckStructure({
+        slides: slidesRef.current,
+        logoUrl: url,
+        customImages: imagesRef.current,
+      });
+      flashStatus('Đã cập nhật Logo FPT');
+    },
+    [canEdit, collab, flashStatus]
+  );
+
+  const handleResetLogo = useCallback(() => {
+    if (!canEdit) return;
+    setCustomLogoUrl(null);
+    void collab.syncDeckStructure({
+      slides: slidesRef.current,
+      logoUrl: null,
+      customImages: imagesRef.current,
+    });
+    flashStatus('Đã khôi phục Logo FPT gốc');
+  }, [canEdit, collab, flashStatus]);
+
+  const handleReplaceImage = useCallback(
+    (key: ImageAssetKey, dataUrl: string) => {
+      if (!canEdit) return;
+      const nextImages = { ...imagesRef.current, [key]: dataUrl };
+      setCustomImages(nextImages);
+      void collab.syncDeckStructure({
+        slides: slidesRef.current,
+        logoUrl: logoRef.current,
+        customImages: nextImages,
+      });
+      flashStatus('Đã cập nhật hình ảnh');
+    },
+    [canEdit, collab, flashStatus]
+  );
+
+  const handleResetImage = useCallback(
+    (key: ImageAssetKey) => {
+      if (!canEdit) return;
+      const nextImages = { ...imagesRef.current };
+      delete nextImages[key];
+      setCustomImages(nextImages);
+      void collab.syncDeckStructure({
+        slides: slidesRef.current,
+        logoUrl: logoRef.current,
+        customImages: nextImages,
+      });
+      flashStatus('Đã khôi phục ảnh mặc định');
+    },
+    [canEdit, collab, flashStatus]
+  );
+
+  const handleUpdateSlide = useCallback(
+    (updated: SlideData) => {
+      if (!canEdit) return;
+      const nextSlides = slidesRef.current.map((s) => (s.id === updated.id ? updated : s));
+      setSlides(nextSlides);
+      collab.syncSingleSlide(updated, nextSlides, logoRef.current, imagesRef.current);
+    },
+    [canEdit, collab]
+  );
+
+  const handleResetSlide = useCallback(
+    (slideId: number) => {
+      if (!canEdit) return;
+      const original = slidesData.find((s) => s.id === slideId);
+      if (!original) return;
+      const nextSlides = slidesRef.current.map((s) => (s.id === slideId ? original : s));
+      setSlides(nextSlides);
+      collab.syncSingleSlide(original, nextSlides, logoRef.current, imagesRef.current);
+      flashStatus(`Đã khôi phục Slide ${slideId}`);
+    },
+    [canEdit, collab, flashStatus]
+  );
+
+  const handleResetAllSlides = useCallback(() => {
+    if (!canEdit) return;
+    setSlides(slidesData);
+    setCustomLogoUrl(null);
+    setCustomImages({});
+    setCurrentIndex(0);
+    try {
+      window.localStorage.removeItem(PROJECT_STORAGE_KEY);
+      window.localStorage.removeItem(SLIDES_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    if (isAdmin) {
+      void collab.seedSlidesToCloud(slidesData, null, {});
+    } else {
+      flashStatus('Đã khôi phục 50 slide gốc cục bộ (chỉ Admin được đồng bộ lại toàn bộ Cloud)');
+    }
+  }, [canEdit, isAdmin, collab, flashStatus]);
+
+  const handleReorderSlides = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (!canEdit) return;
+      const nextSlides = reorderSlides(slidesRef.current, fromIndex, toIndex);
+      setSlides(nextSlides);
+      setCurrentIndex((curr) => {
+        if (curr === fromIndex) return toIndex;
+        if (fromIndex < curr && toIndex >= curr) return curr - 1;
+        if (fromIndex > curr && toIndex <= curr) return curr + 1;
+        return curr;
+      });
+      void collab.syncDeckStructure({
+        slides: nextSlides,
+        logoUrl: logoRef.current,
+        customImages: imagesRef.current,
+      });
+      flashStatus('Đã đổi thứ tự slide');
+    },
+    [canEdit, collab, flashStatus]
+  );
+
+  const handleAddSlideAfter = useCallback(
+    (index: number) => {
+      if (!canEdit) return;
+      const nextSlides = createNewSlideAfter(slidesRef.current, index);
+      const created = nextSlides[index + 1];
+      setSlides(nextSlides);
+      setCurrentIndex(index + 1);
+      void collab.syncDeckStructure({
+        slides: nextSlides,
+        logoUrl: logoRef.current,
+        customImages: imagesRef.current,
+        createdOrUpdatedSlide: created,
+      });
+      flashStatus('Đã thêm slide mới');
+    },
+    [canEdit, collab, flashStatus]
+  );
+
+  const handleDuplicateSlide = useCallback(
+    (index: number) => {
+      if (!canEdit) return;
+      const nextSlides = duplicateSlideAt(slidesRef.current, index);
+      const duplicated = nextSlides[index + 1];
+      setSlides(nextSlides);
+      setCurrentIndex(index + 1);
+      void collab.syncDeckStructure({
+        slides: nextSlides,
+        logoUrl: logoRef.current,
+        customImages: imagesRef.current,
+        createdOrUpdatedSlide: duplicated,
+      });
+      flashStatus('Đã nhân bản slide');
+    },
+    [canEdit, collab, flashStatus]
+  );
+
+  const handleDeleteSlide = useCallback(
+    (index: number) => {
+      if (!canEdit) return;
+      if (slidesRef.current.length <= 1) return;
+      const removedSlide = slidesRef.current[index];
+      const nextSlides = deleteSlideAt(slidesRef.current, index);
+      setSlides(nextSlides);
+      setCurrentIndex((curr) => Math.max(0, curr >= index && curr > 0 ? curr - 1 : curr));
+      void collab.syncDeckStructure({
+        slides: nextSlides,
+        logoUrl: logoRef.current,
+        customImages: imagesRef.current,
+        deletedSlideId: removedSlide?.id,
+      });
+      flashStatus('Đã xóa slide');
+    },
+    [canEdit, collab, flashStatus]
+  );
+
+  const handleInsertBlock = useCallback(
+    (kind: 'text' | 'image' | 'chart') => {
+      if (!canEdit) return;
+      const blk = createFreeformBlock(kind);
+      const target = slidesRef.current[currentIndex];
+      if (!target) return;
+      const updatedSlide: SlideData = {
+        ...target,
+        freeBlocks: [...(target.freeBlocks ?? []), blk],
+      };
+      const nextSlides = slidesRef.current.map((s, i) => (i === currentIndex ? updatedSlide : s));
+      setSlides(nextSlides);
+      collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
+      flashStatus(
+        kind === 'text'
+          ? 'Đã chèn ô văn bản mới'
+          : kind === 'image'
+            ? 'Đã chèn khung ảnh mới'
+            : 'Đã chèn biểu đồ mới'
+      );
+    },
+    [canEdit, collab, currentIndex, flashStatus]
+  );
+
+  const handleSwitchLayout = useCallback(
+    (layout: SlideLayout, imagePosition?: 'left' | 'right') => {
+      if (!canEdit) return;
+      const target = slidesRef.current[currentIndex];
+      if (!target) return;
+      const updatedSlide = convertSlideToLayout(target, layout, imagePosition);
+      const nextSlides = slidesRef.current.map((s, i) => (i === currentIndex ? updatedSlide : s));
+      setSlides(nextSlides);
+      collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
+      flashStatus('Đã đổi bố cục slide');
+    },
+    [canEdit, collab, currentIndex, flashStatus]
+  );
+
+  const handleExportProjectJson = useCallback(() => {
+    const json = serializeProjectState({
+      slides,
+      customLogoUrl,
+      customImages,
+    });
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    triggerBlobDownload(blob, `FPT-Presentation-Project-${slides.length}slides.json`);
+    flashStatus('Đã xuất file dự án JSON');
+  }, [slides, customLogoUrl, customImages, flashStatus]);
+
+  const handleImportProjectJson = useCallback(
+    (rawJson: string) => {
+      if (!canEdit) return;
+      const parsed = parseProjectState(rawJson, slidesData);
+      if (!parsed) {
+        flashStatus('File JSON không hợp lệ');
+        return;
+      }
+      setSlides(parsed.slides);
+      setCustomLogoUrl(parsed.customLogoUrl);
+      setCustomImages(parsed.customImages);
+      setCurrentIndex(0);
+      if (isAdmin) {
+        void collab.seedSlidesToCloud(parsed.slides, parsed.customLogoUrl, parsed.customImages);
+      } else {
+        flashStatus(`Đã nhập dự án (${parsed.slides.length} slides)`);
+      }
+    },
+    [canEdit, isAdmin, collab, flashStatus]
+  );
+
+  // Compute diff summary for SlideEditorDrawer & ExportModal
+  const { overridesMap, editedCount } = useMemo(() => {
+    const baseById = new Map(slidesData.map((s) => [s.id, s]));
+    const map: Record<number, SlideData> = {};
+    let count = 0;
+    for (const s of slides) {
+      const base = baseById.get(s.id);
+      if (!base || JSON.stringify(base) !== JSON.stringify(s)) {
+        map[s.id] = s;
+        count += 1;
+      }
+    }
+    return { overridesMap: map, editedCount: count };
+  }, [slides]);
+
+  const effectiveEditMode = canEdit && isEditMode;
+
+  return (
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#F4F6F9]">
+      {/* Top Corporate Clean Mode Bar (RBAC-Gated) + Contextual Visual Edit Strip */}
+      <EditorWorkspaceBars
+        slide={currentSlide}
+        slideIndex={currentIndex}
+        totalSlides={slides.length}
+        role={collab.role}
+        canEdit={canEdit}
+        isAdmin={isAdmin}
+        userProfile={collab.userProfile}
+        isSigningIn={collab.isSigningIn}
+        authError={collab.authError}
+        syncState={collab.syncState}
+        isLocalDemoMode={collab.isLocalDemoMode}
+        demoRole={collab.demoRole}
+        presenceList={collab.presenceList}
+        isEditMode={effectiveEditMode}
+        isEditorDrawerOpen={isEditorDrawerOpen}
+        hasCustomLogo={Boolean(customLogoUrl)}
+        customLogoUrl={customLogoUrl}
+        activeStyleKey={activeStyleKey}
+        statusMessage={statusMessage}
+        onSetEditMode={(edit) => {
+          if (!canEdit) return;
+          setIsEditMode(edit);
+          if (!edit) setIsEditorDrawerOpen(false);
+        }}
+        onToggleEditorDrawer={toggleEditorDrawer}
+        onToggleExport={() => setIsExportOpen(true)}
+        onSignIn={() => setIsLoginModalOpen(true)}
+        onSignOut={collab.signOutUser}
+        onOpenShareModal={() => {
+          if (isAdmin) setIsShareModalOpen(true);
+        }}
+        onChangeDemoRole={collab.setDemoRole}
+        onUploadLogo={handleUploadLogo}
+        onResetLogo={handleResetLogo}
+        onInsertBlock={handleInsertBlock}
+        onSwitchLayout={handleSwitchLayout}
+        onUpdateSlide={handleUpdateSlide}
+        onExportProjectJson={handleExportProjectJson}
+        onImportProjectJson={handleImportProjectJson}
+        onResetAllProject={handleResetAllSlides}
+      />
+
+      {/* Primary Stage: Optional Left Slide Sorter + Slide Canvas + Optional Right Drawers */}
+      <div className="flex-1 min-h-0 relative flex overflow-hidden">
+        {/* Left Drag-and-Drop Slide Sorter Sidebar (Editors/Admin in Edit Mode only) */}
+        {effectiveEditMode && (
+          <SlideSorterSidebar
+            slides={slides}
+            currentIndex={currentIndex}
+            onSelectSlide={goToSlide}
+            onReorderSlides={handleReorderSlides}
+            onAddSlideAfter={handleAddSlideAfter}
+            onDuplicateSlide={handleDuplicateSlide}
+            onDeleteSlide={handleDeleteSlide}
+          />
+        )}
+
+        {/* Main Slide Stage */}
+        <main className="flex-1 min-w-0 min-h-0 relative overflow-hidden">
+          <SlideRenderer
+            slide={currentSlide}
+            slideIndex={currentIndex}
+            totalSlides={slides.length}
+            direction={direction}
+            transitionMode={transitionMode}
+            customLogoUrl={customLogoUrl}
+            customImages={customImages}
+            onReplaceImage={handleReplaceImage}
+            onResetImage={handleResetImage}
+            canEdit={canEdit}
+            isEditMode={effectiveEditMode}
+            isLocked={Boolean(currentSlide.positionsLocked)}
+            activeStyleKey={activeStyleKey}
+            activeSlidePeers={collab.activeSlidePeers}
+            onSelectStyleKey={setActiveStyleKey}
+            onUpdateSlide={canEdit ? handleUpdateSlide : undefined}
+          />
+        </main>
+
+        {/* Speaker Notes Drawer (Key S) */}
+        <SpeakerNotesDrawer
+          isOpen={isNotesOpen}
+          slides={slides}
+          currentIndex={currentIndex}
+          onClose={() => setIsNotesOpen(false)}
+        />
+
+        {/* Deep Numeric & Speaker Notes Form Drawer (Editors & Admin only) */}
+        {canEdit && (
+          <SlideEditorDrawer
+            isOpen={isEditorDrawerOpen}
+            slide={currentSlide}
+            slideIndex={currentIndex}
+            totalSlides={slides.length}
+            isCustomized={Boolean(overridesMap[currentSlide.id])}
+            editedCount={editedCount}
+            allOverrides={overridesMap}
+            onUpdateSlide={handleUpdateSlide}
+            onResetSlide={handleResetSlide}
+            onResetAll={handleResetAllSlides}
+            onImportOverrides={(imported) => {
+              const merged = mergeSlidesWithOverrides(slidesData, imported);
+              setSlides(merged);
+              if (isAdmin) {
+                void collab.seedSlidesToCloud(merged, logoRef.current, imagesRef.current);
+              } else {
+                flashStatus('Đã nhập dữ liệu chỉnh sửa');
+              }
+            }}
+            onClose={() => setIsEditorDrawerOpen(false)}
+          />
+        )}
+      </div>
+
+      {/* Bottom Presenter Control Bar + FPT Tri-Color Progress Bar */}
+      <PresenterToolbar
+        currentIndex={currentIndex}
+        totalSlides={slides.length}
+        remainingSeconds={remainingSeconds}
+        isTimerRunning={isTimerRunning}
+        transitionMode={transitionMode}
+        isNotesOpen={isNotesOpen}
+        isEditorOpen={effectiveEditMode}
+        canEdit={canEdit}
+        editedCount={editedCount}
+        isGridOpen={isGridOpen}
+        isExportOpen={isExportOpen}
+        isFullscreen={isFullscreen}
+        hasCustomLogo={Boolean(customLogoUrl)}
+        onPrev={handlePrev}
+        onNext={handleNext}
+        onToggleTimer={() => setIsTimerRunning((r) => !r)}
+        onResetTimer={() => {
+          setIsTimerRunning(false);
+          setRemainingSeconds(TOTAL_DURATION_SECONDS);
+        }}
+        onChangeTransition={setTransitionMode}
+        onToggleNotes={toggleNotes}
+        onToggleEditor={toggleEditMode}
+        onToggleGrid={() => setIsGridOpen((o) => !o)}
+        onToggleExport={() => setIsExportOpen((o) => !o)}
+        onToggleFullscreen={toggleFullscreen}
+        onUploadLogo={handleUploadLogo}
+        onResetLogo={handleResetLogo}
+      />
+
+      {/* Slide Grid Overview Modal (Key G) */}
+      <GridOverviewModal
+        isOpen={isGridOpen}
+        slides={slides}
+        currentIndex={currentIndex}
+        onSelectSlide={goToSlide}
+        onClose={() => setIsGridOpen(false)}
+      />
+
+      {/* PowerPoint (.pptx) & PDF (.pdf) Export Modal (Key D) */}
+      <ExportModal
+        isOpen={isExportOpen}
+        slides={slides}
+        currentIndex={currentIndex}
+        editedCount={editedCount}
+        customLogoUrl={customLogoUrl}
+        customImages={customImages}
+        onClose={() => setIsExportOpen(false)}
+      />
+
+      {/* Login Modal (User/Password do Admin cấp + Google Sign-In cho Admin) */}
+      <LoginModal
+        isOpen={isLoginModalOpen}
+        isSigningIn={collab.isSigningIn}
+        onLoginWithCredentials={collab.signInWithCredentials}
+        onLoginWithGoogle={collab.signInWithGoogle}
+        onClose={() => setIsLoginModalOpen(false)}
+      />
+
+      {/* Admin-only Share & Permissions Modal */}
+      {isAdmin && (
+        <SharePermissionsModal
+          isOpen={isShareModalOpen}
+          allowedEditors={collab.allowedEditors}
+          isCloudSeeded={collab.isCloudSeeded}
+          isSeedingCloud={collab.isSeedingCloud}
+          isLocalDemoMode={collab.isLocalDemoMode}
+          totalSlides={slides.length}
+          onProvisionPasswordEditor={collab.provisionPasswordEditor}
+          onAddEditor={collab.addAllowedEditor}
+          onRemoveEditor={collab.removeAllowedEditor}
+          onSeedOriginalSlides={async () => {
+            const ok = await collab.seedSlidesToCloud(slidesData, null, {});
+            if (ok) {
+              setSlides(slidesData);
+              setCustomLogoUrl(null);
+              setCustomImages({});
+            }
+            return ok;
+          }}
+          onClose={() => setIsShareModalOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

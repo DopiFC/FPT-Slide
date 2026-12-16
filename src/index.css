@@ -1,0 +1,293 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-fpt-blue: #0066B3;
+  --color-fpt-orange: #F37021;
+  --color-fpt-green: #0DB14B;
+  --color-fpt-navy: #061B3A;
+  --color-fpt-surface: #F4F6F9;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Smooth slide entrance animations (compositor-only properties) */
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translate3d(32px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-32px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fadeInGentle {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes zoomInGentle {
+  from {
+    opacity: 0;
+    transform: scale3d(0.96, 0.96, 1);
+  }
+  to {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes staggerUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.anim-slide-next {
+  animation: slideInRight 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-slide-prev {
+  animation: slideInLeft 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-fade {
+  animation: fadeInGentle 260ms ease-out both;
+}
+
+.anim-zoom {
+  animation: zoomInGentle 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stagger-1 {
+  animation: staggerUp 340ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+}
+.stagger-2 {
+  animation: staggerUp 340ms cubic-bezier(0.16, 1, 0.3, 1) 100ms both;
+}
+.stagger-3 {
+  animation: staggerUp 340ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
+}
+.stagger-4 {
+  animation: staggerUp 340ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+}
+
+@keyframes chartBarGrowY {
+  from {
+    opacity: 0.2;
+    transform: scaleY(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes chartBarGrowX {
+  from {
+    opacity: 0.2;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes chartLineDraw {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes chartAreaFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes chartDotPop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes kpiBarFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.chart-bar-y {
+  transform-box: fill-box;
+  animation: chartBarGrowY 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.chart-bar-x {
+  transform-box: fill-box;
+  animation: chartBarGrowX 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.chart-line-draw {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: chartLineDraw 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chart-area-fade {
+  animation: chartAreaFade 700ms ease-out 260ms both;
+}
+
+.chart-dot-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chartDotPop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.chart-label-fade {
+  animation: fadeInGentle 360ms ease-out both;
+}
+
+.kpi-bar-fill {
+  transform-origin: left center;
+  animation: kpiBarFill 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-slide-next,
+  .anim-slide-prev,
+  .anim-fade,
+  .anim-zoom,
+  .stagger-1,
+  .stagger-2,
+  .stagger-3,
+  .stagger-4,
+  .chart-bar-y,
+  .chart-bar-x,
+  .chart-line-draw,
+  .chart-area-fade,
+  .chart-dot-pop,
+  .chart-label-fade,
+  .kpi-bar-fill {
+    animation: none !important;
+    transition: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+.export-static-mode,
+.export-static-mode * {
+  animation: none !important;
+  transition: none !important;
+  scrollbar-width: none !important;
+}
+
+.export-static-mode *::-webkit-scrollbar {
+  display: none !important;
+}
+
+.export-static-mode [aria-label="Chạy lại hiệu ứng biểu đồ"] {
+  display: none !important;
+}
+
+.export-static-mode .chart-line-draw {
+  stroke-dasharray: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+@keyframes chartDonutSweep {
+  from {
+    opacity: 0.15;
+    transform: rotate(-18deg) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+.chart-donut-sweep {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chartDonutSweep 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.edit-snap-grid {
+  background-image:
+    linear-gradient(to right, rgba(0, 102, 179, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 102, 179, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.editable-inline:hover {
+  outline: 1.5px dashed rgba(0, 102, 179, 0.55);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.editable-inline:focus {
+  outline: 2px solid #0066B3;
+  outline-offset: 3px;
+  border-radius: 6px;
+  background-color: rgba(0, 102, 179, 0.05);
+}
+
+

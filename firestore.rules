@@ -1,0 +1,411 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Helper Primitives
+    // =========================================================================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isGoogleVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function isPasswordAuthUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function isAuthenticatedPrincipal() {
+      return isGoogleVerifiedUser() || isPasswordAuthUser();
+    }
+
+    function requesterEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    // Fixed Admin strictly requires verified Google email (never bypassable by password auth)
+    function isAdmin() {
+      return isGoogleVerifiedUser()
+        && requesterEmail() == 'nhgb2605@gmail.com';
+    }
+
+    function isGoogleAllowedEditor() {
+      return isGoogleVerifiedUser()
+        && exists(/databases/$(database)/documents/allowed_editors/$(requesterEmail()))
+        && (
+          !('authMethod' in get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data)
+          || get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data.authMethod == 'google'
+        );
+    }
+
+    // Admin-provisioned password account MUST exist in allowed_editors AND strictly match provisionedUid
+    function isProvisionedPasswordEditor() {
+      return isPasswordAuthUser()
+        && exists(/databases/$(database)/documents/allowed_editors/$(requesterEmail()))
+        && get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data.authMethod == 'password'
+        && get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data.provisionedUid == request.auth.uid;
+    }
+
+    function isAllowedEditor() {
+      return isAdmin() || isGoogleAllowedEditor() || isProvisionedPasswordEditor();
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 160
+        && email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidDeckMeta(data) {
+      return data.keys().hasAll([
+          'title',
+          'logoUrl',
+          'customImages',
+          'slideOrder',
+          'isPublic',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'logoUrl',
+          'customImages',
+          'slideOrder',
+          'isPublic',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.logoUrl is string
+        && data.logoUrl.size() <= 350000
+        && data.customImages is map
+        && data.customImages.size() <= 12
+        && data.slideOrder is list
+        && data.slideOrder.size() >= 1
+        && data.slideOrder.size() <= 100
+        && data.slideOrder[0] is string
+        && data.slideOrder[0].size() >= 1
+        && data.slideOrder[0].size() <= 32
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 5
+        && data.updatedBy.size() <= 160
+        && data.updatedBy == requesterEmail();
+    }
+
+    function isValidSlideDoc(data, deckId, slideId) {
+      return data.keys().hasAll([
+          'slideId',
+          'deckId',
+          'data',
+          'isPublic',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'slideId',
+          'deckId',
+          'data',
+          'isPublic',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.slideId is string
+        && data.slideId.size() >= 1
+        && data.slideId.size() <= 32
+        && data.slideId == slideId
+        && data.deckId is string
+        && data.deckId.size() >= 1
+        && data.deckId.size() <= 64
+        && data.deckId == deckId
+        && data.data is map
+        && data.data.size() >= 3
+        && data.data.size() <= 40
+        && data.data.title is string
+        && data.data.title.size() >= 1
+        && data.data.title.size() <= 400
+        && data.data.layout is string
+        && data.data.layout.size() >= 1
+        && data.data.layout.size() <= 40
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 5
+        && data.updatedBy.size() <= 160
+        && data.updatedBy == requesterEmail();
+    }
+
+    function isValidAllowedEditor(data, emailId) {
+      return data.keys().hasAll([
+          'email',
+          'username',
+          'displayName',
+          'authMethod',
+          'provisionedUid',
+          'addedAt',
+          'addedBy'
+        ])
+        && data.keys().hasOnly([
+          'email',
+          'username',
+          'displayName',
+          'authMethod',
+          'provisionedUid',
+          'addedAt',
+          'addedBy'
+        ])
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 160
+        && data.email == emailId
+        && data.username is string
+        && data.username.size() <= 64
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.authMethod is string
+        && data.authMethod.size() <= 16
+        && data.authMethod in ['google', 'password']
+        && data.provisionedUid is string
+        && data.provisionedUid.size() <= 128
+        && (data.authMethod == 'google' || data.provisionedUid.size() >= 1)
+        && data.addedAt is timestamp
+        && data.addedAt == request.time
+        && data.addedBy is string
+        && data.addedBy.size() >= 5
+        && data.addedBy.size() <= 160
+        && data.addedBy == 'nhgb2605@gmail.com';
+    }
+
+    function isValidPresence(data, deckId, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'deckId',
+          'email',
+          'displayName',
+          'photoURL',
+          'role',
+          'currentSlideId',
+          'isEditing',
+          'lastActive'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'deckId',
+          'email',
+          'displayName',
+          'photoURL',
+          'role',
+          'currentSlideId',
+          'isEditing',
+          'lastActive'
+        ])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.deckId is string
+        && data.deckId.size() >= 1
+        && data.deckId.size() <= 64
+        && data.deckId == deckId
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 160
+        && data.email == requesterEmail()
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.photoURL is string
+        && data.photoURL.size() <= 500
+        && data.role is string
+        && data.role.size() <= 16
+        && (
+          (isAdmin() && data.role == 'admin')
+          || (!isAdmin() && data.role == 'editor')
+        )
+        && data.currentSlideId is int
+        && data.currentSlideId >= 1
+        && data.currentSlideId <= 999999
+        && data.isEditing is bool
+        && data.lastActive is timestamp
+        && data.lastActive == request.time;
+    }
+
+    // =========================================================================
+    // Collection: allowed_editors/{email} (RBAC Access List — Strict PII Guard)
+    // =========================================================================
+
+    match /allowed_editors/{email} {
+      allow get: if isAuthenticatedPrincipal()
+        && isValidEmailId(email)
+        && (isAdmin() || requesterEmail() == email);
+
+      // Admin must query with where('addedBy', '==', 'nhgb2605@gmail.com')
+      allow list: if isAdmin()
+        && resource.data.addedBy == 'nhgb2605@gmail.com';
+
+      allow create: if isAdmin()
+        && isValidEmailId(email)
+        && isValidAllowedEditor(incoming(), email);
+
+      allow update: if isAdmin()
+        && isValidEmailId(email)
+        && isValidAllowedEditor(incoming(), email)
+        && incoming().email == existing().email
+        && incoming().addedBy == existing().addedBy
+        && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'authMethod', 'provisionedUid', 'addedAt']);
+
+      allow delete: if isAdmin() && isValidEmailId(email);
+    }
+
+    // =========================================================================
+    // Collection: presentations/{deckId} (Shared Deck Metadata)
+    // =========================================================================
+
+    match /presentations/{deckId} {
+      // Public viewing for anyone with link; resource == null allows clean unseeded detection
+      allow get: if isValidId(deckId)
+        && (resource == null || resource.data.isPublic == true);
+
+      allow list: if false;
+
+      // Only Admin can initialize the root presentation document
+      allow create: if isAdmin()
+        && isValidId(deckId)
+        && isValidDeckMeta(incoming());
+
+      // Admin or Allowed Editor can update mutable deck fields via explicit action branches
+      allow update: if isAuthenticatedPrincipal()
+        && isValidId(deckId)
+        && isValidDeckMeta(incoming())
+        && incoming().isPublic == existing().isPublic
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'logoUrl', 'customImages', 'slideOrder', 'updatedAt', 'updatedBy'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['logoUrl', 'updatedAt', 'updatedBy'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['customImages', 'updatedAt', 'updatedBy'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['slideOrder', 'updatedAt', 'updatedBy'])
+        )
+        && isAllowedEditor();
+
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // Subcollection: presentations/{deckId}/slides/{slideId}
+      // -----------------------------------------------------------------------
+      match /slides/{slideId} {
+        allow get: if isValidId(deckId)
+          && isValidId(slideId)
+          && (resource == null || resource.data.isPublic == true);
+
+        // Rule-enforced public list query (client must query where('isPublic', '==', true))
+        allow list: if isValidId(deckId)
+          && resource.data.isPublic == true;
+
+        allow create: if isAuthenticatedPrincipal()
+          && isValidId(deckId)
+          && isValidId(slideId)
+          && isValidSlideDoc(incoming(), deckId, slideId)
+          && existsAfter(/databases/$(database)/documents/presentations/$(deckId))
+          && isAllowedEditor();
+
+        allow update: if isAuthenticatedPrincipal()
+          && isValidId(deckId)
+          && isValidId(slideId)
+          && isValidSlideDoc(incoming(), deckId, slideId)
+          && incoming().deckId == existing().deckId
+          && incoming().slideId == existing().slideId
+          && incoming().isPublic == existing().isPublic
+          && incoming().diff(existing()).affectedKeys().hasOnly(['data', 'updatedAt', 'updatedBy'])
+          && exists(/databases/$(database)/documents/presentations/$(deckId))
+          && isAllowedEditor();
+
+        allow delete: if isAuthenticatedPrincipal()
+          && isValidId(deckId)
+          && isValidId(slideId)
+          && exists(/databases/$(database)/documents/presentations/$(deckId))
+          && isAllowedEditor();
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection: presentations/{deckId}/presence/{uid} (Collaborator PII)
+      // -----------------------------------------------------------------------
+      match /presence/{uid} {
+        // Strict PII Isolation: Only Admin and Allowed Editors can read/list collaborator presence
+        allow get: if isAuthenticatedPrincipal()
+          && isValidId(deckId)
+          && isValidId(uid)
+          && isAllowedEditor();
+
+        // Collaborator must query with where('deckId', '==', deckId)
+        allow list: if isAuthenticatedPrincipal()
+          && isValidId(deckId)
+          && resource.data.deckId == deckId
+          && isAllowedEditor();
+
+        allow create: if isAuthenticatedPrincipal()
+          && isValidId(deckId)
+          && isValidId(uid)
+          && isValidPresence(incoming(), deckId, uid)
+          && exists(/databases/$(database)/documents/presentations/$(deckId))
+          && isAllowedEditor();
+
+        allow update: if isAuthenticatedPrincipal()
+          && isValidId(deckId)
+          && isValidId(uid)
+          && isValidPresence(incoming(), deckId, uid)
+          && incoming().uid == existing().uid
+          && incoming().deckId == existing().deckId
+          && incoming().email == existing().email
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'role', 'currentSlideId', 'isEditing', 'lastActive'])
+          && exists(/databases/$(database)/documents/presentations/$(deckId))
+          && isAllowedEditor();
+
+        allow delete: if isAuthenticatedPrincipal()
+          && isValidId(deckId)
+          && isValidId(uid)
+          && uid == request.auth.uid
+          && isAllowedEditor();
+      }
+    }
+  }
+}

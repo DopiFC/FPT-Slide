@@ -1,0 +1,580 @@
+import React, { useState } from 'react';
+import {
+  Check,
+  CloudUpload,
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Link2,
+  Loader2,
+  Mail,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import { ADMIN_EMAIL } from '../firebase/config';
+import {
+  buildViewOnlyShareUrl,
+  generateStrongPassword,
+  type AllowedEditorRecord,
+} from '../firebase/rbac';
+import type { ProvisionedCredentialsSummary } from '../firebase/useCollaborativeDeck';
+
+interface SharePermissionsModalProps {
+  isOpen: boolean;
+  allowedEditors: AllowedEditorRecord[];
+  isCloudSeeded: boolean;
+  isSeedingCloud: boolean;
+  isLocalDemoMode: boolean;
+  totalSlides: number;
+  onProvisionPasswordEditor: (params: {
+    usernameOrEmail: string;
+    password: string;
+    displayName?: string;
+  }) => Promise<{
+    ok: boolean;
+    message: string;
+    credentials?: ProvisionedCredentialsSummary;
+  }>;
+  onAddEditor: (email: string) => Promise<{ ok: boolean; message: string }>;
+  onRemoveEditor: (email: string) => Promise<{ ok: boolean; message: string }>;
+  onSeedOriginalSlides: () => Promise<boolean>;
+  onClose: () => void;
+}
+
+export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
+  isOpen,
+  allowedEditors,
+  isCloudSeeded,
+  isSeedingCloud,
+  isLocalDemoMode,
+  totalSlides,
+  onProvisionPasswordEditor,
+  onAddEditor,
+  onRemoveEditor,
+  onSeedOriginalSlides,
+  onClose,
+}) => {
+  const [grantTab, setGrantTab] = useState<'password' | 'google'>('password');
+
+  // Form Cấp User & Password
+  const [newUsername, setNewUsername] = useState('');
+  const [newDisplayName, setNewDisplayName] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(true);
+  const [lastProvisioned, setLastProvisioned] = useState<ProvisionedCredentialsSummary | null>(
+    null
+  );
+  const [copiedCreds, setCopiedCreds] = useState(false);
+
+  // Form Cấp Email Google
+  const [emailInput, setEmailInput] = useState('');
+
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [confirmReseed, setConfirmReseed] = useState(false);
+  const [removingEmail, setRemovingEmail] = useState<string | null>(null);
+
+  if (!isOpen) return null;
+
+  const shareUrl =
+    typeof window !== 'undefined' ? buildViewOnlyShareUrl(window.location.href) : '';
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2600);
+    } catch {
+      setFeedback({ ok: false, text: 'Không thể sao chép tự động. Vui lòng bôi đen đường dẫn.' });
+    }
+  };
+
+  const handleCopyCredentials = async () => {
+    if (!lastProvisioned) return;
+    const text = `Thông tin đăng nhập chỉnh sửa slide FPT:\n- Link: ${shareUrl}\n- User: ${lastProvisioned.username}\n- Password: ${lastProvisioned.password}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedCreds(true);
+      window.setTimeout(() => setCopiedCreds(false), 2600);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleProvisionSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newUsername.trim() || !newPassword || submitting) return;
+    setSubmitting(true);
+    setFeedback(null);
+    setLastProvisioned(null);
+    const res = await onProvisionPasswordEditor({
+      usernameOrEmail: newUsername,
+      password: newPassword,
+      displayName: newDisplayName,
+    });
+    setFeedback({ ok: res.ok, text: res.message });
+    if (res.ok) {
+      if (res.credentials) setLastProvisioned(res.credentials);
+      setNewUsername('');
+      setNewDisplayName('');
+      setNewPassword('');
+    }
+    setSubmitting(false);
+  };
+
+  const handleAddGoogleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailInput.trim() || submitting) return;
+    setSubmitting(true);
+    setFeedback(null);
+    const res = await onAddEditor(emailInput);
+    setFeedback({ ok: res.ok, text: res.message });
+    if (res.ok) {
+      setEmailInput('');
+    }
+    setSubmitting(false);
+  };
+
+  const handleRemove = async (email: string) => {
+    setRemovingEmail(email);
+    setFeedback(null);
+    const res = await onRemoveEditor(email);
+    setFeedback({ ok: res.ok, text: res.message });
+    setRemovingEmail(null);
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="share-modal-title"
+      data-testid="share-permissions-modal"
+      className="fixed inset-0 z-50 bg-[#061B3A]/60 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-xl bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-6 py-4 bg-[#061B3A] text-white flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#F37021] flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4 text-white" />
+            </div>
+            <div className="min-w-0">
+              <h2 id="share-modal-title" className="font-display text-base font-bold truncate">
+                Chia sẻ & Cấp tài khoản Cộng tác
+              </h2>
+              <p className="text-xs text-white/75 truncate">
+                Admin cố định: {ADMIN_EMAIL}
+                {isLocalDemoMode ? ' (Chế độ Demo cục bộ)' : ''}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng cửa sổ chia sẻ"
+            className="p-1.5 rounded-lg text-white/75 hover:text-white hover:bg-white/10 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="p-6 space-y-5 overflow-y-auto">
+          {/* 1. Sao chép link chỉ xem */}
+          <section className="rounded-xl bg-[#F4F6F9] border border-[#E2E8F0] p-4">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#061B3A]">
+                <Link2 className="w-4 h-4 text-[#0066B3]" />
+                <span>Liên kết Chỉ xem & Thuyết trình (Khách / Khán giả)</span>
+              </div>
+              <span className="text-[11px] font-semibold text-[#0066B3]">Khóa chỉnh sửa</span>
+            </div>
+            <p className="text-xs text-slate-600 mb-3 leading-relaxed">
+              Người nhận link mở ngay toàn bộ {totalSlides} slide để trình chiếu, xem biểu đồ động,
+              bấm tab và nhận cập nhật realtime mà không thấy công cụ chỉnh sửa.
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                value={shareUrl}
+                aria-label="Đường dẫn chỉ xem"
+                onFocus={(e) => e.currentTarget.select()}
+                className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-mono text-slate-700"
+              />
+              <button
+                type="button"
+                data-testid="copy-view-link-btn"
+                onClick={handleCopyLink}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  copiedLink
+                    ? 'bg-[#0DB14B] text-white'
+                    : 'bg-[#0066B3] hover:bg-[#005291] text-white'
+                }`}
+              >
+                {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedLink ? 'Đã sao chép!' : 'Sao chép link chỉ xem'}</span>
+              </button>
+            </div>
+          </section>
+
+          {/* 2. Cấp tài khoản & Quản lý danh sách Cộng tác viên */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Cấp quyền Cộng tác viên ({allowedEditors.length})
+              </h3>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0DB14B]">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Firestore RBAC
+              </span>
+            </div>
+
+            {/* Mode Switch: User/Password vs Google Email */}
+            <div
+              role="tablist"
+              aria-label="Hình thức cấp quyền"
+              className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F4F6F9] border border-[#E2E8F0]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={grantTab === 'password'}
+                onClick={() => {
+                  setGrantTab('password');
+                  setFeedback(null);
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  grantTab === 'password'
+                    ? 'bg-[#0066B3] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-[#061B3A]'
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Cấp User & Mật khẩu</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={grantTab === 'google'}
+                onClick={() => {
+                  setGrantTab('google');
+                  setFeedback(null);
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  grantTab === 'google'
+                    ? 'bg-[#0066B3] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-[#061B3A]'
+                }`}
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>Cấp qua Email Google</span>
+              </button>
+            </div>
+
+            {grantTab === 'password' ? (
+              <form
+                onSubmit={handleProvisionSubmit}
+                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2.5"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Tên đăng nhập (User) *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      data-testid="provision-username-input"
+                      value={newUsername}
+                      onChange={(e) => setNewUsername(e.target.value)}
+                      placeholder="vd: nhom5_hoang"
+                      className="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs text-slate-800 focus:border-[#0066B3] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Tên hiển thị (tùy chọn)
+                    </label>
+                    <input
+                      type="text"
+                      data-testid="provision-displayname-input"
+                      value={newDisplayName}
+                      onChange={(e) => setNewDisplayName(e.target.value)}
+                      placeholder="vd: Mai Thanh Hoàng"
+                      className="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs text-slate-800 focus:border-[#0066B3] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-semibold text-slate-600">
+                      Mật khẩu cấp cho User (tối thiểu 6 ký tự) *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewPassword(generateStrongPassword(10));
+                        setShowNewPassword(true);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0066B3] hover:underline cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      Tạo mật khẩu ngẫu nhiên
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        type={showNewPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        data-testid="provision-password-input"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Nhập mật khẩu để gửi cho cộng tác viên"
+                        className="w-full pl-3 pr-9 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs font-mono text-slate-800 focus:border-[#0066B3] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword((s) => !s)}
+                        aria-label={showNewPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        {showNewPassword ? (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                    <button
+                      type="submit"
+                      data-testid="provision-submit-btn"
+                      disabled={submitting || !newUsername.trim() || newPassword.length < 6}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#F37021] hover:bg-[#dc6117] disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {submitting ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <UserPlus className="w-3.5 h-3.5" />
+                      )}
+                      <span>Cấp tài khoản</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleAddGoogleSubmit} className="flex items-center gap-2">
+                <input
+                  type="email"
+                  required
+                  data-testid="add-editor-email-input"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="Nhập email Google cộng tác viên (vd: thanhvien@gmail.com)"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#E2E8F0] text-xs text-slate-800 focus:border-[#0066B3] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  data-testid="add-editor-submit-btn"
+                  disabled={submitting || !emailInput.trim()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#F37021] hover:bg-[#dc6117] disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {submitting ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <UserPlus className="w-3.5 h-3.5" />
+                  )}
+                  <span>Thêm Email</span>
+                </button>
+              </form>
+            )}
+
+            {/* Temporary Credentials Copy Card right after provisioning */}
+            {lastProvisioned && (
+              <div className="rounded-xl bg-[#0DB14B]/10 border border-[#0DB14B]/30 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-[#097a34]">
+                    Tài khoản vừa cấp (hãy sao chép gửi ngay cho User):
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleCopyCredentials}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0DB14B] text-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    {copiedCreds ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedCreds ? 'Đã sao chép!' : 'Sao chép User/Pass'}</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs font-mono bg-white/80 rounded-lg px-3 py-2 border border-[#0DB14B]/20">
+                  <div>
+                    <span className="text-slate-500">User: </span>
+                    <span className="font-bold text-[#061B3A]">{lastProvisioned.username}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Pass: </span>
+                    <span className="font-bold text-[#061B3A]">{lastProvisioned.password}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {feedback && (
+              <p
+                role="status"
+                className={`text-xs font-medium px-3 py-2 rounded-lg border ${
+                  feedback.ok
+                    ? 'bg-[#0DB14B]/10 border-[#0DB14B]/30 text-[#097a34]'
+                    : 'bg-red-50 border-red-200 text-red-700'
+                }`}
+              >
+                {feedback.text}
+              </p>
+            )}
+
+            {/* Authorized Users List */}
+            <div className="rounded-xl border border-[#E2E8F0] divide-y divide-slate-100 max-h-48 overflow-y-auto">
+              {/* Fixed Admin row */}
+              <div className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-slate-50/70">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#061B3A] truncate">{ADMIN_EMAIL}</p>
+                  <p className="text-[11px] text-slate-500">Toàn quyền chỉnh sửa & cấp tài khoản</p>
+                </div>
+                <span className="px-2 py-0.5 rounded-md bg-[#061B3A] text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
+                  Admin cố định
+                </span>
+              </div>
+
+              {allowedEditors.length === 0 ? (
+                <div className="px-4 py-5 text-center text-xs text-slate-500">
+                  Chưa có tài khoản cộng tác viên nào được cấp. Hãy tạo User/Password hoặc thêm Email
+                  Google phía trên.
+                </div>
+              ) : (
+                allowedEditors.map((editor) => (
+                  <div
+                    key={editor.email}
+                    className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white hover:bg-slate-50/60"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs font-semibold text-slate-800 truncate">
+                          {editor.authMethod === 'password' && editor.username
+                            ? editor.username
+                            : editor.email}
+                        </p>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                            editor.authMethod === 'password'
+                              ? 'bg-[#0066B3]/10 text-[#0066B3]'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {editor.authMethod === 'password' ? 'User/Pass' : 'Google'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {editor.displayName ? `${editor.displayName} · ` : ''}
+                        Quyền Cộng tác viên chỉnh sửa
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={removingEmail === editor.email}
+                      onClick={() => handleRemove(editor.email)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      {removingEmail === editor.email ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Trash2 className="w-3 h-3" />
+                      )}
+                      <span>Gỡ quyền</span>
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+
+          {/* 3. Khởi tạo / Đồng bộ 50 slide gốc lên Cloud */}
+          <section className="rounded-xl border border-[#E2E8F0] p-4 bg-white">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-[#061B3A]">
+                  Đồng bộ 50 slide chuẩn lên Cloud Firestore
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                  {isCloudSeeded
+                    ? 'Bộ slide đã được lưu trên Cloud (tách riêng từng document slide). Chỉ bấm khi muốn khôi phục lại 50 slide gốc.'
+                    : 'Khởi tạo dữ liệu ban đầu gồm 50 slide gốc lên Firestore để cộng tác viên bắt đầu đồng bộ realtime.'}
+                </p>
+              </div>
+
+              {!confirmReseed ? (
+                <button
+                  type="button"
+                  data-testid="seed-cloud-btn"
+                  disabled={isSeedingCloud}
+                  onClick={() => {
+                    if (isCloudSeeded) {
+                      setConfirmReseed(true);
+                    } else {
+                      void onSeedOriginalSlides();
+                    }
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#061B3A] hover:bg-[#0b2a58] disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {isSeedingCloud ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <CloudUpload className="w-3.5 h-3.5 text-[#0DB14B]" />
+                  )}
+                  <span>
+                    {isSeedingCloud
+                      ? 'Đang đồng bộ...'
+                      : isCloudSeeded
+                        ? 'Đồng bộ lại 50 slide gốc'
+                        : 'Khởi tạo 50 slide lên Cloud'}
+                  </span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setConfirmReseed(false);
+                      await onSeedOriginalSlides();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#F37021] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Xác nhận ghi đè
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReseed(false)}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};

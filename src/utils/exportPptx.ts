@@ -1,0 +1,2033 @@
+import PptxGenJS from 'pptxgenjs';
+import { DEFAULT_IMAGE_ASSETS } from '../data/assets';
+import type { ImageAssetKey, SlideData } from '../types/presentation';
+
+const FPT_BLUE = '0066B3';
+const FPT_ORANGE = 'F37021';
+const FPT_GREEN = '0DB14B';
+const FPT_NAVY = '061B3A';
+const FPT_SURFACE = 'F1F2F2';
+const SLATE_900 = '0F172A';
+const SLATE_700 = '334155';
+const SLATE_600 = '475569';
+const SLATE_500 = '64748B';
+const SLATE_200 = 'E2E8F0';
+const WHITE = 'FFFFFF';
+
+const FONT_FACE = 'Arial';
+
+export interface PptxExportOptions {
+  customLogoUrl?: string | null;
+  customImages?: Partial<Record<ImageAssetKey, string>>;
+  resolvedImages?: Partial<Record<ImageAssetKey, string>>;
+  fileName?: string;
+  onProgress?: (current: number, total: number) => void;
+}
+
+export function sanitizeHex(hex?: string, fallback = FPT_BLUE): string {
+  if (!hex) return fallback;
+  const cleaned = hex.replace('#', '').trim().toUpperCase();
+  return /^[0-9A-F]{6}$/.test(cleaned) ? cleaned : fallback;
+}
+
+export function accentToHex(accent?: 'blue' | 'orange' | 'green' | 'navy'): string {
+  if (accent === 'orange') return FPT_ORANGE;
+  if (accent === 'green') return FPT_GREEN;
+  if (accent === 'navy') return FPT_NAVY;
+  return FPT_BLUE;
+}
+
+export function formatSpeakerNotes(slide: SlideData): string {
+  const header = `Slide ${slide.id} (${slide.durationMinutes} phút) — ${slide.title}`;
+  const bullets = slide.speakerNotes.map((n) => `• ${n}`).join('\n');
+  return `${header}\n\n${bullets}`;
+}
+
+export function triggerBlobDownload(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  window.setTimeout(() => {
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }, 1500);
+}
+
+async function fetchImageAsDataUrl(url: string): Promise<string | undefined> {
+  if (!url) return undefined;
+  if (url.startsWith('data:image/')) return url;
+  if (typeof fetch !== 'function' || typeof FileReader === 'undefined') return undefined;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return undefined;
+    const blob = await res.blob();
+    return await new Promise<string | undefined>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () =>
+        resolve(typeof reader.result === 'string' ? reader.result : undefined);
+      reader.onerror = () => resolve(undefined);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+export async function preloadSlideImages(
+  slides: SlideData[],
+  customImages: Partial<Record<ImageAssetKey, string>> = {}
+): Promise<Partial<Record<ImageAssetKey, string>>> {
+  const keys = new Set<ImageAssetKey>();
+  for (const slide of slides) {
+    if (slide.splitMedia?.imageKey) keys.add(slide.splitMedia.imageKey);
+    if (slide.tabs) {
+      for (const tab of slide.tabs) {
+        if (tab.imageKey) keys.add(tab.imageKey);
+      }
+    }
+    if (slide.bento?.images) {
+      for (const img of slide.bento.images) keys.add(img.imageKey);
+    }
+    if (slide.photoShowcase?.images) {
+      for (const img of slide.photoShowcase.images) keys.add(img.imageKey);
+    }
+    if (slide.freeBlocks) {
+      for (const blk of slide.freeBlocks) {
+        if (blk.imageKey) keys.add(blk.imageKey);
+      }
+    }
+  }
+
+  const resolved: Partial<Record<ImageAssetKey, string>> = {};
+  await Promise.all(
+    Array.from(keys).map(async (key) => {
+      const sourceUrl = customImages[key] || DEFAULT_IMAGE_ASSETS[key]?.src;
+      if (!sourceUrl) return;
+      const dataUrl = await fetchImageAsDataUrl(sourceUrl);
+      if (dataUrl) resolved[key] = dataUrl;
+    })
+  );
+  return resolved;
+}
+
+function drawFptLogoMark(
+  pptxSlide: PptxGenJS.Slide,
+  x: number,
+  y: number,
+  scale: number,
+  onDark: boolean,
+  customLogoUrl?: string | null
+): void {
+  if (customLogoUrl && customLogoUrl.startsWith('data:image/')) {
+    pptxSlide.addImage({
+      data: customLogoUrl,
+      x,
+      y,
+      w: 1.15 * scale,
+      h: 0.42 * scale,
+      sizing: { type: 'contain', w: 1.15 * scale, h: 0.42 * scale },
+    });
+    return;
+  }
+
+  const bw = 0.28 * scale;
+  const bh = 0.28 * scale;
+  const gap = 0.04 * scale;
+  const blocks: { letter: string; fill: string }[] = [
+    { letter: 'F', fill: FPT_BLUE },
+    { letter: 'P', fill: FPT_ORANGE },
+    { letter: 'T', fill: FPT_GREEN },
+  ];
+
+  blocks.forEach((b, i) => {
+    const bx = x + i * (bw + gap);
+    pptxSlide.addShape('roundRect', {
+      x: bx,
+      y,
+      w: bw,
+      h: bh,
+      rectRadius: 0.08,
+      fill: { color: b.fill },
+      line: { color: b.fill, width: 0 },
+    });
+    pptxSlide.addText(b.letter, {
+      x: bx,
+      y,
+      w: bw,
+      h: bh,
+      align: 'center',
+      valign: 'middle',
+      bold: true,
+      italic: true,
+      color: WHITE,
+      fontFace: FONT_FACE,
+      fontSize: Math.max(8, Math.round(12 * scale)),
+      margin: 0,
+    });
+  });
+
+  pptxSlide.addText('CORPORATION', {
+    x: x + 3 * (bw + gap) + 0.05 * scale,
+    y: y + 0.04 * scale,
+    w: 1.2 * scale,
+    h: 0.2 * scale,
+    fontFace: FONT_FACE,
+    fontSize: Math.max(7, Math.round(7.5 * scale)),
+    bold: true,
+    color: onDark ? 'CBD5E1' : SLATE_600,
+    margin: 0,
+  });
+}
+
+function addInnerHeaderAndTitle(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  totalSlides: number,
+  customLogoUrl?: string | null
+): void {
+  const isDark = slide.theme === 'dark';
+
+  // Top header bar
+  drawFptLogoMark(pptxSlide, 0.55, 0.24, 0.9, isDark, customLogoUrl);
+
+  const chapterText =
+    slide.chapterNumber > 0
+      ? `Chương ${slide.chapterNumber} · ${slide.chapterTitle}  ·  ${slide.durationMinutes} phút`
+      : `${slide.chapterTitle}  ·  ${slide.durationMinutes} phút`;
+
+  pptxSlide.addText(chapterText, {
+    x: 3.1,
+    y: 0.24,
+    w: 7.4,
+    h: 0.28,
+    align: 'center',
+    fontFace: FONT_FACE,
+    fontSize: 9.5,
+    color: isDark ? '94A3B8' : SLATE_500,
+    margin: 0,
+  });
+
+  pptxSlide.addText(`${String(slide.id).padStart(2, '0')} / ${totalSlides}`, {
+    x: 11.4,
+    y: 0.24,
+    w: 1.38,
+    h: 0.28,
+    align: 'right',
+    fontFace: FONT_FACE,
+    fontSize: 10,
+    bold: true,
+    color: isDark ? 'CBD5E1' : SLATE_600,
+    margin: 0,
+  });
+
+  // Header divider line
+  pptxSlide.addShape('rect', {
+    x: 0.55,
+    y: 0.62,
+    w: 12.23,
+    h: 0.015,
+    fill: { color: isDark ? '1E3A5F' : SLATE_200 },
+    line: { width: 0 },
+  });
+
+  // Bottom FPT tri-color accent strip
+  pptxSlide.addShape('rect', { x: 0, y: 7.42, w: 4.5, h: 0.08, fill: { color: FPT_BLUE }, line: { width: 0 } });
+  pptxSlide.addShape('rect', { x: 4.5, y: 7.42, w: 4.4, h: 0.08, fill: { color: FPT_ORANGE }, line: { width: 0 } });
+  pptxSlide.addShape('rect', { x: 8.9, y: 7.42, w: 4.433, h: 0.08, fill: { color: FPT_GREEN }, line: { width: 0 } });
+}
+
+function addSlideHeadingBlock(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData
+): number {
+  pptxSlide.addText(slide.kicker.toUpperCase(), {
+    x: 0.55,
+    y: 0.78,
+    w: 12.2,
+    h: 0.24,
+    fontFace: FONT_FACE,
+    fontSize: 9.5,
+    bold: true,
+    color: FPT_ORANGE,
+    margin: 0,
+  });
+
+  pptxSlide.addText(slide.title, {
+    x: 0.55,
+    y: 1.02,
+    w: 12.2,
+    h: 0.56,
+    fontFace: FONT_FACE,
+    fontSize: 21,
+    bold: true,
+    color: FPT_NAVY,
+    margin: 0,
+    valign: 'top',
+  });
+
+  if (slide.subtitle) {
+    pptxSlide.addText(slide.subtitle, {
+      x: 0.55,
+      y: 1.56,
+      w: 12.2,
+      h: 0.44,
+      fontFace: FONT_FACE,
+      fontSize: 11.5,
+      color: SLATE_600,
+      margin: 0,
+      valign: 'top',
+    });
+    return 2.08;
+  }
+
+  return 1.72;
+}
+
+function renderCoverSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  customLogoUrl?: string | null
+): void {
+  pptxSlide.background = { color: FPT_NAVY };
+
+  // Subtle decorative brand bars on right
+  pptxSlide.addShape('rect', { x: 12.95, y: 0, w: 0.38, h: 2.5, fill: { color: FPT_BLUE }, line: { width: 0 } });
+  pptxSlide.addShape('rect', { x: 12.95, y: 2.5, w: 0.38, h: 2.5, fill: { color: FPT_ORANGE }, line: { width: 0 } });
+  pptxSlide.addShape('rect', { x: 12.95, y: 5.0, w: 0.38, h: 2.5, fill: { color: FPT_GREEN }, line: { width: 0 } });
+
+  drawFptLogoMark(pptxSlide, 0.75, 0.6, 1.55, true, customLogoUrl);
+
+  if (slide.coverMeta?.ticker) {
+    pptxSlide.addText(slide.coverMeta.ticker, {
+      x: 8.5,
+      y: 0.68,
+      w: 4.1,
+      h: 0.35,
+      align: 'right',
+      fontFace: FONT_FACE,
+      fontSize: 11,
+      bold: true,
+      color: '94A3B8',
+    });
+  }
+
+  pptxSlide.addText(slide.kicker.toUpperCase(), {
+    x: 0.75,
+    y: 1.75,
+    w: 11.5,
+    h: 0.32,
+    fontFace: FONT_FACE,
+    fontSize: 12,
+    bold: true,
+    color: 'FF9859',
+  });
+
+  pptxSlide.addText(slide.title, {
+    x: 0.75,
+    y: 2.15,
+    w: 11.5,
+    h: 1.65,
+    fontFace: FONT_FACE,
+    fontSize: 36,
+    bold: true,
+    color: WHITE,
+    valign: 'top',
+  });
+
+  if (slide.subtitle) {
+    pptxSlide.addText(slide.subtitle, {
+      x: 0.75,
+      y: 3.9,
+      w: 10.8,
+      h: 0.9,
+      fontFace: FONT_FACE,
+      fontSize: 15,
+      color: 'CBD5E1',
+      valign: 'top',
+    });
+  }
+
+  // Tri-color signature divider
+  pptxSlide.addShape('rect', { x: 0.75, y: 5.1, w: 1.5, h: 0.08, fill: { color: FPT_BLUE }, line: { width: 0 } });
+  pptxSlide.addShape('rect', { x: 2.32, y: 5.1, w: 1.0, h: 0.08, fill: { color: FPT_ORANGE }, line: { width: 0 } });
+  pptxSlide.addShape('rect', { x: 3.39, y: 5.1, w: 0.75, h: 0.08, fill: { color: FPT_GREEN }, line: { width: 0 } });
+
+  if (slide.coverMeta) {
+    const cols = [
+      { label: 'ĐƠN VỊ ĐÀO TẠO', val: slide.coverMeta.university },
+      { label: 'HỌC PHẦN', val: `${slide.coverMeta.course} (${slide.coverMeta.courseCode})` },
+      { label: 'GIẢNG VIÊN HƯỚNG DẪN', val: slide.coverMeta.instructor },
+      { label: 'NHÓM THỰC HIỆN', val: `${slide.coverMeta.group} · ${slide.coverMeta.date}` },
+    ];
+    cols.forEach((c, idx) => {
+      const cx = 0.75 + idx * 2.95;
+      pptxSlide.addText(c.label, {
+        x: cx,
+        y: 5.55,
+        w: 2.8,
+        h: 0.25,
+        fontFace: FONT_FACE,
+        fontSize: 8.5,
+        bold: true,
+        color: '94A3B8',
+      });
+      pptxSlide.addText(c.val, {
+        x: cx,
+        y: 5.82,
+        w: 2.8,
+        h: 0.85,
+        fontFace: FONT_FACE,
+        fontSize: 10.5,
+        bold: true,
+        color: WHITE,
+        valign: 'top',
+      });
+    });
+  }
+}
+
+function renderSectionDividerSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  totalSlides: number,
+  customLogoUrl?: string | null
+): void {
+  pptxSlide.background = { color: FPT_NAVY };
+  addInnerHeaderAndTitle(pptxSlide, slide, totalSlides, customLogoUrl);
+
+  const meta = slide.sectionMeta;
+  pptxSlide.addText(meta?.chapterIndex ?? `0${slide.chapterNumber}`, {
+    x: 0.65,
+    y: 1.3,
+    w: 3.2,
+    h: 1.3,
+    fontFace: FONT_FACE,
+    fontSize: 72,
+    bold: true,
+    color: FPT_ORANGE,
+    margin: 0,
+  });
+
+  pptxSlide.addText(slide.kicker.toUpperCase(), {
+    x: 0.65,
+    y: 2.65,
+    w: 6.5,
+    h: 0.3,
+    fontFace: FONT_FACE,
+    fontSize: 11,
+    bold: true,
+    color: '38BDF8',
+  });
+
+  pptxSlide.addText(slide.title, {
+    x: 0.65,
+    y: 3.05,
+    w: 6.4,
+    h: 1.75,
+    fontFace: FONT_FACE,
+    fontSize: 30,
+    bold: true,
+    color: WHITE,
+    valign: 'top',
+  });
+
+  if (slide.subtitle) {
+    pptxSlide.addText(slide.subtitle, {
+      x: 0.65,
+      y: 4.95,
+      w: 6.3,
+      h: 1.15,
+      fontFace: FONT_FACE,
+      fontSize: 13,
+      color: 'CBD5E1',
+      valign: 'top',
+    });
+  }
+
+  // Right Roadmap Panel
+  pptxSlide.addShape('roundRect', {
+    x: 7.45,
+    y: 1.25,
+    w: 5.3,
+    h: 5.5,
+    rectRadius: 0.14,
+    fill: { color: '0D2952' },
+    line: { color: '1E3A5F', width: 1 },
+  });
+
+  pptxSlide.addText(
+    `LỘ TRÌNH CHƯƠNG · ${meta?.estimatedMinutes ?? 15} PHÚT`,
+    {
+      x: 7.8,
+      y: 1.55,
+      w: 4.6,
+      h: 0.32,
+      fontFace: FONT_FACE,
+      fontSize: 10,
+      bold: true,
+      color: 'FF9859',
+    }
+  );
+
+  const topics = meta?.topics ?? [];
+  topics.forEach((topic, idx) => {
+    const ty = 2.05 + idx * 0.92;
+    pptxSlide.addShape('roundRect', {
+      x: 7.8,
+      y: ty,
+      w: 0.42,
+      h: 0.42,
+      rectRadius: 0.08,
+      fill: { color: idx === 0 ? FPT_BLUE : idx === 1 ? FPT_ORANGE : FPT_GREEN },
+      line: { width: 0 },
+    });
+    pptxSlide.addText(`0${idx + 1}`, {
+      x: 7.8,
+      y: ty,
+      w: 0.42,
+      h: 0.42,
+      align: 'center',
+      valign: 'middle',
+      fontFace: FONT_FACE,
+      fontSize: 11,
+      bold: true,
+      color: WHITE,
+      margin: 0,
+    });
+    pptxSlide.addText(topic, {
+      x: 8.38,
+      y: ty - 0.03,
+      w: 4.1,
+      h: 0.78,
+      fontFace: FONT_FACE,
+      fontSize: 12,
+      color: WHITE,
+      valign: 'top',
+    });
+  });
+}
+
+function renderBigKpiSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  contentY: number
+): void {
+  const kpis = slide.kpis ?? [];
+  const cols = kpis.length <= 3 ? kpis.length || 1 : 2;
+  const rows = Math.ceil(kpis.length / cols);
+  const gapX = 0.28;
+  const gapY = 0.26;
+  const totalW = 12.23;
+  const totalH = 7.12 - contentY;
+  const cardW = (totalW - gapX * (cols - 1)) / cols;
+  const cardH = (totalH - gapY * (rows - 1)) / rows;
+
+  kpis.forEach((kpi, idx) => {
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const x = 0.55 + col * (cardW + gapX);
+    const y = contentY + row * (cardH + gapY);
+    const accent = accentToHex(kpi.accent);
+
+    pptxSlide.addShape('roundRect', {
+      x,
+      y,
+      w: cardW,
+      h: cardH,
+      rectRadius: 0.12,
+      fill: { color: WHITE },
+      line: { color: SLATE_200, width: 1 },
+    });
+    pptxSlide.addShape('rect', {
+      x,
+      y,
+      w: cardW,
+      h: 0.09,
+      fill: { color: accent },
+      line: { width: 0 },
+    });
+
+    pptxSlide.addText(kpi.label.toUpperCase(), {
+      x: x + 0.24,
+      y: y + 0.2,
+      w: cardW - 0.48,
+      h: 0.28,
+      fontFace: FONT_FACE,
+      fontSize: 9.5,
+      bold: true,
+      color: SLATE_500,
+    });
+
+    pptxSlide.addText(kpi.value, {
+      x: x + 0.24,
+      y: y + 0.48,
+      w: cardW - 0.48,
+      h: 0.62,
+      fontFace: FONT_FACE,
+      fontSize: 28,
+      bold: true,
+      color: accent,
+    });
+
+    if (kpi.delta) {
+      pptxSlide.addText(kpi.delta, {
+        x: x + 0.24,
+        y: y + 1.12,
+        w: cardW - 0.48,
+        h: 0.28,
+        fontFace: FONT_FACE,
+        fontSize: 10.5,
+        bold: true,
+        color: FPT_NAVY,
+      });
+    }
+
+    pptxSlide.addText(kpi.detail, {
+      x: x + 0.24,
+      y: y + (kpi.delta ? 1.42 : 1.18),
+      w: cardW - 0.48,
+      h: Math.max(0.55, cardH - (kpi.delta ? 1.56 : 1.32)),
+      fontFace: FONT_FACE,
+      fontSize: 10.5,
+      color: SLATE_700,
+      valign: 'top',
+    });
+  });
+}
+
+function renderSplitImageSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  contentY: number,
+  resolvedImages: Partial<Record<ImageAssetKey, string>>
+): void {
+  const media = slide.splitMedia;
+  if (!media) return;
+
+  const imgLeft = media.imagePosition === 'left';
+  const imgX = imgLeft ? 0.55 : 7.45;
+  const textX = imgLeft ? 6.15 : 0.55;
+  const imgW = 5.33;
+  const textW = 6.6;
+  const availH = 7.12 - contentY;
+
+  // Image card
+  pptxSlide.addShape('roundRect', {
+    x: imgX,
+    y: contentY,
+    w: imgW,
+    h: availH,
+    rectRadius: 0.14,
+    fill: { color: FPT_NAVY },
+    line: { color: SLATE_200, width: 1 },
+  });
+
+  const imgData = resolvedImages[media.imageKey];
+  if (imgData) {
+    pptxSlide.addImage({
+      data: imgData,
+      x: imgX + 0.08,
+      y: contentY + 0.08,
+      w: imgW - 0.16,
+      h: availH - 0.72,
+      sizing: { type: 'cover', w: imgW - 0.16, h: availH - 0.72 },
+    });
+  } else {
+    pptxSlide.addText(DEFAULT_IMAGE_ASSETS[media.imageKey]?.title ?? 'Hình ảnh FPT', {
+      x: imgX + 0.3,
+      y: contentY + 1.4,
+      w: imgW - 0.6,
+      h: 1.0,
+      align: 'center',
+      fontFace: FONT_FACE,
+      fontSize: 14,
+      bold: true,
+      color: WHITE,
+    });
+  }
+
+  pptxSlide.addText(media.imageCaption, {
+    x: imgX + 0.18,
+    y: contentY + availH - 0.58,
+    w: imgW - 0.36,
+    h: 0.5,
+    fontFace: FONT_FACE,
+    fontSize: 9.5,
+    color: 'E2E8F0',
+    valign: 'middle',
+  });
+
+  // Bullets + optional callout
+  const calloutH = media.callout ? 0.88 : 0;
+  const bulletsAvailH = availH - calloutH - (media.callout ? 0.18 : 0);
+  const bulletCount = media.bullets.length || 1;
+  const gap = 0.14;
+  const cardH = (bulletsAvailH - gap * (bulletCount - 1)) / bulletCount;
+
+  media.bullets.forEach((b, idx) => {
+    const by = contentY + idx * (cardH + gap);
+    const barColor = idx % 3 === 0 ? FPT_BLUE : idx % 3 === 1 ? FPT_ORANGE : FPT_GREEN;
+
+    pptxSlide.addShape('roundRect', {
+      x: textX,
+      y: by,
+      w: textW,
+      h: cardH,
+      rectRadius: 0.1,
+      fill: { color: WHITE },
+      line: { color: SLATE_200, width: 1 },
+    });
+    pptxSlide.addShape('rect', {
+      x: textX,
+      y: by + 0.08,
+      w: 0.08,
+      h: cardH - 0.16,
+      fill: { color: barColor },
+      line: { width: 0 },
+    });
+
+    pptxSlide.addText(b.heading, {
+      x: textX + 0.24,
+      y: by + 0.1,
+      w: textW - 0.36,
+      h: 0.28,
+      fontFace: FONT_FACE,
+      fontSize: 11.5,
+      bold: true,
+      color: FPT_NAVY,
+      margin: 0,
+    });
+    pptxSlide.addText(b.text, {
+      x: textX + 0.24,
+      y: by + 0.38,
+      w: textW - 0.36,
+      h: Math.max(0.42, cardH - 0.44),
+      fontFace: FONT_FACE,
+      fontSize: 10,
+      color: SLATE_700,
+      valign: 'top',
+      margin: 0,
+    });
+  });
+
+  if (media.callout) {
+    const cy = contentY + availH - calloutH;
+    pptxSlide.addShape('roundRect', {
+      x: textX,
+      y: cy,
+      w: textW,
+      h: calloutH,
+      rectRadius: 0.1,
+      fill: { color: FPT_NAVY },
+      line: { width: 0 },
+    });
+    pptxSlide.addText(media.callout.label.toUpperCase(), {
+      x: textX + 0.24,
+      y: cy + 0.12,
+      w: textW - 2.6,
+      h: 0.62,
+      fontFace: FONT_FACE,
+      fontSize: 9.5,
+      bold: true,
+      color: 'CBD5E1',
+      valign: 'middle',
+    });
+    pptxSlide.addText(media.callout.value, {
+      x: textX + textW - 2.4,
+      y: cy + 0.12,
+      w: 2.2,
+      h: 0.62,
+      align: 'right',
+      fontFace: FONT_FACE,
+      fontSize: 16,
+      bold: true,
+      color: accentToHex(media.callout.accent),
+      valign: 'middle',
+    });
+  }
+}
+
+function renderInteractiveTabsSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  contentY: number
+): void {
+  const tabs = slide.tabs ?? [];
+  if (tabs.length === 0) return;
+
+  // Render ALL tabs simultaneously in a clean grid so no interactive tab content is lost in PowerPoint
+  const cols = tabs.length <= 3 ? tabs.length : Math.ceil(tabs.length / 2);
+  const rows = tabs.length <= 3 ? 1 : 2;
+  const gapX = 0.22;
+  const gapY = 0.22;
+  const totalW = 12.23;
+  const totalH = 7.12 - contentY;
+  const cardW = (totalW - gapX * (cols - 1)) / cols;
+  const cardH = (totalH - gapY * (rows - 1)) / rows;
+
+  tabs.forEach((tab, idx) => {
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const x = 0.55 + col * (cardW + gapX);
+    const y = contentY + row * (cardH + gapY);
+    const accent = accentToHex(tab.accent);
+
+    pptxSlide.addShape('roundRect', {
+      x,
+      y,
+      w: cardW,
+      h: cardH,
+      rectRadius: 0.12,
+      fill: { color: WHITE },
+      line: { color: SLATE_200, width: 1 },
+    });
+    pptxSlide.addShape('rect', {
+      x,
+      y,
+      w: cardW,
+      h: 0.08,
+      fill: { color: accent },
+      line: { width: 0 },
+    });
+
+    pptxSlide.addText(tab.label, {
+      x: x + 0.18,
+      y: y + 0.14,
+      w: cardW - 0.36,
+      h: 0.32,
+      fontFace: FONT_FACE,
+      fontSize: rows === 1 ? 13 : 11.5,
+      bold: true,
+      color: FPT_NAVY,
+      margin: 0,
+    });
+
+    pptxSlide.addText(`${tab.metricValue} · ${tab.metricLabel}`, {
+      x: x + 0.18,
+      y: y + 0.46,
+      w: cardW - 0.36,
+      h: 0.3,
+      fontFace: FONT_FACE,
+      fontSize: rows === 1 ? 11.5 : 10,
+      bold: true,
+      color: accent,
+      margin: 0,
+    });
+
+    const bodyLines = [
+      tab.summary,
+      ...tab.bullets.map((b) => `• ${b}`),
+    ].join('\n');
+
+    pptxSlide.addText(bodyLines, {
+      x: x + 0.18,
+      y: y + 0.8,
+      w: cardW - 0.36,
+      h: Math.max(0.8, cardH - 0.9),
+      fontFace: FONT_FACE,
+      fontSize: rows === 1 ? 10 : 8.8,
+      color: SLATE_700,
+      valign: 'top',
+      margin: 0,
+    });
+  });
+}
+
+function renderProcessTimelineSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  contentY: number
+): void {
+  const tl = slide.timeline;
+  if (!tl) return;
+
+  const hasBottom = Boolean(tl.teamList?.length || tl.footerNote);
+  const stepsH = hasBottom ? 3.25 : 7.05 - contentY;
+  const count = tl.steps.length || 1;
+  const gap = 0.2;
+  const cardW = (12.23 - gap * (count - 1)) / count;
+
+  tl.steps.forEach((step, idx) => {
+    const x = 0.55 + idx * (cardW + gap);
+    const accent = accentToHex(step.accent);
+
+    pptxSlide.addShape('roundRect', {
+      x,
+      y: contentY,
+      w: cardW,
+      h: stepsH,
+      rectRadius: 0.12,
+      fill: { color: WHITE },
+      line: { color: SLATE_200, width: 1 },
+    });
+    pptxSlide.addShape('rect', {
+      x,
+      y: contentY,
+      w: cardW,
+      h: 0.09,
+      fill: { color: accent },
+      line: { width: 0 },
+    });
+
+    pptxSlide.addText(step.marker, {
+      x: x + 0.16,
+      y: contentY + 0.18,
+      w: cardW - 0.32,
+      h: 0.28,
+      fontFace: FONT_FACE,
+      fontSize: 10.5,
+      bold: true,
+      color: accent,
+    });
+
+    pptxSlide.addText(step.title, {
+      x: x + 0.16,
+      y: contentY + 0.48,
+      w: cardW - 0.32,
+      h: 0.58,
+      fontFace: FONT_FACE,
+      fontSize: count >= 5 ? 11.5 : 12.5,
+      bold: true,
+      color: FPT_NAVY,
+      valign: 'top',
+    });
+
+    if (step.metric) {
+      pptxSlide.addText(step.metric, {
+        x: x + 0.16,
+        y: contentY + 1.1,
+        w: cardW - 0.32,
+        h: 0.32,
+        fontFace: FONT_FACE,
+        fontSize: 11,
+        bold: true,
+        color: FPT_ORANGE,
+      });
+    }
+
+    pptxSlide.addText(step.subtitle, {
+      x: x + 0.16,
+      y: contentY + (step.metric ? 1.46 : 1.12),
+      w: cardW - 0.32,
+      h: Math.max(0.8, stepsH - (step.metric ? 1.58 : 1.24)),
+      fontFace: FONT_FACE,
+      fontSize: count >= 5 ? 9.5 : 10,
+      color: SLATE_700,
+      valign: 'top',
+    });
+  });
+
+  const bottomY = contentY + stepsH + 0.22;
+  const bottomH = 7.12 - bottomY;
+
+  if (tl.teamList && tl.teamList.length > 0 && bottomH > 0.6) {
+    const rows: PptxGenJS.TableRow[] = [
+      [
+        { text: 'Thành viên Nhóm 5', options: { bold: true, color: WHITE, fill: { color: FPT_NAVY } } },
+        { text: 'MSSV', options: { bold: true, color: WHITE, fill: { color: FPT_NAVY } } },
+        { text: 'Phụ trách nội dung', options: { bold: true, color: WHITE, fill: { color: FPT_NAVY } } },
+      ],
+      ...tl.teamList.map((m, i) => {
+        const bg = i % 2 === 0 ? WHITE : FPT_SURFACE;
+        return [
+          { text: m.name, options: { bold: true, color: SLATE_900, fill: { color: bg } } },
+          { text: m.mssv, options: { color: SLATE_700, fill: { color: bg } } },
+          { text: m.role ?? '', options: { color: SLATE_700, fill: { color: bg } } },
+        ];
+      }),
+    ];
+    pptxSlide.addTable(rows, {
+      x: 0.55,
+      y: bottomY,
+      w: 12.23,
+      colW: [3.4, 2.2, 6.63],
+      fontFace: FONT_FACE,
+      fontSize: 9,
+      border: { pt: 0.5, color: SLATE_200 },
+      margin: [3, 6, 3, 6],
+    });
+  } else if (tl.footerNote && bottomH > 0.4) {
+    pptxSlide.addShape('roundRect', {
+      x: 0.55,
+      y: bottomY,
+      w: 12.23,
+      h: Math.min(1.15, bottomH),
+      rectRadius: 0.1,
+      fill: { color: FPT_NAVY },
+      line: { width: 0 },
+    });
+    pptxSlide.addText(tl.footerNote, {
+      x: 0.8,
+      y: bottomY + 0.1,
+      w: 11.73,
+      h: Math.min(0.95, bottomH - 0.2),
+      fontFace: FONT_FACE,
+      fontSize: 10.5,
+      color: WHITE,
+      valign: 'middle',
+    });
+  }
+}
+
+function renderDataChartSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  contentY: number
+): void {
+  const chartPayload = slide.chart;
+  if (!chartPayload) return;
+
+  const { config, insights } = chartPayload;
+  const chartX = 0.55;
+  const chartW = 7.75;
+  const chartH = 7.12 - contentY;
+
+  // Chart frame card
+  pptxSlide.addShape('roundRect', {
+    x: chartX,
+    y: contentY,
+    w: chartW,
+    h: chartH,
+    rectRadius: 0.12,
+    fill: { color: WHITE },
+    line: { color: SLATE_200, width: 1 },
+  });
+
+  if (config.kind === 'waterfall') {
+    // Draw crisp native waterfall bars with value labels
+    const values = config.series[0]?.values ?? [];
+    const labels = config.labels;
+    const minVal = Math.min(0, ...values);
+    const maxVal = Math.max(0, ...values);
+    const span = maxVal - minVal || 1;
+    const plotX = chartX + 0.4;
+    const plotY = contentY + 0.45;
+    const plotW = chartW - 0.8;
+    const plotH = chartH - 1.35;
+    const zeroY = plotY + (maxVal / span) * plotH;
+
+    // Zero baseline
+    pptxSlide.addShape('rect', {
+      x: plotX,
+      y: zeroY,
+      w: plotW,
+      h: 0.02,
+      fill: { color: SLATE_500 },
+      line: { width: 0 },
+    });
+
+    const barGap = 0.16;
+    const barW = (plotW - barGap * (values.length - 1)) / Math.max(1, values.length);
+
+    values.forEach((v, idx) => {
+      const bx = plotX + idx * (barW + barGap);
+      const bh = Math.max(0.12, (Math.abs(v) / span) * plotH);
+      const by = v >= 0 ? zeroY - bh : zeroY;
+      const isTotal = idx === 0 || idx === values.length - 1;
+      const fill = isTotal ? FPT_NAVY : v >= 0 ? FPT_GREEN : FPT_ORANGE;
+
+      pptxSlide.addShape('roundRect', {
+        x: bx,
+        y: by,
+        w: barW,
+        h: bh,
+        rectRadius: 0.06,
+        fill: { color: fill },
+        line: { width: 0 },
+      });
+
+      pptxSlide.addText(v.toLocaleString('vi-VN'), {
+        x: bx - 0.08,
+        y: v >= 0 ? Math.max(contentY + 0.1, by - 0.28) : by + bh + 0.04,
+        w: barW + 0.16,
+        h: 0.24,
+        align: 'center',
+        fontFace: FONT_FACE,
+        fontSize: 9,
+        bold: true,
+        color: fill,
+        margin: 0,
+      });
+
+      pptxSlide.addText(labels[idx] ?? '', {
+        x: bx - 0.08,
+        y: contentY + chartH - 0.82,
+        w: barW + 0.16,
+        h: 0.45,
+        align: 'center',
+        valign: 'top',
+        fontFace: FONT_FACE,
+        fontSize: 8.2,
+        color: SLATE_700,
+        margin: 0,
+      });
+    });
+  } else if (config.kind === 'donut') {
+    const firstSeries = config.series[0];
+    const donutData = [
+      {
+        name: firstSeries?.name ?? 'Tỷ trọng',
+        labels: config.labels,
+        values: (firstSeries?.values ?? []).map((v) => Math.max(0.01, Math.abs(v))),
+      },
+    ];
+    const donutPalette = [FPT_BLUE, FPT_ORANGE, FPT_GREEN, FPT_NAVY, '0284C7', 'EA580C'];
+    pptxSlide.addChart('doughnut', donutData, {
+      x: chartX + 0.25,
+      y: contentY + 0.16,
+      w: chartW - 0.5,
+      h: chartH - (config.footnote ? 0.62 : 0.28),
+      chartColors: config.labels.map((_, i) => donutPalette[i % donutPalette.length]),
+      holeSize: 58,
+      showLegend: true,
+      legendPos: 'r',
+      legendFontSize: 9.5,
+      showPercent: true,
+      showValue: false,
+      dataLabelFontSize: 9,
+      dataLabelColor: WHITE,
+    });
+  } else {
+    // Real native PowerPoint chart!
+    const chartData = config.series.map((s) => ({
+      name: s.name,
+      labels: config.labels,
+      values: s.values,
+    }));
+    const chartColors = config.series.map((s) => sanitizeHex(s.color, FPT_BLUE));
+
+    const chartType = config.kind === 'line' ? 'line' : 'bar';
+    const barDir = config.kind === 'horizontal-bar' ? 'bar' : 'col';
+    const barGrouping = config.kind === 'stacked-bar' ? 'stacked' : 'clustered';
+
+    pptxSlide.addChart(chartType, chartData, {
+      x: chartX + 0.18,
+      y: contentY + 0.16,
+      w: chartW - 0.36,
+      h: chartH - (config.footnote ? 0.62 : 0.28),
+      chartColors,
+      barDir,
+      barGrouping,
+      showLegend: config.series.length > 1,
+      legendPos: 't',
+      legendFontSize: 9,
+      showValue: true,
+      dataLabelFontSize: 8,
+      dataLabelColor: SLATE_900,
+      catAxisLabelFontSize: 8.5,
+      catAxisLabelColor: SLATE_600,
+      valAxisLabelFontSize: 8.5,
+      valAxisLabelColor: SLATE_600,
+      valGridLine: { color: SLATE_200, style: 'dash', size: 0.5 },
+      lineSize: 2.5,
+      lineDataSymbolSize: 6,
+    });
+  }
+
+  if (config.footnote) {
+    pptxSlide.addText(config.footnote, {
+      x: chartX + 0.2,
+      y: contentY + chartH - 0.44,
+      w: chartW - 0.4,
+      h: 0.36,
+      fontFace: FONT_FACE,
+      fontSize: 8.2,
+      italic: true,
+      color: SLATE_500,
+      valign: 'middle',
+      margin: 0,
+    });
+  }
+
+  // Right column: 3 insight cards
+  const insX = chartX + chartW + 0.24;
+  const insW = 12.78 - insX;
+  const count = insights.length || 1;
+  const gap = 0.18;
+  const insH = (chartH - gap * (count - 1)) / count;
+
+  insights.forEach((ins, idx) => {
+    const iy = contentY + idx * (insH + gap);
+    const accent = accentToHex(ins.accent);
+
+    pptxSlide.addShape('roundRect', {
+      x: insX,
+      y: iy,
+      w: insW,
+      h: insH,
+      rectRadius: 0.12,
+      fill: { color: WHITE },
+      line: { color: SLATE_200, width: 1 },
+    });
+    pptxSlide.addShape('rect', {
+      x: insX,
+      y: iy + 0.08,
+      w: 0.08,
+      h: insH - 0.16,
+      fill: { color: accent },
+      line: { width: 0 },
+    });
+
+    pptxSlide.addText(ins.label.toUpperCase(), {
+      x: insX + 0.2,
+      y: iy + 0.12,
+      w: insW - 0.32,
+      h: 0.22,
+      fontFace: FONT_FACE,
+      fontSize: 8.5,
+      bold: true,
+      color: SLATE_500,
+      margin: 0,
+    });
+    pptxSlide.addText(ins.value, {
+      x: insX + 0.2,
+      y: iy + 0.35,
+      w: insW - 0.32,
+      h: 0.36,
+      fontFace: FONT_FACE,
+      fontSize: 16,
+      bold: true,
+      color: accent,
+      margin: 0,
+    });
+    pptxSlide.addText(ins.text, {
+      x: insX + 0.2,
+      y: iy + 0.72,
+      w: insW - 0.32,
+      h: Math.max(0.55, insH - 0.8),
+      fontFace: FONT_FACE,
+      fontSize: 9.2,
+      color: SLATE_700,
+      valign: 'top',
+      margin: 0,
+    });
+  });
+}
+
+function renderComparisonGridSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  contentY: number
+): void {
+  const comp = slide.comparison;
+  if (!comp) return;
+
+  const cols = comp.columns;
+  const colGap = 0.28;
+  const takeawayH = 0.82;
+  const colH = 7.12 - contentY - takeawayH - 0.2;
+  const colW = (12.23 - colGap * (cols.length - 1)) / Math.max(1, cols.length);
+
+  cols.forEach((col, cIdx) => {
+    const cx = 0.55 + cIdx * (colW + colGap);
+    const accent = accentToHex(col.accent);
+
+    pptxSlide.addShape('roundRect', {
+      x: cx,
+      y: contentY,
+      w: colW,
+      h: colH,
+      rectRadius: 0.12,
+      fill: { color: WHITE },
+      line: { color: SLATE_200, width: 1 },
+    });
+    pptxSlide.addShape('rect', {
+      x: cx,
+      y: contentY,
+      w: colW,
+      h: 0.56,
+      fill: { color: accent },
+      line: { width: 0 },
+    });
+
+    pptxSlide.addText(
+      col.subheading ? `${col.heading} — ${col.subheading}` : col.heading,
+      {
+        x: cx + 0.2,
+        y: contentY + 0.08,
+        w: colW - 0.4,
+        h: 0.4,
+        fontFace: FONT_FACE,
+        fontSize: 12,
+        bold: true,
+        color: WHITE,
+        valign: 'middle',
+        margin: 0,
+      }
+    );
+
+    const rowCount = col.rows.length || 1;
+    const rowH = (colH - 0.74) / rowCount;
+    col.rows.forEach((r, rIdx) => {
+      const ry = contentY + 0.66 + rIdx * rowH;
+      if (rIdx > 0) {
+        pptxSlide.addShape('rect', {
+          x: cx + 0.2,
+          y: ry,
+          w: colW - 0.4,
+          h: 0.01,
+          fill: { color: SLATE_200 },
+          line: { width: 0 },
+        });
+      }
+      pptxSlide.addText(r.label, {
+        x: cx + 0.2,
+        y: ry + 0.06,
+        w: colW * 0.58,
+        h: 0.28,
+        fontFace: FONT_FACE,
+        fontSize: 10,
+        bold: true,
+        color: FPT_NAVY,
+        margin: 0,
+      });
+      pptxSlide.addText(r.value, {
+        x: cx + colW * 0.58,
+        y: ry + 0.06,
+        w: colW * 0.42 - 0.2,
+        h: 0.28,
+        align: 'right',
+        fontFace: FONT_FACE,
+        fontSize: 10.5,
+        bold: true,
+        color: accent,
+        margin: 0,
+      });
+      if (r.note) {
+        pptxSlide.addText(r.note, {
+          x: cx + 0.2,
+          y: ry + 0.34,
+          w: colW - 0.4,
+          h: Math.max(0.32, rowH - 0.38),
+          fontFace: FONT_FACE,
+          fontSize: 8.8,
+          color: SLATE_600,
+          valign: 'top',
+          margin: 0,
+        });
+      }
+    });
+  });
+
+  // Key takeaway bar
+  const ty = 7.12 - takeawayH;
+  pptxSlide.addShape('roundRect', {
+    x: 0.55,
+    y: ty,
+    w: 12.23,
+    h: takeawayH,
+    rectRadius: 0.1,
+    fill: { color: FPT_NAVY },
+    line: { width: 0 },
+  });
+  pptxSlide.addText(`KẾT LUẬN: ${comp.keyTakeaway}`, {
+    x: 0.8,
+    y: ty + 0.08,
+    w: 11.73,
+    h: takeawayH - 0.16,
+    fontFace: FONT_FACE,
+    fontSize: 10,
+    bold: true,
+    color: WHITE,
+    valign: 'middle',
+  });
+}
+
+function renderEcosystemMatrixSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  contentY: number
+): void {
+  const mx = slide.matrix;
+  if (!mx) return;
+
+  const summaryH = 1.25;
+  const tableRows: PptxGenJS.TableRow[] = [
+    mx.table.headers.map((h) => ({
+      text: h,
+      options: {
+        bold: true,
+        color: WHITE,
+        fill: { color: FPT_NAVY },
+        align: 'left' as const,
+      },
+    })),
+    ...mx.table.rows.map((row, rIdx) => {
+      const bg = rIdx % 2 === 0 ? WHITE : FPT_SURFACE;
+      return row.map((cell, cIdx) => ({
+        text: cell,
+        options: {
+          bold: cIdx === 0 || cIdx === mx.table.highlightCol,
+          color: cIdx === mx.table.highlightCol ? FPT_BLUE : SLATE_900,
+          fill: { color: bg },
+        },
+      }));
+    }),
+  ];
+
+  pptxSlide.addTable(tableRows, {
+    x: 0.55,
+    y: contentY,
+    w: 12.23,
+    fontFace: FONT_FACE,
+    fontSize: mx.table.headers.length >= 6 ? 8.5 : 9.2,
+    border: { pt: 0.5, color: SLATE_200 },
+    margin: [4, 6, 4, 6],
+    autoPage: false,
+  });
+
+  // Bottom 3 summary points
+  const pts = mx.summaryPoints;
+  if (pts.length > 0) {
+    const sy = 7.12 - summaryH;
+    const gap = 0.2;
+    const pw = (12.23 - gap * (pts.length - 1)) / pts.length;
+    pts.forEach((pt, idx) => {
+      const px = 0.55 + idx * (pw + gap);
+      const bar = idx === 0 ? FPT_BLUE : idx === 1 ? FPT_ORANGE : FPT_GREEN;
+      pptxSlide.addShape('roundRect', {
+        x: px,
+        y: sy,
+        w: pw,
+        h: summaryH,
+        rectRadius: 0.1,
+        fill: { color: WHITE },
+        line: { color: SLATE_200, width: 1 },
+      });
+      pptxSlide.addShape('rect', {
+        x: px,
+        y: sy,
+        w: pw,
+        h: 0.07,
+        fill: { color: bar },
+        line: { width: 0 },
+      });
+      pptxSlide.addText(pt, {
+        x: px + 0.16,
+        y: sy + 0.14,
+        w: pw - 0.32,
+        h: summaryH - 0.22,
+        fontFace: FONT_FACE,
+        fontSize: 9,
+        color: SLATE_700,
+        valign: 'top',
+      });
+    });
+  }
+}
+
+function renderAudienceQuizSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  contentY: number
+): void {
+  const quiz = slide.quiz;
+  if (!quiz) return;
+
+  // Prompt banner
+  pptxSlide.addShape('roundRect', {
+    x: 0.55,
+    y: contentY,
+    w: 12.23,
+    h: 1.12,
+    rectRadius: 0.12,
+    fill: { color: FPT_NAVY },
+    line: { width: 0 },
+  });
+  pptxSlide.addText(quiz.prompt, {
+    x: 0.8,
+    y: contentY + 0.12,
+    w: 11.73,
+    h: 0.55,
+    fontFace: FONT_FACE,
+    fontSize: 13.5,
+    bold: true,
+    color: WHITE,
+    margin: 0,
+  });
+  pptxSlide.addText(quiz.context, {
+    x: 0.8,
+    y: contentY + 0.68,
+    w: 11.73,
+    h: 0.34,
+    fontFace: FONT_FACE,
+    fontSize: 9.5,
+    color: 'CBD5E1',
+    margin: 0,
+  });
+
+  // 2x2 Options
+  const optStartY = contentY + 1.3;
+  const optH = 1.25;
+  const gapX = 0.24;
+  const gapY = 0.18;
+  const optW = (12.23 - gapX) / 2;
+
+  quiz.options.forEach((opt, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const ox = 0.55 + col * (optW + gapX);
+    const oy = optStartY + row * (optH + gapY);
+
+    pptxSlide.addShape('roundRect', {
+      x: ox,
+      y: oy,
+      w: optW,
+      h: optH,
+      rectRadius: 0.1,
+      fill: { color: WHITE },
+      line: { color: opt.isCorrect ? FPT_GREEN : SLATE_200, width: opt.isCorrect ? 1.5 : 1 },
+    });
+
+    pptxSlide.addText(
+      `${opt.id}. ${opt.label}${opt.isCorrect ? '  [Đáp án đúng]' : ''}`,
+      {
+        x: ox + 0.2,
+        y: oy + 0.14,
+        w: optW - 0.4,
+        h: 0.34,
+        fontFace: FONT_FACE,
+        fontSize: 11,
+        bold: true,
+        color: opt.isCorrect ? FPT_GREEN : FPT_NAVY,
+        margin: 0,
+      }
+    );
+    pptxSlide.addText(opt.detail, {
+      x: ox + 0.2,
+      y: oy + 0.5,
+      w: optW - 0.4,
+      h: 0.65,
+      fontFace: FONT_FACE,
+      fontSize: 9.5,
+      color: SLATE_700,
+      valign: 'top',
+      margin: 0,
+    });
+  });
+
+  // Explanation box
+  const expY = optStartY + 2 * (optH + gapY) + 0.06;
+  const expH = Math.max(0.7, 7.12 - expY);
+  pptxSlide.addShape('roundRect', {
+    x: 0.55,
+    y: expY,
+    w: 12.23,
+    h: expH,
+    rectRadius: 0.1,
+    fill: { color: 'ECFDF5' },
+    line: { color: FPT_GREEN, width: 1 },
+  });
+  pptxSlide.addText(`GIẢI THÍCH: ${quiz.explanation}`, {
+    x: 0.78,
+    y: expY + 0.08,
+    w: 11.77,
+    h: expH - 0.16,
+    fontFace: FONT_FACE,
+    fontSize: 9.8,
+    color: FPT_NAVY,
+    valign: 'middle',
+  });
+}
+
+function renderQuoteSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  contentY: number
+): void {
+  const q = slide.quote;
+  if (!q) return;
+
+  pptxSlide.addShape('rect', { x: 0.55, y: contentY + 0.1, w: 12.23, h: 0.03, fill: { color: FPT_BLUE }, line: { width: 0 } });
+  pptxSlide.addText(`“${q.statement}”`, {
+    x: 0.75,
+    y: contentY + 0.28,
+    w: 11.83,
+    h: 1.85,
+    fontFace: FONT_FACE,
+    fontSize: 19,
+    italic: true,
+    bold: true,
+    color: FPT_NAVY,
+    valign: 'middle',
+  });
+  pptxSlide.addText(`— ${q.attribution}`, {
+    x: 0.75,
+    y: contentY + 2.18,
+    w: 11.83,
+    h: 0.34,
+    fontFace: FONT_FACE,
+    fontSize: 11,
+    bold: true,
+    color: FPT_ORANGE,
+  });
+  pptxSlide.addShape('rect', { x: 0.55, y: contentY + 2.6, w: 12.23, h: 0.02, fill: { color: SLATE_200 }, line: { width: 0 } });
+
+  const py = contentY + 2.82;
+  const ph = 7.12 - py;
+  const gap = 0.24;
+  const pw = (12.23 - gap * (q.pillars.length - 1)) / Math.max(1, q.pillars.length);
+
+  q.pillars.forEach((p, idx) => {
+    const px = 0.55 + idx * (pw + gap);
+    const accent = accentToHex(p.accent);
+
+    pptxSlide.addShape('roundRect', {
+      x: px,
+      y: py,
+      w: pw,
+      h: ph,
+      rectRadius: 0.12,
+      fill: { color: WHITE },
+      line: { color: SLATE_200, width: 1 },
+    });
+    pptxSlide.addShape('rect', {
+      x: px,
+      y: py,
+      w: pw,
+      h: 0.08,
+      fill: { color: accent },
+      line: { width: 0 },
+    });
+    pptxSlide.addText(p.title, {
+      x: px + 0.2,
+      y: py + 0.18,
+      w: pw - 0.4,
+      h: 0.34,
+      fontFace: FONT_FACE,
+      fontSize: 12,
+      bold: true,
+      color: FPT_NAVY,
+      margin: 0,
+    });
+    pptxSlide.addText(p.detail, {
+      x: px + 0.2,
+      y: py + 0.56,
+      w: pw - 0.4,
+      h: Math.max(0.7, ph - 0.68),
+      fontFace: FONT_FACE,
+      fontSize: 10,
+      color: SLATE_700,
+      valign: 'top',
+      margin: 0,
+    });
+  });
+}
+
+function renderClosingSlide(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  totalSlides: number,
+  customLogoUrl?: string | null
+): void {
+  pptxSlide.background = { color: FPT_NAVY };
+  addInnerHeaderAndTitle(pptxSlide, slide, totalSlides, customLogoUrl);
+
+  const cl = slide.closing;
+  pptxSlide.addText(slide.kicker.toUpperCase(), {
+    x: 0.6,
+    y: 0.82,
+    w: 12.1,
+    h: 0.26,
+    fontFace: FONT_FACE,
+    fontSize: 10,
+    bold: true,
+    color: 'FF9859',
+  });
+  pptxSlide.addText(slide.title, {
+    x: 0.6,
+    y: 1.08,
+    w: 12.1,
+    h: 0.58,
+    fontFace: FONT_FACE,
+    fontSize: 24,
+    bold: true,
+    color: WHITE,
+  });
+  if (slide.subtitle) {
+    pptxSlide.addText(slide.subtitle, {
+      x: 0.6,
+      y: 1.66,
+      w: 12.1,
+      h: 0.44,
+      fontFace: FONT_FACE,
+      fontSize: 11.5,
+      color: 'CBD5E1',
+    });
+  }
+
+  if (!cl) return;
+
+  // 3 Action Pillars
+  const gap = 0.22;
+  const pw = (12.13 - gap * 2) / 3;
+  cl.actionPillars.forEach((p, idx) => {
+    const px = 0.6 + idx * (pw + gap);
+    const accent = accentToHex(p.accent);
+    pptxSlide.addShape('roundRect', {
+      x: px,
+      y: 2.24,
+      w: pw,
+      h: 1.78,
+      rectRadius: 0.12,
+      fill: { color: '0D2952' },
+      line: { color: '1E3A5F', width: 1 },
+    });
+    pptxSlide.addShape('rect', {
+      x: px,
+      y: 2.24,
+      w: pw,
+      h: 0.08,
+      fill: { color: accent },
+      line: { width: 0 },
+    });
+    pptxSlide.addText(p.title, {
+      x: px + 0.18,
+      y: 2.42,
+      w: pw - 0.36,
+      h: 0.34,
+      fontFace: FONT_FACE,
+      fontSize: 11.5,
+      bold: true,
+      color: WHITE,
+    });
+    pptxSlide.addText(p.detail, {
+      x: px + 0.18,
+      y: 2.8,
+      w: pw - 0.36,
+      h: 1.12,
+      fontFace: FONT_FACE,
+      fontSize: 9.5,
+      color: 'CBD5E1',
+      valign: 'top',
+    });
+  });
+
+  // References & Team bottom columns
+  pptxSlide.addText('TÀI LIỆU THAM KHẢO CHÍNH', {
+    x: 0.6,
+    y: 4.24,
+    w: 7.5,
+    h: 0.28,
+    fontFace: FONT_FACE,
+    fontSize: 9.5,
+    bold: true,
+    color: '38BDF8',
+  });
+  pptxSlide.addText(
+    cl.references.map((r, i) => `${i + 1}. ${r}`).join('\n'),
+    {
+      x: 0.6,
+      y: 4.54,
+      w: 7.55,
+      h: 2.55,
+      fontFace: FONT_FACE,
+      fontSize: 8.8,
+      color: 'E2E8F0',
+      valign: 'top',
+    }
+  );
+
+  pptxSlide.addText('NHÓM 5 · ĐẠI HỌC VĂN LANG', {
+    x: 8.45,
+    y: 4.24,
+    w: 4.28,
+    h: 0.28,
+    fontFace: FONT_FACE,
+    fontSize: 9.5,
+    bold: true,
+    color: 'FF9859',
+  });
+  pptxSlide.addText(
+    `${cl.teamMembers.map((m) => `• ${m}`).join('\n')}\n\n${cl.contactNote}`,
+    {
+      x: 8.45,
+      y: 4.54,
+      w: 4.28,
+      h: 2.55,
+      fontFace: FONT_FACE,
+      fontSize: 9,
+      color: 'E2E8F0',
+      valign: 'top',
+    }
+  );
+}
+
+export function buildPptxDeck(
+  slides: SlideData[],
+  options: PptxExportOptions = {}
+): PptxGenJS {
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_WIDE';
+  pptx.author = 'Nhóm 5 — Đại học Văn Lang';
+  pptx.company = 'Tập đoàn FPT (Phân tích BCTC 2021–2025)';
+  pptx.title = 'Phân tích Báo cáo Tài chính Tập đoàn FPT (2021–2025)';
+  pptx.subject = 'Báo cáo phân tích BCTC hợp nhất 50 slides — 90 phút';
+
+  const resolvedImages = options.resolvedImages ?? {};
+  const totalSlides = slides.length;
+
+  slides.forEach((slide, index) => {
+    const pptxSlide = pptx.addSlide();
+
+    if (slide.layout === 'cover') {
+      renderCoverSlide(pptxSlide, slide, options.customLogoUrl);
+    } else if (slide.layout === 'section-divider') {
+      renderSectionDividerSlide(pptxSlide, slide, totalSlides, options.customLogoUrl);
+    } else if (slide.layout === 'closing-qa') {
+      renderClosingSlide(pptxSlide, slide, totalSlides, options.customLogoUrl);
+    } else {
+      pptxSlide.background = {
+        color: slide.theme === 'muted' ? FPT_SURFACE : WHITE,
+      };
+      addInnerHeaderAndTitle(pptxSlide, slide, totalSlides, options.customLogoUrl);
+      const contentY = addSlideHeadingBlock(pptxSlide, slide);
+
+      switch (slide.layout) {
+        case 'big-kpi':
+          renderBigKpiSlide(pptxSlide, slide, contentY);
+          break;
+        case 'split-image':
+          renderSplitImageSlide(pptxSlide, slide, contentY, resolvedImages);
+          break;
+        case 'interactive-tabs':
+          renderInteractiveTabsSlide(pptxSlide, slide, contentY);
+          break;
+        case 'process-timeline':
+          renderProcessTimelineSlide(pptxSlide, slide, contentY);
+          break;
+        case 'data-chart':
+          renderDataChartSlide(pptxSlide, slide, contentY);
+          break;
+        case 'comparison-grid':
+          renderComparisonGridSlide(pptxSlide, slide, contentY);
+          break;
+        case 'ecosystem-matrix':
+          renderEcosystemMatrixSlide(pptxSlide, slide, contentY);
+          break;
+        case 'audience-quiz':
+          renderAudienceQuizSlide(pptxSlide, slide, contentY);
+          break;
+        case 'quote':
+          renderQuoteSlide(pptxSlide, slide, contentY);
+          break;
+        case 'bento-gallery': {
+          const bento = slide.bento;
+          if (!bento) break;
+          const availH = 7.12 - contentY;
+          const leftW = 6.9;
+          const rightX = 7.7;
+          const rightW = 5.08;
+          const imgs = bento.images.slice(0, 3);
+          imgs.forEach((slot, idx) => {
+            const imgData = slot.customUrl?.startsWith('data:image/')
+              ? slot.customUrl
+              : resolvedImages[slot.imageKey];
+            const isHero = idx === 0;
+            const ix = isHero ? 0.55 : idx === 1 ? 0.55 : 0.55 + leftW / 2 + 0.1;
+            const iy = isHero ? contentY : contentY + availH * 0.58 + 0.14;
+            const iw = isHero ? leftW : leftW / 2 - 0.1;
+            const ih = isHero ? availH * 0.58 : availH * 0.42 - 0.14;
+            pptxSlide.addShape('roundRect', {
+              x: ix,
+              y: iy,
+              w: iw,
+              h: ih,
+              rectRadius: 0.1,
+              fill: { color: FPT_NAVY },
+              line: { color: SLATE_200, width: 1 },
+            });
+            if (imgData) {
+              pptxSlide.addImage({
+                data: imgData,
+                x: ix + 0.04,
+                y: iy + 0.04,
+                w: iw - 0.08,
+                h: ih - 0.08,
+                sizing: { type: 'cover', w: iw - 0.08, h: ih - 0.08 },
+              });
+            }
+          });
+          const count = bento.cards.length || 1;
+          const gap = 0.18;
+          const ch = (availH - gap * (count - 1)) / count;
+          bento.cards.forEach((c, idx) => {
+            const cy = contentY + idx * (ch + gap);
+            const accent = accentToHex(c.accent);
+            pptxSlide.addShape('roundRect', {
+              x: rightX,
+              y: cy,
+              w: rightW,
+              h: ch,
+              rectRadius: 0.1,
+              fill: { color: WHITE },
+              line: { color: SLATE_200, width: 1 },
+            });
+            pptxSlide.addShape('rect', {
+              x: rightX,
+              y: cy,
+              w: rightW,
+              h: 0.07,
+              fill: { color: accent },
+              line: { width: 0 },
+            });
+            pptxSlide.addText(c.metric ? `${c.title} · ${c.metric}` : c.title, {
+              x: rightX + 0.18,
+              y: cy + 0.14,
+              w: rightW - 0.36,
+              h: 0.32,
+              fontFace: FONT_FACE,
+              fontSize: 11,
+              bold: true,
+              color: FPT_NAVY,
+            });
+            pptxSlide.addText(c.text, {
+              x: rightX + 0.18,
+              y: cy + 0.48,
+              w: rightW - 0.36,
+              h: Math.max(0.5, ch - 0.56),
+              fontFace: FONT_FACE,
+              fontSize: 9.5,
+              color: SLATE_700,
+              valign: 'top',
+            });
+          });
+          break;
+        }
+        case 'photo-showcase': {
+          const ps = slide.photoShowcase;
+          if (!ps) break;
+          const availH = 7.12 - contentY;
+          const photoH = availH * 0.62;
+          const gap = 0.18;
+          const imgs = ps.images.slice(0, 4);
+          const pw = (12.23 - gap * (imgs.length - 1)) / Math.max(1, imgs.length);
+          imgs.forEach((slot, idx) => {
+            const ix = 0.55 + idx * (pw + gap);
+            const imgData = slot.customUrl?.startsWith('data:image/')
+              ? slot.customUrl
+              : resolvedImages[slot.imageKey];
+            pptxSlide.addShape('roundRect', {
+              x: ix,
+              y: contentY,
+              w: pw,
+              h: photoH,
+              rectRadius: 0.1,
+              fill: { color: FPT_NAVY },
+              line: { color: SLATE_200, width: 1 },
+            });
+            if (imgData) {
+              pptxSlide.addImage({
+                data: imgData,
+                x: ix + 0.04,
+                y: contentY + 0.04,
+                w: pw - 0.08,
+                h: photoH - 0.46,
+                sizing: { type: 'cover', w: pw - 0.08, h: photoH - 0.46 },
+              });
+            }
+            pptxSlide.addText(slot.caption, {
+              x: ix + 0.1,
+              y: contentY + photoH - 0.4,
+              w: pw - 0.2,
+              h: 0.34,
+              fontFace: FONT_FACE,
+              fontSize: 8.2,
+              color: WHITE,
+              valign: 'middle',
+            });
+          });
+          const hy = contentY + photoH + 0.2;
+          const hh = 7.12 - hy;
+          const hCount = ps.highlights.length || 1;
+          const hw = (12.23 - gap * (hCount - 1)) / hCount;
+          ps.highlights.forEach((h, idx) => {
+            const hx = 0.55 + idx * (hw + gap);
+            const accent = accentToHex(h.accent);
+            pptxSlide.addShape('roundRect', {
+              x: hx,
+              y: hy,
+              w: hw,
+              h: hh,
+              rectRadius: 0.1,
+              fill: { color: WHITE },
+              line: { color: SLATE_200, width: 1 },
+            });
+            pptxSlide.addShape('rect', {
+              x: hx,
+              y: hy,
+              w: hw,
+              h: 0.07,
+              fill: { color: accent },
+              line: { width: 0 },
+            });
+            pptxSlide.addText(h.label, {
+              x: hx + 0.16,
+              y: hy + 0.14,
+              w: hw - 0.32,
+              h: 0.3,
+              fontFace: FONT_FACE,
+              fontSize: 10.5,
+              bold: true,
+              color: FPT_NAVY,
+            });
+            pptxSlide.addText(h.text, {
+              x: hx + 0.16,
+              y: hy + 0.44,
+              w: hw - 0.32,
+              h: Math.max(0.45, hh - 0.52),
+              fontFace: FONT_FACE,
+              fontSize: 9,
+              color: SLATE_700,
+              valign: 'top',
+            });
+          });
+          break;
+        }
+      }
+    }
+
+    // Attach full presenter speaker notes to every slide
+    if (slide.speakerNotes.length > 0) {
+      pptxSlide.addNotes(formatSpeakerNotes(slide));
+    }
+
+    options.onProgress?.(index + 1, totalSlides);
+  });
+
+  return pptx;
+}
+
+export async function exportSlidesToPptx(
+  slides: SlideData[],
+  options: PptxExportOptions = {}
+): Promise<Blob> {
+  const resolvedImages =
+    options.resolvedImages ?? (await preloadSlideImages(slides, options.customImages));
+
+  const pptx = buildPptxDeck(slides, {
+    ...options,
+    resolvedImages,
+  });
+
+  const output = await pptx.write({ outputType: 'blob' });
+  const blob =
+    output instanceof Blob
+      ? output
+      : new Blob([output as ArrayBuffer], {
+          type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        });
+
+  const fileName =
+    options.fileName ??
+    (slides.length === 1
+      ? `FPT-Slide-${String(slides[0].id).padStart(2, '0')}.pptx`
+      : `FPT-Phan-tich-BCTC-${slides.length}-Slides.pptx`);
+
+  triggerBlobDownload(blob, fileName);
+  return blob;
+}
