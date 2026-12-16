@@ -527,9 +527,22 @@ test('Provisioned username/password helpers normalize identifiers, validate pass
     true
   );
   assert.equal(
-    isPasswordAuthProvider({ email: 'a@gmail.com', providerData: [{ providerId: 'google.com' }] }),
+    isPasswordAuthProvider({ email: 'a@gmail.com', providerData: [{ providerId: 'anonymous' }] }),
     false
   );
+
+  // Admin FIXED_ADMIN_EMAIL signing in via Firebase Email/Password -> admin!
+  const passwordAdmin = resolveUserRole(
+    {
+      email: FIXED_ADMIN_EMAIL,
+      emailVerified: false,
+      providerData: [{ providerId: 'password' }],
+    },
+    false
+  );
+  assert.equal(passwordAdmin, 'admin');
+  assert.equal(canUserEdit(passwordAdmin), true);
+  assert.equal(canManageEditors(passwordAdmin), true);
 
   // Provisioned password user in allowed_editors -> editor (cannot manage editors)
   const provisionedEditor = resolveUserRole(
@@ -555,18 +568,93 @@ test('Provisioned username/password helpers normalize identifiers, validate pass
   );
   assert.equal(ungrantedPasswordUser, 'viewer');
   assert.equal(canUserEdit(ungrantedPasswordUser), false);
+});
 
-  // Password auth attempting to use FIXED_ADMIN_EMAIL MUST NEVER escalate to admin or editor
-  const spoofedPasswordAdmin = resolveUserRole(
-    {
-      email: FIXED_ADMIN_EMAIL,
-      emailVerified: false,
-      providerData: [{ providerId: 'password' }],
+test('Viewer export lockout blocks PDF and PPTX export functions when canEdit is false; dual-mode 16:9 PPTX works for Editors', async () => {
+  const { exportSlidesToPdf } = await import('./exportPdf');
+  const {
+    buildVisualFidelityPptxDeck,
+    buildPptxDeck,
+    exportSlidesToPptx,
+  } = await import('./exportPptx');
+  const { createGifFreeformBlock, createIconFreeformBlock } = await import('./editorHelpers');
+
+  // Strict function-level RBAC guard: Viewer (canEdit: false) MUST be blocked immediately
+  const blockedPdf = await exportSlidesToPdf({
+    slides: slidesData.slice(0, 2),
+    canEdit: false,
+    prepareSlideNode: async () => null,
+  });
+  assert.equal(blockedPdf, null, 'exportSlidesToPdf must immediately return null when canEdit is false');
+
+  const blockedPptx = await exportSlidesToPptx(slidesData.slice(0, 2), {
+    canEdit: false,
+    mode: 'editable',
+  });
+  assert.equal(blockedPptx, null, 'exportSlidesToPptx must immediately return null when canEdit is false');
+
+  // Mode 1: Visual-fidelity 16:9 PPTX (full-bleed rendered slide image)
+  const dummyPng =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const mode1Pptx = buildVisualFidelityPptxDeck(slidesData.slice(0, 2), [dummyPng, dummyPng]);
+  const mode1Raw = (await mode1Pptx.write({ outputType: 'uint8array' })) as Uint8Array;
+  assert.equal(mode1Raw[0], 0x50);
+  assert.equal(mode1Raw[1], 0x4b);
+
+  // Mode 2: Editable 16:9 PPTX with Icon + GIF freeform blocks and 2x chart PNG snapshot
+  const iconBlk = createIconFreeformBlock({
+    iconKey: 'ai-chip',
+    iconColor: '#0066B3',
+    iconLabel: 'FPT AI Factory',
+  });
+  const gifBlk = createGifFreeformBlock({
+    gifUrl: dummyPng,
+    imageCaption: 'Demo GIF',
+  });
+  const chartSlide = slidesData.find((s) => s.layout === 'data-chart')!;
+  const enrichedSlide = {
+    ...chartSlide,
+    boxStyle: 'insight-callout' as const,
+    freeBlocks: [iconBlk, gifBlk],
+  };
+  const mode2Pptx = buildPptxDeck([enrichedSlide], {
+    capturedChartImages: { [enrichedSlide.id]: dummyPng },
+    capturedFreeBlockImages: {
+      [enrichedSlide.id]: {
+        [iconBlk.id]: dummyPng,
+        [gifBlk.id]: dummyPng,
+      },
     },
-    true
+  });
+  const mode2Raw = (await mode2Pptx.write({ outputType: 'uint8array' })) as Uint8Array;
+  assert.equal(mode2Raw[0], 0x50);
+  assert.equal(mode2Raw[1], 0x4b);
+});
+
+test('ExecutiveIcons semantic matcher and 5 Corporate Box styles work deterministically', async () => {
+  const { EXECUTIVE_ICON_CATALOG, pickSemanticIconForText } = await import(
+    '../components/ExecutiveIcons'
   );
-  assert.equal(spoofedPasswordAdmin, 'viewer');
-  assert.equal(canManageEditors(spoofedPasswordAdmin), false);
+  const {
+    BOX_STYLE_OPTIONS,
+    classifyTrendDirection,
+    getExecutiveBoxChrome,
+  } = await import('../components/BoxStyleHelpers');
+
+  assert.equal(EXECUTIVE_ICON_CATALOG.length, 10, 'Should provide 10 built-in executive SVG icons');
+  assert.equal(pickSemanticIconForText('Cảnh báo rủi ro tỷ giá JPY/USD'), 'risk-alert');
+  assert.equal(pickSemanticIconForText('Đầu tư AI Factory & GPU Cloud'), 'ai-chip');
+  assert.equal(pickSemanticIconForText('Dòng tiền hoạt động CFO mạnh mẽ'), 'cash-flow');
+  assert.equal(pickSemanticIconForText('Tăng trưởng CAGR +18,4%/năm'), 'growth-trend');
+
+  assert.equal(BOX_STYLE_OPTIONS.length, 5, 'Should expose exactly 5 corporate box styles');
+  for (const opt of BOX_STYLE_OPTIONS) {
+    const chrome = getExecutiveBoxChrome(opt.id, 'blue');
+    assert.ok(chrome.containerClass.length > 0);
+  }
+  assert.equal(classifyTrendDirection('+18,4%'), 'up');
+  assert.equal(classifyTrendDirection('−0,79 đ.%'), 'down');
+  assert.equal(classifyTrendDirection('Ổn định 5 năm'), 'neutral');
 });
 
 test('Live collaboration helpers assign stable colors, describe editing fields, and accept remote peer edits immediately', async () => {

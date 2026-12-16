@@ -59,9 +59,9 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
   onSeedOriginalSlides,
   onClose,
 }) => {
-  const [grantTab, setGrantTab] = useState<'password' | 'google'>('password');
+  const [grantTab, setGrantTab] = useState<'password' | 'existing-email'>('password');
 
-  // Form Cấp User & Password
+  // Form Cấp Email/User & Mật khẩu
   const [newUsername, setNewUsername] = useState('');
   const [newDisplayName, setNewDisplayName] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -71,7 +71,7 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
   );
   const [copiedCreds, setCopiedCreds] = useState(false);
 
-  // Form Cấp Email Google
+  // Form Cấp quyền cho Email đã có tài khoản Firebase Auth
   const [emailInput, setEmailInput] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
@@ -97,7 +97,7 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
 
   const handleCopyCredentials = async () => {
     if (!lastProvisioned) return;
-    const text = `Thông tin đăng nhập chỉnh sửa slide FPT:\n- Link: ${shareUrl}\n- User: ${lastProvisioned.username}\n- Password: ${lastProvisioned.password}`;
+    const text = `Thông tin đăng nhập chỉnh sửa slide FPT:\n- Link: ${shareUrl}\n- Email/User: ${lastProvisioned.email}\n- Password: ${lastProvisioned.password}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedCreds(true);
@@ -128,7 +128,7 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
     setSubmitting(false);
   };
 
-  const handleAddGoogleSubmit = async (e: React.FormEvent) => {
+  const handleAddEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailInput.trim() || submitting) return;
     setSubmitting(true);
@@ -170,7 +170,7 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 id="share-modal-title" className="font-display text-base font-bold truncate">
-                Chia sẻ & Cấp tài khoản Cộng tác
+                Chia sẻ &amp; Phân quyền Cộng tác (Email/Mật khẩu)
               </h2>
               <p className="text-xs text-white/75 truncate">
                 Admin cố định: {ADMIN_EMAIL}
@@ -195,13 +195,13 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
             <div className="flex items-center justify-between gap-2 mb-2">
               <div className="flex items-center gap-2 text-xs font-bold text-[#061B3A]">
                 <Link2 className="w-4 h-4 text-[#0066B3]" />
-                <span>Liên kết Chỉ xem & Thuyết trình (Khách / Khán giả)</span>
+                <span>Liên kết Chỉ xem &amp; Thuyết trình (Khách / Khán giả)</span>
               </div>
-              <span className="text-[11px] font-semibold text-[#0066B3]">Khóa chỉnh sửa</span>
+              <span className="text-[11px] font-semibold text-[#0066B3]">Khóa sửa &amp; tải</span>
             </div>
             <p className="text-xs text-slate-600 mb-3 leading-relaxed">
-              Người nhận link mở ngay toàn bộ {totalSlides} slide để trình chiếu, xem biểu đồ động,
-              bấm tab và nhận cập nhật realtime mà không thấy công cụ chỉnh sửa.
+              Người nhận link mở ngay toàn bộ {totalSlides} slide để trình chiếu, xem biểu đồ động và
+              nhận cập nhật realtime. Toàn bộ chức năng chỉnh sửa, in ấn và tải file bị khóa tuyệt đối.
             </p>
             <div className="flex items-center gap-2">
               <input
@@ -240,7 +240,7 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
               </span>
             </div>
 
-            {/* Mode Switch: User/Password vs Google Email */}
+            {/* Mode Switch: Create new Email/Password vs Authorize existing Firebase Email */}
             <div
               role="tablist"
               aria-label="Hình thức cấp quyền"
@@ -261,24 +261,24 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
                 }`}
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>Cấp User & Mật khẩu</span>
+                <span>Tạo Email &amp; Mật khẩu mới</span>
               </button>
               <button
                 type="button"
                 role="tab"
-                aria-selected={grantTab === 'google'}
+                aria-selected={grantTab === 'existing-email'}
                 onClick={() => {
-                  setGrantTab('google');
+                  setGrantTab('existing-email');
                   setFeedback(null);
                 }}
                 className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  grantTab === 'google'
+                  grantTab === 'existing-email'
                     ? 'bg-[#0066B3] text-white shadow-xs'
                     : 'text-slate-600 hover:text-[#061B3A]'
                 }`}
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span>Cấp qua Email Google</span>
+                <span>Cấp quyền Email có sẵn</span>
               </button>
             </div>
 
@@ -376,14 +376,14 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
                 </div>
               </form>
             ) : (
-              <form onSubmit={handleAddGoogleSubmit} className="flex items-center gap-2">
+              <form onSubmit={handleAddEmailSubmit} className="flex items-center gap-2">
                 <input
                   type="email"
                   required
                   data-testid="add-editor-email-input"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="Nhập email Google cộng tác viên (vd: thanhvien@gmail.com)"
+                  placeholder="Nhập Email cộng tác viên (vd: thanhvien@gmail.com)"
                   className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#E2E8F0] text-xs text-slate-800 focus:border-[#0066B3] focus:outline-none"
                 />
                 <button
@@ -407,7 +407,7 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
               <div className="rounded-xl bg-[#0DB14B]/10 border border-[#0DB14B]/30 p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-bold text-[#097a34]">
-                    Tài khoản vừa cấp (hãy sao chép gửi ngay cho User):
+                    Tài khoản vừa cấp (hãy sao chép gửi ngay cho Cộng tác viên):
                   </p>
                   <button
                     type="button"
@@ -415,13 +415,13 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0DB14B] text-white text-[11px] font-semibold cursor-pointer"
                   >
                     {copiedCreds ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedCreds ? 'Đã sao chép!' : 'Sao chép User/Pass'}</span>
+                    <span>{copiedCreds ? 'Đã sao chép!' : 'Sao chép Email/Pass'}</span>
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs font-mono bg-white/80 rounded-lg px-3 py-2 border border-[#0DB14B]/20">
                   <div>
-                    <span className="text-slate-500">User: </span>
-                    <span className="font-bold text-[#061B3A]">{lastProvisioned.username}</span>
+                    <span className="text-slate-500">Email: </span>
+                    <span className="font-bold text-[#061B3A]">{lastProvisioned.email}</span>
                   </div>
                   <div>
                     <span className="text-slate-500">Pass: </span>
@@ -450,7 +450,7 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
               <div className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-slate-50/70">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#061B3A] truncate">{ADMIN_EMAIL}</p>
-                  <p className="text-[11px] text-slate-500">Toàn quyền chỉnh sửa & cấp tài khoản</p>
+                  <p className="text-[11px] text-slate-500">Toàn quyền chỉnh sửa, xuất file &amp; phân quyền</p>
                 </div>
                 <span className="px-2 py-0.5 rounded-md bg-[#061B3A] text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
                   Admin cố định
@@ -459,8 +459,8 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
 
               {allowedEditors.length === 0 ? (
                 <div className="px-4 py-5 text-center text-xs text-slate-500">
-                  Chưa có tài khoản cộng tác viên nào được cấp. Hãy tạo User/Password hoặc thêm Email
-                  Google phía trên.
+                  Chưa có tài khoản cộng tác viên nào được cấp. Hãy tạo Email/Mật khẩu hoặc thêm
+                  Email cộng tác viên phía trên.
                 </div>
               ) : (
                 allowedEditors.map((editor) => (
@@ -471,23 +471,15 @@ export const SharePermissionsModal: React.FC<SharePermissionsModalProps> = ({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="text-xs font-semibold text-slate-800 truncate">
-                          {editor.authMethod === 'password' && editor.username
-                            ? editor.username
-                            : editor.email}
+                          {editor.email}
                         </p>
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                            editor.authMethod === 'password'
-                              ? 'bg-[#0066B3]/10 text-[#0066B3]'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {editor.authMethod === 'password' ? 'User/Pass' : 'Google'}
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-[#0066B3]/10 text-[#0066B3]">
+                          Email/Pass
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 truncate">
                         {editor.displayName ? `${editor.displayName} · ` : ''}
-                        Quyền Cộng tác viên chỉnh sửa
+                        Quyền Cộng tác viên chỉnh sửa &amp; xuất file
                       </p>
                     </div>
                     <button

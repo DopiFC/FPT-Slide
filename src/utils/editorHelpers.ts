@@ -1,6 +1,7 @@
 import { DEFAULT_IMAGE_ASSETS, getSlideVisualImages } from '../data/assets';
 import type {
   ChartConfig,
+  ExecutiveIconKey,
   FreeformBlock,
   ImageAssetKey,
   ProjectSaveState,
@@ -590,7 +591,54 @@ export function convertSlideToLayout(
   return next;
 }
 
-export function createFreeformBlock(kind: 'text' | 'image' | 'chart'): FreeformBlock {
+export function createIconFreeformBlock(options?: {
+  iconKey?: ExecutiveIconKey;
+  iconColor?: string;
+  iconAnimated?: boolean;
+  iconLabel?: string;
+}): FreeformBlock {
+  const id = `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  return {
+    id,
+    kind: 'icon',
+    x: 144,
+    y: 120,
+    width: 180,
+    height: 144,
+    iconKey: options?.iconKey ?? 'growth-trend',
+    iconColor: options?.iconColor ?? '#0066B3',
+    iconAnimated: options?.iconAnimated ?? true,
+    iconLabel: options?.iconLabel ?? 'Tăng trưởng FPT',
+  };
+}
+
+export function createGifFreeformBlock(options: {
+  gifUrl: string;
+  imageCaption?: string;
+}): FreeformBlock {
+  const id = `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  return {
+    id,
+    kind: 'gif',
+    x: 156,
+    y: 120,
+    width: 264,
+    height: 192,
+    gifUrl: options.gifUrl,
+    imageCaption: options.imageCaption ?? '',
+    imageFit: 'contain',
+  };
+}
+
+export function createFreeformBlock(
+  kind: 'text' | 'image' | 'chart' | 'icon' | 'gif'
+): FreeformBlock {
+  if (kind === 'icon') {
+    return createIconFreeformBlock();
+  }
+  if (kind === 'gif') {
+    return createGifFreeformBlock({ gifUrl: '' });
+  }
   const id = `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   if (kind === 'text') {
     return {

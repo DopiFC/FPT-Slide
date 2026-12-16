@@ -14,11 +14,13 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  BoxStyleVariant,
   ChartKind,
   SlideData,
   SlideLayout,
   SlideTheme,
 } from '../types/presentation';
+import { BOX_STYLE_OPTIONS } from './BoxStyleHelpers';
 import { parseDeckOverridesJson } from '../utils/presentation';
 import {
   analyzeFinancialData,
@@ -32,6 +34,7 @@ import {
 
 interface SlideEditorDrawerProps {
   isOpen: boolean;
+  canEdit?: boolean;
   slide: SlideData;
   slideIndex?: number;
   totalSlides?: number;
@@ -61,6 +64,7 @@ const LABEL_CLASS = 'block text-xs font-semibold text-slate-600 mb-1';
 
 export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
   isOpen,
+  canEdit = false,
   slide,
   slideIndex,
   totalSlides = 56,
@@ -324,6 +328,7 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
   };
 
   const handleExportJson = () => {
+    if (!canEdit) return;
     const blob = new Blob([JSON.stringify(allOverrides, null, 2)], {
       type: 'application/json;charset=utf-8',
     });
@@ -493,6 +498,57 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
                   <option value="comfortable">Thoáng chuẩn (Mẫu 1)</option>
                   <option value="compact">Cô đọng (nhiều số liệu)</option>
                 </select>
+              </div>
+            </div>
+
+            {/* 5 Corporate Box Styles Selector */}
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#061B3A]">
+                  Kiểu Box nội dung chuẩn FPT (5 mẫu)
+                </span>
+                {slide.boxStyle && (
+                  <button
+                    type="button"
+                    onClick={() => updateField('boxStyle', undefined)}
+                    className="text-[11px] font-semibold text-[#0066B3] hover:underline cursor-pointer"
+                  >
+                    Mặc định
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                {BOX_STYLE_OPTIONS.map((opt) => {
+                  const active = slide.boxStyle === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateField('boxStyle', opt.id as BoxStyleVariant)}
+                      className={`text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[#0066B3] bg-[#0066B3]/8'
+                          : 'border-slate-200 hover:border-[#0066B3]/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#061B3A]">
+                          <span
+                            className="w-2 h-2 rounded-full"
+                            style={{ backgroundColor: opt.previewAccent }}
+                          />
+                          {opt.label}
+                        </span>
+                        {active && (
+                          <span className="text-[10px] font-bold text-[#0066B3]">Đang chọn</span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                        {opt.shortDesc}
+                      </p>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

@@ -3,7 +3,6 @@ import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   signInWithEmailAndPassword,
-  signInWithPopup,
   signOut as firebaseSignOut,
   updateProfile,
   type User,
@@ -30,7 +29,6 @@ import {
   DECK_ID,
   DEFAULT_DECK_TITLE,
   getProvisionerAuth,
-  googleProvider,
   isFirebaseConfigured,
   testFirestoreConnection,
 } from './config';
@@ -170,7 +168,7 @@ export function useCollaborativeDeck({
     });
   }, []);
 
-  // 2. Lắng nghe trạng thái đăng nhập (Firebase Auth — cả Google lẫn User/Password)
+  // 2. Lắng nghe trạng thái đăng nhập (Firebase Auth — Email & Mật khẩu)
   useEffect(() => {
     if (!auth || isLocalDemoMode) {
       setAuthReady(true);
@@ -207,11 +205,11 @@ export function useCollaborativeDeck({
     const email = normalizeEmail(firebaseUser.email);
     const isPasswordUser = isPasswordAuthProvider(firebaseUser);
 
-    if (firebaseUser.emailVerified && email === ADMIN_EMAIL) {
+    if (email === ADMIN_EMAIL && (isPasswordUser || firebaseUser.emailVerified)) {
       setIsEmailAllowed(true);
       return;
     }
-    if (!firebaseUser.emailVerified && !isPasswordUser) {
+    if (!isPasswordUser && !firebaseUser.emailVerified) {
       setIsEmailAllowed(false);
       return;
     }
@@ -225,18 +223,11 @@ export function useCollaborativeDeck({
           return;
         }
         const data = snap.data();
-        if (isPasswordUser) {
-          // Bắt buộc khớp authMethod === 'password' và provisionedUid === uid hiện tại
-          const valid =
-            data?.authMethod === 'password' &&
-            typeof data?.provisionedUid === 'string' &&
-            data.provisionedUid === firebaseUser.uid;
-          setIsEmailAllowed(valid);
-        } else {
-          // Tài khoản Google đã xác thực
-          const valid = !data?.authMethod || data.authMethod === 'google';
-          setIsEmailAllowed(valid);
-        }
+        const provisionedUid =
+          typeof data?.provisionedUid === 'string' ? data.provisionedUid.trim() : '';
+        // Nếu bản ghi có provisionedUid thì kiểm tra khớp UID; nếu Admin thêm theo email có sẵn thì chỉ cần tồn tại bản ghi
+        const valid = !provisionedUid || provisionedUid === firebaseUser.uid;
+        setIsEmailAllowed(valid);
       },
       (err) => {
         logFirestoreError(err, OperationType.GET, `allowed_editors/${email}`);
@@ -453,7 +444,7 @@ export function useCollaborativeDeck({
             email: String(data.email ?? docSnap.id),
             username: String(data.username ?? ''),
             displayName: String(data.displayName ?? ''),
-            authMethod: data.authMethod === 'password' ? 'password' : 'google',
+            authMethod: 'password',
             provisionedUid: String(data.provisionedUid ?? ''),
             addedBy: String(data.addedBy ?? ADMIN_EMAIL),
             addedAtMs: ts,
@@ -679,7 +670,7 @@ export function useCollaborativeDeck({
     }
   }, [isLocalDemoMode, userProfile, canEdit]);
 
-  // 9A. Đăng nhập bằng User + Password (do Admin cấp)
+  // 9. Đăng nhập bằng Email & Mật khẩu (Firebase Auth — hỗ trợ cả Admin cố định & Cộng tác viên)
   const signInWithCredentials = useCallback(
     async (
       rawIdentifier: string,
@@ -690,7 +681,7 @@ export function useCollaborativeDeck({
         return {
           ok: false,
           message:
-            'Tên đăng nhập không hợp lệ (nhập User từ 3–40 ký tự chữ/số hoặc email đã được Admin cấp).',
+            'Email hoặc tên đăng nhập không hợp lệ. Vui lòng kiểm tra lại định dạng email.',
         };
       }
       if (!password) {
@@ -698,8 +689,13 @@ export function useCollaborativeDeck({
       }
 
       if (isLocalDemoMode) {
-        setDemoRole('editor');
-        onStatusFlashRef.current('Chế độ Demo: Đã đăng nhập Cộng tác viên');
+        if (resolved.email === ADMIN_EMAIL) {
+          setDemoRole('admin');
+          onStatusFlashRef.current('Chế độ Demo: Đã đăng nhập Quản trị viên (Admin)');
+        } else {
+          setDemoRole('editor');
+          onStatusFlashRef.current('Chế độ Demo: Đã đăng nhập Cộng tác viên (Editor)');
+        }
         return { ok: true, message: 'Đăng nhập thành công!' };
       }
 
@@ -711,14 +707,22 @@ export function useCollaborativeDeck({
       setAuthError(null);
       try {
         const cred = await signInWithEmailAndPassword(auth, resolved.email, password);
-        // Kiểm tra ngay quyền truy cập trên Firestore allowed_editors/{email}
-        const editorSnap = await getDoc(doc(db, 'allowed_editors', resolved.email));
+        const signedInEmail = cred.user.email ? normalizeEmail(cred.user.email) : resolved.email;
+
+        // Tài khoản Quản trị viên cố định (nhgb2605@gmail.com) — tự động nhận quyền ADMIN
+        if (signedInEmail === ADMIN_EMAIL) {
+          setIsEmailAllowed(true);
+          onStatusFlashRef.current('Đăng nhập Quản trị viên (Admin) thành công');
+          return { ok: true, message: 'Đăng nhập Admin thành công!' };
+        }
+
+        // Tài khoản Cộng tác viên — kiểm tra quyền trên Firestore allowed_editors/{email}
+        const editorSnap = await getDoc(doc(db, 'allowed_editors', signedInEmail));
         const editorData = editorSnap.exists() ? editorSnap.data() : null;
+        const provisionedUid =
+          typeof editorData?.provisionedUid === 'string' ? editorData.provisionedUid.trim() : '';
         const isGranted = Boolean(
-          editorData &&
-            editorData.authMethod === 'password' &&
-            typeof editorData.provisionedUid === 'string' &&
-            editorData.provisionedUid === cred.user.uid
+          editorData && (!provisionedUid || provisionedUid === cred.user.uid)
         );
 
         if (!isGranted) {
@@ -726,7 +730,7 @@ export function useCollaborativeDeck({
           return {
             ok: false,
             message:
-              'Tài khoản này chưa được Admin cấp quyền hoặc đã bị thu hồi. Lưu ý: User chỉ đăng nhập được khi được Admin cấp.',
+              'Tài khoản này chưa được Admin cấp quyền chỉnh sửa hoặc đã bị thu hồi.',
           };
         }
 
@@ -737,33 +741,51 @@ export function useCollaborativeDeck({
         return { ok: true, message: 'Đăng nhập thành công!' };
       } catch (err) {
         const code = (err as { code?: string })?.code ?? '';
-        if (
-          code === 'auth/invalid-credential' ||
-          code === 'auth/wrong-password' ||
-          code === 'auth/user-not-found' ||
-          code === 'auth/invalid-email'
-        ) {
+        if (code === 'auth/wrong-password') {
           return {
             ok: false,
-            message:
-              'Sai tên đăng nhập/mật khẩu hoặc tài khoản chưa được Admin cấp. Lưu ý: User chỉ đăng nhập được khi được Admin cấp.',
+            message: 'Mật khẩu không chính xác. Vui lòng kiểm tra lại.',
+          };
+        }
+        if (code === 'auth/user-not-found') {
+          return {
+            ok: false,
+            message: 'Không tìm thấy tài khoản với email này trên hệ thống.',
+          };
+        }
+        if (code === 'auth/invalid-credential') {
+          return {
+            ok: false,
+            message: 'Email hoặc mật khẩu không chính xác, hoặc tài khoản chưa được cấp quyền.',
+          };
+        }
+        if (code === 'auth/invalid-email') {
+          return {
+            ok: false,
+            message: 'Địa chỉ email không đúng định dạng.',
+          };
+        }
+        if (code === 'auth/user-disabled') {
+          return {
+            ok: false,
+            message: 'Tài khoản này đã bị vô hiệu hóa bởi Quản trị viên.',
           };
         }
         if (code === 'auth/too-many-requests') {
           return {
             ok: false,
-            message: 'Bạn đã thử sai quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.',
+            message: 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau ít lát.',
           };
         }
         if (code === 'auth/network-request-failed') {
           return {
             ok: false,
-            message: 'Không thể kết nối máy chủ xác thực. Vui lòng kiểm tra mạng internet.',
+            message: 'Lỗi kết nối mạng tới máy chủ Firebase. Vui lòng kiểm tra internet.',
           };
         }
         return {
           ok: false,
-          message: 'Không thể đăng nhập lúc này. Vui lòng kiểm tra lại thông tin tài khoản.',
+          message: 'Không thể đăng nhập lúc này. Vui lòng kiểm tra lại Email và Mật khẩu.',
         };
       } finally {
         setIsSigningIn(false);
@@ -771,42 +793,6 @@ export function useCollaborativeDeck({
     },
     [isLocalDemoMode]
   );
-
-  // 9B. Đăng nhập bằng Google (Popup — dành cho Admin cố định & cộng tác viên Google Email)
-  const signInWithGoogle = useCallback(async (): Promise<{ ok: boolean; message?: string }> => {
-    if (isLocalDemoMode) {
-      setDemoRole('admin');
-      onStatusFlashRef.current('Chế độ Demo: Đã chuyển sang vai trò Admin');
-      return { ok: true };
-    }
-    if (!auth) return { ok: false, message: 'Chưa sẵn sàng kết nối Google Auth.' };
-    setIsSigningIn(true);
-    setAuthError(null);
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const email = result.user.email ? normalizeEmail(result.user.email) : '';
-      if (email === ADMIN_EMAIL) {
-        onStatusFlashRef.current('Đăng nhập Admin thành công');
-      } else {
-        onStatusFlashRef.current(`Đã đăng nhập: ${email}`);
-      }
-      return { ok: true };
-    } catch (err) {
-      const code = (err as { code?: string })?.code ?? '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError(null);
-        return { ok: false };
-      }
-      const msg =
-        code === 'auth/popup-blocked'
-          ? 'Trình duyệt đang chặn cửa sổ đăng nhập Google. Vui lòng cho phép popup.'
-          : 'Không thể đăng nhập Google. Vui lòng thử lại.';
-      setAuthError(msg);
-      return { ok: false, message: msg };
-    } finally {
-      setIsSigningIn(false);
-    }
-  }, [isLocalDemoMode]);
 
   const signOutUser = useCallback(async () => {
     if (isLocalDemoMode) {
@@ -1166,12 +1152,12 @@ export function useCollaborativeDeck({
     [isLocalDemoMode, isAdmin]
   );
 
-  // 13B. Admin cấp quyền qua Email Google
+  // 13B. Admin cấp quyền cho Email cộng tác viên (đã có tài khoản Email/Mật khẩu trên Firebase Auth)
   const addAllowedEditor = useCallback(
     async (rawEmail: string): Promise<{ ok: boolean; message: string }> => {
       const email = normalizeEmail(rawEmail);
       if (!isValidEmailAddress(email)) {
-        return { ok: false, message: 'Email Google không đúng định dạng.' };
+        return { ok: false, message: 'Địa chỉ email không đúng định dạng.' };
       }
       if (email === ADMIN_EMAIL) {
         return { ok: false, message: 'Email này đã là Admin cố định của hệ thống.' };
@@ -1185,9 +1171,9 @@ export function useCollaborativeDeck({
           ...prev,
           {
             email,
-            username: '',
-            displayName: '',
-            authMethod: 'google',
+            username: email,
+            displayName: email.split('@')[0] || '',
+            authMethod: 'password',
             provisionedUid: '',
             addedBy: ADMIN_EMAIL,
             addedAtMs: Date.now(),
@@ -1203,14 +1189,14 @@ export function useCollaborativeDeck({
       try {
         await setDoc(doc(db, 'allowed_editors', email), {
           email,
-          username: '',
-          displayName: '',
-          authMethod: 'google',
+          username: email.slice(0, 64),
+          displayName: email.split('@')[0]?.slice(0, 120) || '',
+          authMethod: 'password',
           provisionedUid: '',
           addedAt: serverTimestamp(),
           addedBy: ADMIN_EMAIL,
         });
-        return { ok: true, message: `Đã cấp quyền chỉnh sửa qua Google cho ${email}` };
+        return { ok: true, message: `Đã cấp quyền chỉnh sửa cho email ${email}` };
       } catch (err) {
         logFirestoreError(err, OperationType.CREATE, `allowed_editors/${email}`);
         return { ok: false, message: 'Không thể thêm cộng tác viên. Vui lòng thử lại.' };
@@ -1296,7 +1282,6 @@ export function useCollaborativeDeck({
     reportEditingActivity,
     reportCanvasPointer,
     signInWithCredentials,
-    signInWithGoogle,
     signOutUser,
     seedSlidesToCloud,
     syncSingleSlide,

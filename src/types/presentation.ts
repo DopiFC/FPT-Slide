@@ -136,9 +136,28 @@ export interface InlineTextStyle {
   align?: 'left' | 'center' | 'right';
 }
 
+export type ExecutiveIconKey =
+  | 'growth-trend'
+  | 'bar-chart'
+  | 'risk-alert'
+  | 'ai-chip'
+  | 'globe-network'
+  | 'shield-check'
+  | 'cash-flow'
+  | 'target-goal'
+  | 'building-corp'
+  | 'award-star';
+
+export type BoxStyleVariant =
+  | 'kpi-highlight'
+  | 'insight-callout'
+  | 'structured-card'
+  | 'comparison-risk'
+  | 'financial-table';
+
 export interface FreeformBlock {
   id: string;
-  kind: 'text' | 'image' | 'chart';
+  kind: 'text' | 'image' | 'chart' | 'icon' | 'gif';
   x: number;
   y: number;
   width: number;
@@ -150,6 +169,11 @@ export interface FreeformBlock {
   imageCaption?: string;
   imageFit?: ImageFitMode;
   chartConfig?: ChartConfig;
+  iconKey?: ExecutiveIconKey;
+  iconColor?: string;
+  iconAnimated?: boolean;
+  iconLabel?: string;
+  gifUrl?: string;
 }
 
 export interface SlideData {
@@ -171,6 +195,7 @@ export interface SlideData {
   positionsLocked?: boolean;
   hideMediaStrip?: boolean;
   layoutDensity?: 'comfortable' | 'compact';
+  boxStyle?: BoxStyleVariant;
 
   // Layout-specific payloads
   coverMeta?: {

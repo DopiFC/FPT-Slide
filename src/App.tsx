@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { slidesData } from './data/slidesData';
 import type {
+  FreeformBlock,
   ImageAssetKey,
   SlideData,
   SlideLayout,
@@ -35,6 +36,7 @@ import { SlideEditorDrawer } from './components/SlideEditorDrawer';
 import { ExportModal } from './components/ExportModal';
 import { SharePermissionsModal } from './components/SharePermissionsModal';
 import { LoginModal } from './components/LoginModal';
+import { IconGifPickerModal } from './components/IconGifPickerModal';
 
 interface InitialProject {
   slides: SlideData[];
@@ -94,6 +96,7 @@ export default function App() {
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isIconGifModalOpen, setIsIconGifModalOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -142,17 +145,28 @@ export default function App() {
 
   const { canEdit, isAdmin } = collab;
 
-  // Khóa cứng Edit Mode, Drawer sửa và Modal phân quyền ngay lập tức nếu mất quyền
+  // Khóa cứng Edit Mode, Drawer sửa, Xuất file và Modal phân quyền ngay lập tức nếu là Khách xem
   useEffect(() => {
     if (!canEdit) {
       setIsEditMode(false);
       setIsEditorDrawerOpen(false);
+      setIsExportOpen(false);
+      setIsIconGifModalOpen(false);
       setActiveStyleKey(null);
     }
     if (!isAdmin) {
       setIsShareModalOpen(false);
     }
   }, [canEdit, isAdmin]);
+
+  // Bảo vệ chống in (@media print) & tải xuống cho chế độ Khách xem (Viewer)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.body.classList.toggle('viewer-protected', !canEdit);
+    return () => {
+      document.body.classList.remove('viewer-protected');
+    };
+  }, [canEdit]);
 
   // Auto-save local cache (chỉ phục vụ xem offline hoặc chế độ demo; khi Cloud hoạt động, Cloud là nguồn sự thật)
   useEffect(() => {
@@ -248,9 +262,20 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // Keyboard shortcuts (bỏ qua phím E hoàn toàn nếu là Khách xem)
+  // Keyboard shortcuts (khóa phím E, D, Ctrl+P, Ctrl+S hoàn toàn khi là Khách xem)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Chặn triệt để phím tắt in (Ctrl/Cmd+P) và lưu trang (Ctrl/Cmd+S) ở chế độ Khách xem
+      if (!canEdit && (e.ctrlKey || e.metaKey)) {
+        const lowerKey = e.key.toLowerCase();
+        if (lowerKey === 'p' || lowerKey === 's') {
+          e.preventDefault();
+          e.stopPropagation();
+          flashStatus('Chế độ chỉ xem: không được phép in hoặc tải xuống tài liệu.');
+          return;
+        }
+      }
+
       const target = e.target as HTMLElement | null;
       const isTyping =
         target &&
@@ -268,7 +293,8 @@ export default function App() {
       }
 
       if (e.key === 'Escape') {
-        if (isLoginModalOpen) setIsLoginModalOpen(false);
+        if (isIconGifModalOpen) setIsIconGifModalOpen(false);
+        else if (isLoginModalOpen) setIsLoginModalOpen(false);
         else if (isShareModalOpen) setIsShareModalOpen(false);
         else if (isExportOpen) setIsExportOpen(false);
         else if (isGridOpen) setIsGridOpen(false);
@@ -277,9 +303,10 @@ export default function App() {
         return;
       }
 
-      if (isLoginModalOpen || isShareModalOpen) return;
+      if (isLoginModalOpen || isShareModalOpen || isIconGifModalOpen) return;
 
       if (e.key === 'd' || e.key === 'D') {
+        if (!canEdit) return;
         e.preventDefault();
         setIsExportOpen((open) => !open);
         return;
@@ -341,12 +368,14 @@ export default function App() {
     isExportOpen,
     isLoginModalOpen,
     isShareModalOpen,
+    isIconGifModalOpen,
     isEditorDrawerOpen,
     isNotesOpen,
     slides.length,
     toggleNotes,
     toggleEditMode,
     toggleFullscreen,
+    flashStatus,
   ]);
 
   // =========================================================================
@@ -551,6 +580,29 @@ export default function App() {
     [canEdit, collab, currentIndex, flashStatus]
   );
 
+  const handleInsertCustomBlock = useCallback(
+    (block: FreeformBlock) => {
+      if (!canEdit) return;
+      const target = slidesRef.current[currentIndex];
+      if (!target) return;
+      const updatedSlide: SlideData = {
+        ...target,
+        freeBlocks: [...(target.freeBlocks ?? []), block],
+      };
+      const nextSlides = slidesRef.current.map((s, i) => (i === currentIndex ? updatedSlide : s));
+      setSlides(nextSlides);
+      collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
+      flashStatus(
+        block.kind === 'icon'
+          ? 'Đã chèn Icon FPT vào slide'
+          : block.kind === 'gif'
+            ? 'Đã chèn ảnh GIF động vào slide'
+            : 'Đã chèn khối mới vào slide'
+      );
+    },
+    [canEdit, collab, currentIndex, flashStatus]
+  );
+
   const handleSwitchLayout = useCallback(
     (layout: SlideLayout, imagePosition?: 'left' | 'right', hideMediaStrip?: boolean) => {
       if (!canEdit) return;
@@ -577,6 +629,7 @@ export default function App() {
   }, [canEdit, collab, currentIndex, flashStatus]);
 
   const handleExportProjectJson = useCallback(() => {
+    if (!canEdit) return;
     const json = serializeProjectState({
       slides,
       customLogoUrl,
@@ -585,7 +638,12 @@ export default function App() {
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
     triggerBlobDownload(blob, `FPT-Presentation-Project-${slides.length}slides.json`);
     flashStatus('Đã xuất file dự án JSON');
-  }, [slides, customLogoUrl, customImages, flashStatus]);
+  }, [canEdit, slides, customLogoUrl, customImages, flashStatus]);
+
+  const handleToggleExport = useCallback(() => {
+    if (!canEdit) return;
+    setIsExportOpen((open) => !open);
+  }, [canEdit]);
 
   const handleImportProjectJson = useCallback(
     (rawJson: string) => {
@@ -656,7 +714,7 @@ export default function App() {
           if (!edit) setIsEditorDrawerOpen(false);
         }}
         onToggleEditorDrawer={toggleEditorDrawer}
-        onToggleExport={() => setIsExportOpen(true)}
+        onToggleExport={handleToggleExport}
         onSignIn={() => setIsLoginModalOpen(true)}
         onSignOut={collab.signOutUser}
         onOpenShareModal={() => {
@@ -667,6 +725,9 @@ export default function App() {
         onUploadLogo={handleUploadLogo}
         onResetLogo={handleResetLogo}
         onInsertBlock={handleInsertBlock}
+        onOpenIconGifPicker={() => {
+          if (canEdit) setIsIconGifModalOpen(true);
+        }}
         onSwitchLayout={handleSwitchLayout}
         onAutoBalanceSlide={handleAutoBalanceSlide}
         onUpdateSlide={handleUpdateSlide}
@@ -727,6 +788,7 @@ export default function App() {
         {canEdit && (
           <SlideEditorDrawer
             isOpen={isEditorDrawerOpen}
+            canEdit={canEdit}
             slide={currentSlide}
             slideIndex={currentIndex}
             totalSlides={slides.length}
@@ -772,7 +834,7 @@ export default function App() {
         onToggleNotes={toggleNotes}
         onToggleEditor={toggleEditMode}
         onToggleGrid={() => setIsGridOpen((o) => !o)}
-        onToggleExport={() => setIsExportOpen((o) => !o)}
+        onToggleExport={handleToggleExport}
         onToggleFullscreen={toggleFullscreen}
         onUploadLogo={handleUploadLogo}
         onResetLogo={handleResetLogo}
@@ -788,23 +850,34 @@ export default function App() {
         onClose={() => setIsGridOpen(false)}
       />
 
-      {/* PowerPoint (.pptx) & PDF (.pdf) Export Modal (Key D) */}
-      <ExportModal
-        isOpen={isExportOpen}
-        slides={slides}
-        currentIndex={currentIndex}
-        editedCount={editedCount}
-        customLogoUrl={customLogoUrl}
-        customImages={customImages}
-        onClose={() => setIsExportOpen(false)}
-      />
+      {/* PowerPoint (.pptx) & PDF (.pdf) Export Modal — STRICTLY ADMIN & EDITORS ONLY */}
+      {canEdit && (
+        <ExportModal
+          isOpen={isExportOpen}
+          canEdit={canEdit}
+          slides={slides}
+          currentIndex={currentIndex}
+          editedCount={editedCount}
+          customLogoUrl={customLogoUrl}
+          customImages={customImages}
+          onClose={() => setIsExportOpen(false)}
+        />
+      )}
 
-      {/* Login Modal (User/Password do Admin cấp + Google Sign-In cho Admin) */}
+      {/* Animated SVG Executive Icons & GIF Picker — STRICTLY ADMIN & EDITORS ONLY */}
+      {canEdit && (
+        <IconGifPickerModal
+          isOpen={isIconGifModalOpen}
+          onInsertBlock={handleInsertCustomBlock}
+          onClose={() => setIsIconGifModalOpen(false)}
+        />
+      )}
+
+      {/* Email & Password Login Modal (Firebase Auth — Admin & Collaborators) */}
       <LoginModal
         isOpen={isLoginModalOpen}
         isSigningIn={collab.isSigningIn}
         onLoginWithCredentials={collab.signInWithCredentials}
-        onLoginWithGoogle={collab.signInWithGoogle}
         onClose={() => setIsLoginModalOpen(false)}
       />
 

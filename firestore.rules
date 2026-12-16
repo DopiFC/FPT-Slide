@@ -24,12 +24,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isGoogleVerifiedUser() {
-      return isSignedIn()
-        && request.auth.token.email is string
-        && request.auth.token.email_verified == true;
-    }
-
     function isPasswordAuthUser() {
       return isSignedIn()
         && request.auth.token.email is string
@@ -37,38 +31,32 @@ service cloud.firestore {
     }
 
     function isAuthenticatedPrincipal() {
-      return isGoogleVerifiedUser() || isPasswordAuthUser();
+      return isPasswordAuthUser();
     }
 
     function requesterEmail() {
       return request.auth.token.email.lower();
     }
 
-    // Fixed Admin strictly requires verified Google email (never bypassable by password auth)
+    // Fixed Admin authenticates via Firebase Email & Password for nhgb2605@gmail.com
     function isAdmin() {
-      return isGoogleVerifiedUser()
+      return isPasswordAuthUser()
         && requesterEmail() == 'nhgb2605@gmail.com';
     }
 
-    function isGoogleAllowedEditor() {
-      return isGoogleVerifiedUser()
-        && exists(/databases/$(database)/documents/allowed_editors/$(requesterEmail()))
-        && (
-          !('authMethod' in get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data)
-          || get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data.authMethod == 'google'
-        );
-    }
-
-    // Admin-provisioned password account MUST exist in allowed_editors AND strictly match provisionedUid
+    // Collaborator authenticates via Firebase Email & Password and must exist in allowed_editors/{email}
     function isProvisionedPasswordEditor() {
       return isPasswordAuthUser()
         && exists(/databases/$(database)/documents/allowed_editors/$(requesterEmail()))
-        && get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data.authMethod == 'password'
-        && get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data.provisionedUid == request.auth.uid;
+        && (
+          !('provisionedUid' in get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data)
+          || get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data.provisionedUid == ''
+          || get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data.provisionedUid == request.auth.uid
+        );
     }
 
     function isAllowedEditor() {
-      return isAdmin() || isGoogleAllowedEditor() || isProvisionedPasswordEditor();
+      return isAdmin() || isProvisionedPasswordEditor();
     }
 
     function isValidId(id) {
@@ -203,10 +191,9 @@ service cloud.firestore {
         && data.displayName.size() <= 120
         && data.authMethod is string
         && data.authMethod.size() <= 16
-        && data.authMethod in ['google', 'password']
+        && data.authMethod in ['password']
         && data.provisionedUid is string
         && data.provisionedUid.size() <= 128
-        && (data.authMethod == 'google' || data.provisionedUid.size() >= 1)
         && data.addedAt is timestamp
         && data.addedAt == request.time
         && data.addedBy is string

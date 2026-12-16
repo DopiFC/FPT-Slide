@@ -1,8 +1,10 @@
 import React from 'react';
 import type { ImageAssetKey, SlideData, SlideImageSlot } from '../../types/presentation';
 import { AnimatedNumber } from '../AnimatedNumber';
+import { ACCENT_HEX, getExecutiveBoxChrome } from '../BoxStyleHelpers';
 import { DraggableResizableBox, EditableText, useCanvasEditor } from '../CanvasEditorContext';
 import { EditableImageFrame } from '../EditableImageFrame';
+import { ExecutiveIcon, pickSemanticIconForText } from '../ExecutiveIcons';
 
 const ACCENT_TOP_BAR = {
   blue: 'bg-[#0066B3]',
@@ -40,21 +42,21 @@ export const BentoGalleryLayout: React.FC<GalleryLayoutProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col justify-between gap-5">
-      <div className="stagger-1">
+    <div className="h-full flex flex-col justify-between gap-3 min-h-0 overflow-hidden">
+      <div className="stagger-1 shrink-0">
         <EditableText
           as="p"
           styleKey="kicker"
           value={slide.kicker}
           onCommit={(kicker) => ctx?.onUpdateSlide({ ...slide, kicker })}
-          className="text-sm font-semibold text-[#0066B3] mb-1.5"
+          className="text-xs lg:text-sm font-semibold text-[#0066B3] mb-0.5"
         />
         <EditableText
           as="h2"
           styleKey="title"
           value={slide.title}
           onCommit={(title) => ctx?.onUpdateSlide({ ...slide, title })}
-          className="font-display font-extrabold text-3xl lg:text-[38px] leading-[1.16] text-[#061B3A]"
+          className="font-display font-extrabold text-2xl lg:text-[31px] leading-[1.15] text-[#061B3A]"
         />
         {slide.subtitle && (
           <EditableText
@@ -62,16 +64,20 @@ export const BentoGalleryLayout: React.FC<GalleryLayoutProps> = ({
             styleKey="subtitle"
             value={slide.subtitle}
             onCommit={(subtitle) => ctx?.onUpdateSlide({ ...slide, subtitle })}
-            className="mt-2 text-lg text-slate-600 leading-relaxed"
+            className="mt-1 text-sm lg:text-[15px] text-slate-600 leading-snug"
           />
         )}
       </div>
 
-      {/* Bento Grid: 2–3 Editorial FPT Photos + 3 Metric/Narrative Cards */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch stagger-2">
-        <div className="lg:col-span-7 grid grid-cols-2 grid-rows-[1.25fr_1fr] gap-3.5 h-full min-h-0">
+      {/* Bento Grid: 2–3 Editorial FPT Photos + Equal-Height Executive Cards */}
+      <div className="flex-1 min-h-0 overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch stagger-2">
+        <div className="lg:col-span-7 grid grid-cols-2 grid-rows-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3 h-full min-h-0 overflow-hidden">
           {bento.images[0] && (
-            <DraggableResizableBox blockId="bento-img-0" label="Ảnh Bento chính" className="col-span-2 row-span-1 h-full min-h-0">
+            <DraggableResizableBox
+              blockId="bento-img-0"
+              label="Ảnh Bento chính"
+              className="col-span-2 row-span-1 h-full min-h-0 overflow-hidden"
+            >
               <EditableImageFrame
                 imageKey={bento.images[0].imageKey}
                 customUrl={bento.images[0].customUrl ?? customImages[bento.images[0].imageKey]}
@@ -87,7 +93,9 @@ export const BentoGalleryLayout: React.FC<GalleryLayoutProps> = ({
                   updateImageSlot(0, { customUrl: undefined });
                 }}
                 onChangeFit={(fit) => updateImageSlot(0, { fit })}
-                onChangeAssetKey={(imageKey) => updateImageSlot(0, { imageKey, customUrl: undefined })}
+                onChangeAssetKey={(imageKey) =>
+                  updateImageSlot(0, { imageKey, customUrl: undefined })
+                }
               />
             </DraggableResizableBox>
           )}
@@ -97,7 +105,7 @@ export const BentoGalleryLayout: React.FC<GalleryLayoutProps> = ({
               key={slot.id}
               blockId={`bento-img-${i + 1}`}
               label={`Ảnh Bento ${i + 2}`}
-              className="col-span-1 row-span-1 h-full min-h-0"
+              className="col-span-1 row-span-1 h-full min-h-0 overflow-hidden"
             >
               <EditableImageFrame
                 imageKey={slot.imageKey}
@@ -122,18 +130,29 @@ export const BentoGalleryLayout: React.FC<GalleryLayoutProps> = ({
           ))}
         </div>
 
-        <div className="lg:col-span-5 flex flex-col justify-between gap-3 h-full min-h-0">
-          {bento.cards.map((card, idx) => (
-            <DraggableResizableBox
-              key={`${card.title}-${idx}`}
-              blockId={`bento-card-${idx}`}
-              label={`Thẻ Bento ${idx + 1}`}
-              className="flex-1 min-h-0"
-            >
-              <div className="h-full rounded-2xl bg-white border border-[#E2E8F0] shadow-xs overflow-hidden flex flex-col">
-                <div className={`h-1.5 w-full shrink-0 ${ACCENT_TOP_BAR[card.accent]}`} />
-                <div className="p-4 flex-1 flex flex-col justify-center min-h-0">
-                  <div className="flex items-baseline justify-between gap-3">
+        <div
+          className="lg:col-span-5 grid gap-2.5 h-full min-h-0 overflow-hidden"
+          style={{
+            gridTemplateRows: `repeat(${Math.max(1, bento.cards.length)}, minmax(0, 1fr))`,
+          }}
+        >
+          {bento.cards.map((card, idx) => {
+            const chrome = getExecutiveBoxChrome(slide.boxStyle, card.accent, 'structured-card');
+            const iconKey = pickSemanticIconForText(`${card.title} ${card.text}`);
+            return (
+              <DraggableResizableBox
+                key={`${card.title}-${idx}`}
+                blockId={`bento-card-${idx}`}
+                label={`Thẻ Bento ${idx + 1}`}
+                className="h-full min-h-0 overflow-hidden"
+              >
+                <div className={`h-full overflow-hidden flex flex-col ${chrome.containerClass}`}>
+                  {chrome.showTopBar && (
+                    <div className={`h-1 w-full shrink-0 ${ACCENT_TOP_BAR[card.accent]}`} />
+                  )}
+                  <div
+                    className={`px-3.5 pt-2.5 pb-1.5 flex items-center justify-between gap-2 shrink-0 ${chrome.headerBgClass}`}
+                  >
                     <EditableText
                       as="h3"
                       styleKey={`bento-title-${idx}`}
@@ -142,30 +161,43 @@ export const BentoGalleryLayout: React.FC<GalleryLayoutProps> = ({
                         const cards = bento.cards.map((c, i) => (i === idx ? { ...c, title } : c));
                         ctx?.onUpdateSlide({ ...slide, bento: { ...bento, cards } });
                       }}
-                      className="font-display font-bold text-base text-[#061B3A]"
+                      className={`font-display font-bold text-sm lg:text-[15px] leading-snug ${ACCENT_TEXT[card.accent]}`}
                     />
-                    {card.metric && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {card.metric && (
+                        <span
+                          className={`font-mono font-extrabold text-sm lg:text-base tabular-nums ${ACCENT_TEXT[card.accent]}`}
+                        >
+                          <AnimatedNumber value={card.metric} delayMs={idx * 90} />
+                        </span>
+                      )}
                       <span
-                        className={`font-mono font-extrabold text-lg tabular-nums shrink-0 ${ACCENT_TEXT[card.accent]}`}
+                        className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${chrome.iconBadgeClass}`}
                       >
-                        <AnimatedNumber value={card.metric} delayMs={idx * 90} />
+                        <ExecutiveIcon
+                          iconKey={iconKey}
+                          color={ACCENT_HEX[card.accent]}
+                          size={14}
+                        />
                       </span>
-                    )}
+                    </div>
                   </div>
-                  <EditableText
-                    as="p"
-                    styleKey={`bento-text-${idx}`}
-                    value={card.text}
-                    onCommit={(text) => {
-                      const cards = bento.cards.map((c, i) => (i === idx ? { ...c, text } : c));
-                      ctx?.onUpdateSlide({ ...slide, bento: { ...bento, cards } });
-                    }}
-                    className="mt-1.5 text-sm text-slate-600 leading-relaxed line-clamp-3"
-                  />
+                  <div className="px-3.5 pb-2.5 pt-1 flex-1 min-h-0 flex items-center">
+                    <EditableText
+                      as="p"
+                      styleKey={`bento-text-${idx}`}
+                      value={card.text}
+                      onCommit={(text) => {
+                        const cards = bento.cards.map((c, i) => (i === idx ? { ...c, text } : c));
+                        ctx?.onUpdateSlide({ ...slide, bento: { ...bento, cards } });
+                      }}
+                      className="text-[12.5px] lg:text-[13.5px] text-slate-600 leading-snug line-clamp-4 tabular-nums"
+                    />
+                  </div>
                 </div>
-              </div>
-            </DraggableResizableBox>
-          ))}
+              </DraggableResizableBox>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -189,21 +221,21 @@ export const PhotoShowcaseLayout: React.FC<GalleryLayoutProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col justify-between gap-5">
-      <div className="stagger-1">
+    <div className="h-full flex flex-col justify-between gap-3.5 min-h-0 overflow-hidden">
+      <div className="stagger-1 shrink-0">
         <EditableText
           as="p"
           styleKey="kicker"
           value={slide.kicker}
           onCommit={(kicker) => ctx?.onUpdateSlide({ ...slide, kicker })}
-          className="text-sm font-semibold text-[#0066B3] mb-1.5"
+          className="text-xs lg:text-sm font-semibold text-[#0066B3] mb-0.5"
         />
         <EditableText
           as="h2"
           styleKey="title"
           value={slide.title}
           onCommit={(title) => ctx?.onUpdateSlide({ ...slide, title })}
-          className="font-display font-extrabold text-3xl lg:text-[38px] leading-[1.16] text-[#061B3A]"
+          className="font-display font-extrabold text-2xl lg:text-[31px] leading-[1.15] text-[#061B3A]"
         />
         {slide.subtitle && (
           <EditableText
@@ -211,19 +243,19 @@ export const PhotoShowcaseLayout: React.FC<GalleryLayoutProps> = ({
             styleKey="subtitle"
             value={slide.subtitle}
             onCommit={(subtitle) => ctx?.onUpdateSlide({ ...slide, subtitle })}
-            className="mt-2 text-lg text-slate-600 leading-relaxed"
+            className="mt-1 text-sm lg:text-[15.5px] text-slate-600 leading-snug"
           />
         )}
       </div>
 
       {/* 4-Photo Gallery Grid */}
-      <div className="flex-1 min-h-0 grid grid-cols-2 lg:grid-cols-4 gap-4 stagger-2">
+      <div className="flex-1 min-h-0 overflow-hidden grid grid-cols-2 lg:grid-cols-4 gap-3.5 stagger-2">
         {showcase.images.slice(0, 4).map((slot, idx) => (
           <DraggableResizableBox
             key={slot.id}
             blockId={`showcase-img-${idx}`}
             label={`Ảnh bộ sưu tập ${idx + 1}`}
-            className="h-full"
+            className="h-full min-h-0 overflow-hidden"
           >
             <EditableImageFrame
               imageKey={slot.imageKey}
@@ -247,42 +279,51 @@ export const PhotoShowcaseLayout: React.FC<GalleryLayoutProps> = ({
         ))}
       </div>
 
-      {/* Bottom 3 Highlights */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 stagger-3">
-        {showcase.highlights.map((h, idx) => (
-          <div
-            key={`${h.label}-${idx}`}
-            className="rounded-2xl bg-white border border-[#E2E8F0] shadow-xs overflow-hidden"
-          >
-            <div className={`h-1 w-full ${ACCENT_TOP_BAR[h.accent]}`} />
-            <div className="p-4">
-              <EditableText
-                as="p"
-                styleKey={`ps-h-lbl-${idx}`}
-                value={h.label}
-                onCommit={(label) => {
-                  const highlights = showcase.highlights.map((item, i) =>
-                    i === idx ? { ...item, label } : item
-                  );
-                  ctx?.onUpdateSlide({ ...slide, photoShowcase: { ...showcase, highlights } });
-                }}
-                className={`text-sm font-bold ${ACCENT_TEXT[h.accent]}`}
-              />
-              <EditableText
-                as="p"
-                styleKey={`ps-h-txt-${idx}`}
-                value={h.text}
-                onCommit={(text) => {
-                  const highlights = showcase.highlights.map((item, i) =>
-                    i === idx ? { ...item, text } : item
-                  );
-                  ctx?.onUpdateSlide({ ...slide, photoShowcase: { ...showcase, highlights } });
-                }}
-                className="mt-1 text-sm text-slate-600 leading-snug"
-              />
+      {/* Bottom 3 Executive Highlights */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 shrink-0 stagger-3">
+        {showcase.highlights.map((h, idx) => {
+          const chrome = getExecutiveBoxChrome(slide.boxStyle, h.accent, 'insight-callout');
+          return (
+            <div key={`${h.label}-${idx}`} className={`overflow-hidden ${chrome.containerClass}`}>
+              {chrome.showTopBar && (
+                <div className={`h-1 w-full ${ACCENT_TOP_BAR[h.accent]}`} />
+              )}
+              <div className="p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <EditableText
+                    as="p"
+                    styleKey={`ps-h-lbl-${idx}`}
+                    value={h.label}
+                    onCommit={(label) => {
+                      const highlights = showcase.highlights.map((item, i) =>
+                        i === idx ? { ...item, label } : item
+                      );
+                      ctx?.onUpdateSlide({ ...slide, photoShowcase: { ...showcase, highlights } });
+                    }}
+                    className={`text-sm font-bold ${ACCENT_TEXT[h.accent]}`}
+                  />
+                  <ExecutiveIcon
+                    iconKey={pickSemanticIconForText(`${h.label} ${h.text}`)}
+                    color={ACCENT_HEX[h.accent]}
+                    size={15}
+                  />
+                </div>
+                <EditableText
+                  as="p"
+                  styleKey={`ps-h-txt-${idx}`}
+                  value={h.text}
+                  onCommit={(text) => {
+                    const highlights = showcase.highlights.map((item, i) =>
+                      i === idx ? { ...item, text } : item
+                    );
+                    ctx?.onUpdateSlide({ ...slide, photoShowcase: { ...showcase, highlights } });
+                  }}
+                  className="mt-1 text-xs lg:text-[13.5px] text-slate-600 leading-snug"
+                />
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

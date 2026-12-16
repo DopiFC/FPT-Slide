@@ -11,7 +11,6 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
-  GoogleAuthProvider,
   inMemoryPersistence,
   initializeAuth,
   type Auth,
@@ -73,8 +72,8 @@ if (isFirebaseConfigured) {
 }
 
 /**
- * Firebase Auth độc lập (inMemoryPersistence) dùng riêng cho Admin khi tạo tài khoản User/Password mới,
- * đảm bảo phiên đăng nhập Google hiện tại của Admin hoàn toàn không bị ảnh hưởng hay đăng xuất.
+ * Firebase Auth độc lập (inMemoryPersistence) dùng riêng cho Admin khi tạo tài khoản Email/Mật khẩu mới,
+ * đảm bảo phiên đăng nhập hiện tại của Admin hoàn toàn không bị ảnh hưởng hay đăng xuất.
  */
 export function getProvisionerAuth(): Auth | null {
   if (!isFirebaseConfigured) return null;
@@ -95,11 +94,6 @@ export function getProvisionerAuth(): Auth | null {
 export const app = appInstance;
 export const auth = authInstance;
 export const db = dbInstance;
-
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({
-  prompt: 'select_account',
-});
 
 let connectionTested = false;
 

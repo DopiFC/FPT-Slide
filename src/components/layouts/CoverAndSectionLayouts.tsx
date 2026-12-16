@@ -3,6 +3,7 @@ import { BookOpen, Layers, Users } from 'lucide-react';
 import type { ImageAssetKey, SlideData } from '../../types/presentation';
 import { DEFAULT_IMAGE_ASSETS, getSlideVisualImages } from '../../data/assets';
 import { FptLogo } from '../FptLogo';
+import { ExecutiveIcon, pickSemanticIconForText } from '../ExecutiveIcons';
 import { DraggableResizableBox, EditableText, useCanvasEditor } from '../CanvasEditorContext';
 
 interface LayoutBaseProps {
@@ -170,6 +171,14 @@ export const SectionDividerLayout: React.FC<LayoutBaseProps> = ({ slide, customI
         className="relative z-10 lg:col-span-7 flex flex-col justify-center stagger-1"
       >
         <div className="flex items-center gap-4 mb-5">
+          <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0 shadow-sm">
+            <ExecutiveIcon
+              iconKey={pickSemanticIconForText(`${slide.chapterTitle} ${slide.title}`)}
+              color="#FF9859"
+              size={30}
+              animated
+            />
+          </div>
           <span className="font-mono font-bold text-6xl lg:text-7xl text-[#F37021] tabular-nums leading-none">
             {meta?.chapterIndex}
           </span>
@@ -209,9 +218,9 @@ export const SectionDividerLayout: React.FC<LayoutBaseProps> = ({ slide, customI
         )}
 
         <div className="mt-8 flex items-center gap-2 max-w-xs" aria-hidden="true">
-          <span className="h-1 flex-1 bg-[#0066B3]" />
-          <span className="h-1 flex-1 bg-[#F37021]" />
-          <span className="h-1 flex-1 bg-[#0DB14B]" />
+          <span className="h-1 flex-1 rounded-full bg-[#0066B3]" />
+          <span className="h-1 flex-1 rounded-full bg-[#F37021]" />
+          <span className="h-1 flex-1 rounded-full bg-[#0DB14B]" />
         </div>
       </DraggableResizableBox>
 
@@ -222,7 +231,7 @@ export const SectionDividerLayout: React.FC<LayoutBaseProps> = ({ slide, customI
           label="Lộ trình chương"
           className="relative z-10 lg:col-span-5 stagger-2"
         >
-          <div className="rounded-2xl bg-[#0B254A]/85 backdrop-blur-sm border border-white/15 p-7 lg:p-8">
+          <div className="rounded-2xl bg-[#0B254A]/85 backdrop-blur-sm border border-white/15 p-7 lg:p-8 shadow-xl">
             <p className="text-xs font-semibold tracking-wider text-[#60B4FF] mb-5">
               Nội dung trọng tâm của chương
             </p>

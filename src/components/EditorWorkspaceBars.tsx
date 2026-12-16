@@ -13,6 +13,7 @@ import {
   Eye,
   FileJson,
   ImagePlus,
+  Layers,
   LayoutTemplate,
   Loader2,
   Lock,
@@ -30,6 +31,7 @@ import {
   Users,
 } from 'lucide-react';
 import type {
+  BoxStyleVariant,
   InlineTextStyle,
   SlideData,
   SlideLayout,
@@ -41,6 +43,7 @@ import {
   LAYOUT_PRESETS,
 } from '../utils/editorHelpers';
 import { analyzeSlideComposition } from '../utils/smartSlideEngine';
+import { BOX_STYLE_OPTIONS } from './BoxStyleHelpers';
 import { FptLogo } from './FptLogo';
 
 interface EditorWorkspaceBarsProps {
@@ -76,6 +79,7 @@ interface EditorWorkspaceBarsProps {
   onUploadLogo: (dataUrl: string) => void;
   onResetLogo: () => void;
   onInsertBlock: (kind: 'text' | 'image' | 'chart') => void;
+  onOpenIconGifPicker: () => void;
   onSwitchLayout: (
     layout: SlideLayout,
     imagePosition?: 'left' | 'right',
@@ -129,6 +133,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   onUploadLogo,
   onResetLogo,
   onInsertBlock,
+  onOpenIconGifPicker,
   onSwitchLayout,
   onAutoBalanceSlide,
   onUpdateSlide,
@@ -137,11 +142,13 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   onResetAllProject,
 }) => {
   const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
+  const [boxStyleMenuOpen, setBoxStyleMenuOpen] = useState(false);
   const [presenceMenuOpen, setPresenceMenuOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const layoutMenuRef = useRef<HTMLDivElement>(null);
+  const boxStyleMenuRef = useRef<HTMLDivElement>(null);
   const presenceMenuRef = useRef<HTMLDivElement>(null);
 
   const composition = useMemo(() => analyzeSlideComposition(slide), [slide]);
@@ -158,6 +165,17 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   }, [layoutMenuOpen]);
 
   useEffect(() => {
+    if (!boxStyleMenuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (boxStyleMenuRef.current && !boxStyleMenuRef.current.contains(e.target as Node)) {
+        setBoxStyleMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onOutside);
+    return () => window.removeEventListener('mousedown', onOutside);
+  }, [boxStyleMenuOpen]);
+
+  useEffect(() => {
     if (!presenceMenuOpen) return;
     const onOutside = (e: MouseEvent) => {
       if (presenceMenuRef.current && !presenceMenuRef.current.contains(e.target as Node)) {
@@ -170,6 +188,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
 
   useEffect(() => {
     setConfirmReset(false);
+    setBoxStyleMenuOpen(false);
   }, [slide.id, isEditMode]);
 
   const targetStyleKey = activeStyleKey || 'title';
@@ -546,36 +565,29 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
             </button>
           )}
 
-          {/* PowerPoint / PDF Download — Available to Viewers, Editors, Admin */}
-          <button
-            type="button"
-            data-testid="top-export-btn"
-            onClick={onToggleExport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0066B3] hover:bg-[#005291] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Tải PPTX / PDF</span>
-          </button>
+          {/* PowerPoint / PDF Download — STRICTLY HIDDEN FOR VIEWERS */}
+          {canEdit && (
+            <button
+              type="button"
+              data-testid="top-export-btn"
+              onClick={onToggleExport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0066B3] hover:bg-[#005291] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Tải PPTX / PDF</span>
+            </button>
+          )}
 
-          {/* Compact Google Auth Control */}
+          {/* Compact Email/Password Auth Control */}
           {userProfile ? (
             <div className="flex items-center gap-1.5 pl-1 border-l border-[#E2E8F0]">
               <div
                 title={`${userProfile.displayName} (${userProfile.email}) · ${roleBadgeLabel}`}
                 className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#F4F6F9] border border-[#E2E8F0]"
               >
-                {userProfile.photoURL ? (
-                  <img
-                    src={userProfile.photoURL}
-                    alt={userProfile.displayName}
-                    referrerPolicy="no-referrer"
-                    className="w-5 h-5 rounded-full object-cover shrink-0"
-                  />
-                ) : (
-                  <span className="w-5 h-5 rounded-full bg-[#061B3A] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-                    {(userProfile.displayName || userProfile.email).slice(0, 1).toUpperCase()}
-                  </span>
-                )}
+                <span className="w-5 h-5 rounded-full bg-[#061B3A] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                  {(userProfile.displayName || userProfile.email).slice(0, 1).toUpperCase()}
+                </span>
                 <span className="hidden md:inline text-[11px] font-semibold text-[#061B3A] max-w-[110px] truncate">
                   {roleBadgeLabel}
                 </span>
@@ -584,8 +596,8 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
                 type="button"
                 data-testid="signout-btn"
                 onClick={onSignOut}
-                title="Đăng xuất tài khoản Google"
-                aria-label="Đăng xuất tài khoản Google"
+                title="Đăng xuất tài khoản"
+                aria-label="Đăng xuất tài khoản"
                 className="p-1.5 rounded-lg border border-[#E2E8F0] text-slate-600 hover:text-slate-900 hover:bg-[#F4F6F9] cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -594,10 +606,10 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
           ) : (
             <button
               type="button"
-              data-testid="google-signin-btn"
+              data-testid="email-signin-btn"
               disabled={isSigningIn}
               onClick={onSignIn}
-              title="Đăng nhập Google dành cho Admin hoặc Cộng tác viên"
+              title="Đăng nhập bằng Email & Mật khẩu (Admin / Cộng tác viên)"
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F4F6F9] text-xs font-semibold text-[#061B3A] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
             >
               {isSigningIn ? (
@@ -628,7 +640,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
         </div>
       </div>
 
-      {/* Inline Auth Error (only if Google Popup fails) */}
+      {/* Inline Auth Error */}
       {authError && (
         <div
           role="alert"
@@ -644,7 +656,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
           data-testid="edit-mode-toolbar"
           className="px-4 lg:px-6 h-10 bg-[#F4F6F9] border-t border-[#E2E8F0] flex items-center justify-between gap-2 overflow-x-auto"
         >
-          {/* Group 1: Insert Freeform Blocks + 10-Layout Switcher */}
+          {/* Group 1: Insert Freeform Blocks + Icon/GIF + Layout + Box Styles */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -676,6 +688,17 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
               <span>+ Biểu đồ</span>
             </button>
 
+            <button
+              type="button"
+              data-testid="insert-icon-gif-btn"
+              onClick={onOpenIconGifPicker}
+              title="Chèn Icon động SVG FPT hoặc ảnh động GIF / WebP"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-[#F37021]/45 hover:bg-[#F37021] hover:text-white text-[11px] font-semibold text-[#C84E0E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>+ Icon / GIF</span>
+            </button>
+
             <span className="h-4 w-px bg-slate-300 mx-0.5" aria-hidden="true" />
 
             {/* 1-Click 10-Layout Switcher Popover */}
@@ -683,7 +706,10 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
               <button
                 type="button"
                 data-testid="layout-switcher-btn"
-                onClick={() => setLayoutMenuOpen((o) => !o)}
+                onClick={() => {
+                  setBoxStyleMenuOpen(false);
+                  setLayoutMenuOpen((o) => !o);
+                }}
                 aria-expanded={layoutMenuOpen}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   layoutMenuOpen
@@ -793,6 +819,96 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
                         );
                       })}
                     </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 5 Corporate Box Styles Popover */}
+            <div ref={boxStyleMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="box-style-btn"
+                onClick={() => {
+                  setLayoutMenuOpen(false);
+                  setBoxStyleMenuOpen((o) => !o);
+                }}
+                aria-expanded={boxStyleMenuOpen}
+                title="Đổi 1 trong 5 kiểu Box nội dung chuẩn doanh nghiệp FPT"
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  boxStyleMenuOpen || slide.boxStyle
+                    ? 'bg-[#061B3A] text-white border-[#061B3A]'
+                    : 'bg-white text-[#061B3A] border-[#E2E8F0] hover:border-[#0066B3]'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5 text-[#FF9859]" />
+                <span>
+                  {slide.boxStyle
+                    ? BOX_STYLE_OPTIONS.find((b) => b.id === slide.boxStyle)?.label.split(' ')[0] ??
+                      'Kiểu Box'
+                    : 'Kiểu Box (5)'}
+                </span>
+              </button>
+
+              {boxStyleMenuOpen && (
+                <div
+                  data-testid="box-style-menu"
+                  className="fixed left-6 sm:left-96 top-[92px] z-50 w-[330px] rounded-2xl bg-white border border-[#E2E8F0] shadow-xl p-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                    <p className="text-xs font-bold text-[#061B3A]">
+                      5 kiểu Box nội dung doanh nghiệp
+                    </p>
+                    {slide.boxStyle && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateSlide({ ...slide, boxStyle: undefined });
+                          setBoxStyleMenuOpen(false);
+                        }}
+                        className="text-[10px] font-semibold text-[#0066B3] hover:underline cursor-pointer"
+                      >
+                        Mặc định
+                      </button>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    {BOX_STYLE_OPTIONS.map((opt) => {
+                      const active = slide.boxStyle === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          data-testid={`box-style-opt-${opt.id}`}
+                          onClick={() => {
+                            onUpdateSlide({
+                              ...slide,
+                              boxStyle: opt.id as BoxStyleVariant,
+                            });
+                            setBoxStyleMenuOpen(false);
+                          }}
+                          className={`w-full text-left p-2 rounded-xl border transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#0066B3] bg-[#0066B3]/8'
+                              : 'border-[#E2E8F0] hover:border-[#0066B3]/50 hover:bg-[#F4F6F9]/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#061B3A]">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: opt.previewAccent }}
+                              />
+                              {opt.label}
+                            </span>
+                            {active && <Check className="w-3.5 h-3.5 text-[#0066B3] shrink-0" />}
+                          </div>
+                          <p className="text-[10.5px] text-slate-500 mt-0.5 leading-snug">
+                            {opt.shortDesc}
+                          </p>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}

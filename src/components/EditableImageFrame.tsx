@@ -119,14 +119,20 @@ export const EditableImageFrame: React.FC<EditableImageFrameProps> = ({
             )}
           </button>
         ) : (
-          <div className="relative block w-full h-full">
+          <div
+            className="relative block w-full h-full select-none"
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
+          >
             {!imgFailed ? (
               <img
                 src={resolvedSrc}
                 alt={defaultAsset.alt}
+                draggable={false}
+                crossOrigin="anonymous"
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
-                className={`absolute inset-0 w-full h-full ${
+                className={`absolute inset-0 w-full h-full pointer-events-none select-none ${
                   effectiveFit === 'contain' ? 'object-contain bg-slate-50 p-1.5' : 'object-cover'
                 }`}
               />

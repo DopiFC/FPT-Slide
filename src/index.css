@@ -240,6 +240,30 @@
   scrollbar-width: none !important;
 }
 
+.export-static-mode .stagger-1,
+.export-static-mode .stagger-2,
+.export-static-mode .stagger-3,
+.export-static-mode .stagger-4,
+.export-static-mode .anim-slide-next,
+.export-static-mode .anim-slide-prev,
+.export-static-mode .anim-fade,
+.export-static-mode .anim-zoom,
+.export-static-mode .chart-bar-y,
+.export-static-mode .chart-bar-x,
+.export-static-mode .chart-area-fade,
+.export-static-mode .chart-dot-pop,
+.export-static-mode .chart-label-fade,
+.export-static-mode .chart-donut-sweep,
+.export-static-mode .kpi-bar-fill,
+.export-static-mode .icon-anim-float,
+.export-static-mode .icon-anim-pulse,
+.export-static-mode .icon-anim-bar-1,
+.export-static-mode .icon-anim-bar-2,
+.export-static-mode .icon-anim-bar-3 {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
 .export-static-mode *::-webkit-scrollbar {
   display: none !important;
 }
@@ -251,6 +275,75 @@
 .export-static-mode .chart-line-draw {
   stroke-dasharray: none !important;
   stroke-dashoffset: 0 !important;
+}
+
+/* Executive SVG Icon subtle corporate micro-animations */
+@keyframes iconFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes iconPulseSoft {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes iconBarWave {
+  0%, 100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.76);
+  }
+}
+
+.icon-anim-float {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: iconFloat 2.8s ease-in-out infinite;
+}
+
+.icon-anim-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: iconPulseSoft 2.4s ease-in-out infinite;
+}
+
+.icon-anim-bar-1 {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: iconBarWave 2.4s ease-in-out 0s infinite;
+}
+
+.icon-anim-bar-2 {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: iconBarWave 2.4s ease-in-out 0.25s infinite;
+}
+
+.icon-anim-bar-3 {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: iconBarWave 2.4s ease-in-out 0.5s infinite;
+}
+
+/* Subtle executive dot-grid textures for Corporate Clean slides */
+.slide-dot-grid-light {
+  background-image: radial-gradient(rgba(6, 27, 58, 0.065) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.slide-dot-grid-dark {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.085) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
 @keyframes chartDonutSweep {
@@ -316,4 +409,39 @@
   border-radius: 5px;
   white-space: nowrap;
   box-shadow: 0 2px 6px rgba(6, 27, 58, 0.22);
+}
+
+/* Viewer anti-download, anti-drag & print protection (not applied for Admin/Editor) */
+.viewer-protected-canvas img,
+.viewer-protected-canvas svg,
+.viewer-protected-canvas canvas {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+@media print {
+  body.viewer-protected #root {
+    display: none !important;
+  }
+
+  body.viewer-protected {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.viewer-protected::after {
+    content: "Tài liệu chỉ dành cho mục đích xem trực tuyến — không được phép in hoặc tải xuống.";
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 48px;
+    text-align: center;
+    font-family: var(--font-sans);
+    font-size: 20px;
+    font-weight: 700;
+    color: #061B3A;
+    background: #ffffff;
+  }
 }

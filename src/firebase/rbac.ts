@@ -4,7 +4,7 @@ export const FIXED_ADMIN_EMAIL = 'nhgb2605@gmail.com';
 export const PROVISIONED_USER_DOMAIN = 'fpt-deck.app';
 
 export type UserRole = 'admin' | 'editor' | 'viewer';
-export type EditorAuthMethod = 'google' | 'password';
+export type EditorAuthMethod = 'password';
 
 export interface MinimalAuthUser {
   uid?: string;
@@ -171,11 +171,10 @@ export function isPasswordAuthProvider(user: MinimalAuthUser | null): boolean {
 }
 
 /**
- * Xác định vai trò 3 cấp:
- * - Admin cố định: nhgb2605@gmail.com (bắt buộc emailVerified === true từ Google)
- * - Editor (Google): emailVerified === true và có mặt trong allowed_editors
- * - Editor (User/Password do Admin cấp): providerId === 'password' và khớp document + provisionedUid trong allowed_editors
- * - Viewer / Guest: mọi trường hợp còn lại
+ * Xác định vai trò 3 cấp (Firebase Email & Password Authentication):
+ * - Admin cố định: nhgb2605@gmail.com đăng nhập qua Email/Mật khẩu Firebase Auth
+ * - Editor: đăng nhập qua Email/Mật khẩu Firebase Auth và có mặt trong collection allowed_editors/{email}
+ * - Viewer / Guest: chưa đăng nhập hoặc không có quyền trong allowed_editors
  */
 export function resolveUserRole(
   user: MinimalAuthUser | null,
@@ -185,19 +184,18 @@ export function resolveUserRole(
     return 'viewer';
   }
   const email = normalizeEmail(user.email);
+  const isPasswordUser = isPasswordAuthProvider(user);
 
-  if (user.emailVerified === true) {
-    if (email === FIXED_ADMIN_EMAIL) {
-      return 'admin';
-    }
-    if (isInAllowedEditors) {
-      return 'editor';
-    }
+  // Chấp nhận tài khoản Email/Mật khẩu Firebase Auth (hoặc email đã xác thực)
+  if (!isPasswordUser && user.emailVerified !== true) {
     return 'viewer';
   }
 
-  // Tài khoản User/Password do Admin cấp (không bao giờ được leo thang lên admin)
-  if (isPasswordAuthProvider(user) && isInAllowedEditors && email !== FIXED_ADMIN_EMAIL) {
+  if (email === FIXED_ADMIN_EMAIL) {
+    return 'admin';
+  }
+
+  if (isInAllowedEditors) {
     return 'editor';
   }
 

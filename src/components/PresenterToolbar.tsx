@@ -187,21 +187,23 @@ export const PresenterToolbar: React.FC<PresenterToolbarProps> = ({
             <span className="hidden sm:inline">{totalSlides} Slides (G)</span>
           </button>
 
-          <button
-            type="button"
-            data-testid="open-export-btn"
-            onClick={onToggleExport}
-            aria-pressed={isExportOpen}
-            aria-label="Tải bài trình chiếu PowerPoint hoặc PDF (phím D)"
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              isExportOpen
-                ? 'bg-[#0DB14B] text-white'
-                : 'bg-[#0066B3] text-white hover:bg-[#005599]'
-            }`}
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Tải về (D)</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              data-testid="open-export-btn"
+              onClick={onToggleExport}
+              aria-pressed={isExportOpen}
+              aria-label="Tải bài trình chiếu PowerPoint hoặc PDF (phím D)"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isExportOpen
+                  ? 'bg-[#0DB14B] text-white'
+                  : 'bg-[#0066B3] text-white hover:bg-[#005599]'
+              }`}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Tải về (D)</span>
+            </button>
+          )}
 
           {canEdit && (
             <button

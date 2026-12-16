@@ -302,8 +302,16 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         data-layout={slide.layout}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        className={`relative w-full h-full flex flex-col overflow-hidden ${bgClass} ${animClass} ${
-          effectiveEditMode && isDraggingBlock ? 'edit-snap-grid' : ''
+        onContextMenu={(e) => {
+          if (!canEdit) e.preventDefault();
+        }}
+        onDragStart={(e) => {
+          if (!canEdit) e.preventDefault();
+        }}
+        className={`relative w-full h-full flex flex-col overflow-hidden ${bgClass} ${
+          !isCover ? (isDark ? 'slide-dot-grid-dark' : 'slide-dot-grid-light') : ''
+        } ${animClass} ${effectiveEditMode && isDraggingBlock ? 'edit-snap-grid' : ''} ${
+          !canEdit ? 'viewer-protected-canvas select-none' : ''
         }`}
       >
         {/* Cover Slide Live Collaborator Presence Strip (Editors & Admin only) */}
@@ -314,42 +322,77 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         {/* Persistent Corporate Clean FPT Brand Header on all inner slides */}
         {!isCover && (
           <header
-            className={`relative z-10 flex items-center justify-between gap-4 px-8 lg:px-10 pt-4 pb-3 shrink-0 border-b ${
-              isDark ? 'border-white/10' : 'border-[#E2E8F0]'
+            className={`relative z-10 flex items-center justify-between gap-4 px-8 lg:px-10 pt-3.5 pb-3 shrink-0 ${
+              isDark ? 'bg-[#061B3A]/75 backdrop-blur-xs' : 'bg-white/90 backdrop-blur-xs'
             }`}
           >
             <FptLogo customLogoUrl={customLogoUrl} size="sm" onDark={isDark} />
 
-            <div
-              className={`hidden sm:flex items-center gap-2 text-xs font-medium truncate ${
-                isDark ? 'text-white/70' : 'text-slate-500'
-              }`}
-            >
-              <span>
-                {slide.chapterNumber > 0
-                  ? `Câu ${slide.chapterNumber} · ${slide.chapterTitle}`
-                  : slide.chapterTitle}
-              </span>
+            <div className="hidden sm:flex items-center gap-2 min-w-0">
+              {slide.chapterNumber > 0 ? (
+                <>
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide shrink-0 ${
+                      isDark
+                        ? 'bg-[#F37021]/20 text-[#FF9859] border border-[#F37021]/35'
+                        : 'bg-[#0066B3]/10 text-[#0066B3] border border-[#0066B3]/20'
+                    }`}
+                  >
+                    Câu {slide.chapterNumber}
+                  </span>
+                  <span
+                    className={`text-xs font-semibold truncate ${
+                      isDark ? 'text-white/80' : 'text-slate-600'
+                    }`}
+                  >
+                    {slide.chapterTitle}
+                  </span>
+                </>
+              ) : (
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold truncate ${
+                    isDark
+                      ? 'bg-white/10 text-white/85 border border-white/15'
+                      : 'bg-[#F4F6F9] text-slate-600 border border-[#E2E8F0]'
+                  }`}
+                >
+                  {slide.chapterTitle}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
               <div className="hidden md:flex">{renderPeerStatusBadges()}</div>
 
               <div
-                className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${
-                  isDark ? 'text-white/80' : 'text-slate-600'
+                className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold tabular-nums shrink-0 ${
+                  isDark
+                    ? 'bg-white/10 text-white/90 border border-white/15'
+                    : 'bg-[#F4F6F9] text-[#061B3A] border border-[#E2E8F0]'
                 }`}
               >
                 {String(displayNumber).padStart(2, '0')} / {totalSlides}
               </div>
             </div>
+
+            {/* Thin 2px Corporate FPT Tri-Color Gradient Accent Line */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-0 inset-x-0 h-[2px]"
+              style={{
+                background: isDark
+                  ? 'linear-gradient(90deg, rgba(0,102,179,0.85) 0%, rgba(243,112,33,0.9) 52%, rgba(13,177,75,0.85) 100%)'
+                  : 'linear-gradient(90deg, #0066B3 0%, #F37021 52%, #0DB14B 100%)',
+                opacity: isDark ? 0.85 : 0.75,
+              }}
+            />
           </header>
         )}
 
         {/* Main Slide Content Canvas + User Freeform Draggable/Resizable Blocks */}
         <div
           className={`relative flex-1 min-h-0 overflow-y-auto ${
-            isCover ? '' : 'px-8 lg:px-10 py-5 lg:py-6'
+            isCover ? '' : 'px-8 lg:px-10 py-3.5 lg:py-4'
           }`}
         >
           <div className="relative h-full max-w-[1340px] mx-auto">

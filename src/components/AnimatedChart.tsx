@@ -13,9 +13,39 @@ interface AnimatedChartProps {
 
 interface TooltipState {
   title: string;
-  items: { name: string; value: string; color: string }[];
+  items: { name: string; value: string; delta?: string; deltaTone?: 'up' | 'down' | 'neutral'; color: string }[];
   xPercent: number;
   yPercent: number;
+}
+
+function buildDeltaInfo(
+  values: number[],
+  idx: number,
+  unit?: string
+): { delta?: string; deltaTone?: 'up' | 'down' | 'neutral' } {
+  if (idx <= 0) return {};
+  const curr = values[idx];
+  const prev = values[idx - 1];
+  if (curr === undefined || prev === undefined) return {};
+  const diff = curr - prev;
+  if (Math.abs(diff) < 1e-6) return {};
+  const tone: 'up' | 'down' = diff > 0 ? 'up' : 'down';
+  if (unit === '%' || unit === 'đ.%') {
+    const sign = diff > 0 ? '+' : '';
+    return {
+      delta: `${diff > 0 ? '▲' : '▼'} ${sign}${formatViNumber(diff, 2)} đ.%`,
+      deltaTone: tone,
+    };
+  }
+  if (Math.abs(prev) > 1e-6) {
+    const pct = (diff / Math.abs(prev)) * 100;
+    const sign = pct > 0 ? '+' : '';
+    return {
+      delta: `${pct > 0 ? '▲' : '▼'} ${sign}${formatViNumber(pct, 1)}% YoY`,
+      deltaTone: tone,
+    };
+  }
+  return {};
 }
 
 const FPT_CHART_COLORS = ['#0066B3', '#F37021', '#0DB14B', '#061B3A', '#64748B'] as const;
@@ -216,7 +246,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
     const centerUnit = primary.unit ?? config.yAxisUnit;
 
     return (
-      <div className="relative w-full">
+      <div data-export-chart="true" className="relative w-full">
         {editControlsBar}
         <div className="flex items-center justify-between gap-3 mb-2">
           <span className="text-sm font-semibold text-slate-700">{primary.name}</span>
@@ -394,7 +424,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
     const severeNegThreshold = scale.min < 0 ? scale.min * 0.65 : -Infinity;
 
     return (
-      <div className="relative w-full">
+      <div data-export-chart="true" className="relative w-full">
         {editControlsBar}
         <div className="flex items-center justify-between gap-3 mb-2">
           <span className="text-sm font-semibold text-slate-700">{series.name}</span>
@@ -417,7 +447,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
         <svg
           key={dataKey}
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto overflow-visible select-none"
+          className="w-full h-auto max-h-[300px] overflow-visible select-none"
           role="img"
           aria-label={series.name}
           onMouseLeave={() => {
@@ -521,7 +551,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                   y={yCenter - barH / 2}
                   width={rectW}
                   height={barH}
-                  rx={5}
+                  rx={6}
                   fill={fill}
                   fillOpacity={hoveredIdx !== null && !isActive ? 0.5 : 1}
                   className="chart-bar-x transition-all duration-150"
@@ -603,7 +633,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
   const slotW = plotW / Math.max(1, config.labels.length);
 
   return (
-    <div className="relative w-full">
+    <div data-export-chart="true" className="relative w-full">
       {editControlsBar}
 
       {/* Interactive Legend & Replay Bar */}
@@ -670,7 +700,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
       <svg
         key={dataKey}
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-auto overflow-visible select-none"
+        className="w-full h-auto max-h-[300px] overflow-visible select-none"
         role="img"
         aria-label={`Biểu đồ ${config.yAxisUnit}`}
         onMouseLeave={() => {
@@ -680,17 +710,28 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
       >
         <defs>
           {visibleSeries.map(({ series, originalIdx }) => (
-            <linearGradient
-              key={`grad-${originalIdx}`}
-              id={`line-area-${replayKey}-${originalIdx}`}
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="1"
-            >
-              <stop offset="0%" stopColor={series.color} stopOpacity="0.18" />
-              <stop offset="100%" stopColor={series.color} stopOpacity="0.01" />
-            </linearGradient>
+            <React.Fragment key={`grad-${originalIdx}`}>
+              <linearGradient
+                id={`line-area-${replayKey}-${originalIdx}`}
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop offset="0%" stopColor={series.color} stopOpacity="0.18" />
+                <stop offset="100%" stopColor={series.color} stopOpacity="0.01" />
+              </linearGradient>
+              <linearGradient
+                id={`bar-grad-${replayKey}-${originalIdx}`}
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop offset="0%" stopColor={series.color} stopOpacity="1" />
+                <stop offset="100%" stopColor={series.color} stopOpacity="0.82" />
+              </linearGradient>
+            </React.Fragment>
           ))}
         </defs>
 
@@ -773,15 +814,16 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                   setHoveredIdx(idx);
                   setTooltip({
                     title: label,
-                    items: visibleSeries.map(({ series }) => ({
-                      name: series.name,
-                      value: formatTooltipVal(
-                        series.values[idx] ?? 0,
-                        decimals,
-                        series.unit ?? config.yAxisUnit
-                      ),
-                      color: series.color,
-                    })),
+                    items: visibleSeries.map(({ series }) => {
+                      const unit = series.unit ?? config.yAxisUnit;
+                      const deltaInfo = buildDeltaInfo(series.values, idx, unit);
+                      return {
+                        name: series.name,
+                        value: formatTooltipVal(series.values[idx] ?? 0, decimals, unit),
+                        ...deltaInfo,
+                        color: series.color,
+                      };
+                    }),
                     xPercent: Math.min(82, Math.max(18, ((startX + groupW / 2) / width) * 100)),
                     yPercent: 10,
                   });
@@ -794,7 +836,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                   height={plotH}
                   fill="transparent"
                 />
-                {visibleSeries.map(({ series }, sIdx) => {
+                {visibleSeries.map(({ series, originalIdx }, sIdx) => {
                   const val = series.values[idx] ?? 0;
                   const animVal = val * countUp;
                   const x = startX + sIdx * (barW + barGap);
@@ -843,8 +885,8 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                         y={rectY}
                         width={barW}
                         height={rectH}
-                        rx={4}
-                        fill={series.color}
+                        rx={6}
+                        fill={`url(#bar-grad-${replayKey}-${originalIdx})`}
                         fillOpacity={hoveredIdx !== null && !isColActive ? 0.48 : 1}
                         className="chart-bar-y transition-all duration-150"
                         style={{
@@ -1087,15 +1129,16 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                         setHoveredIdx(idx);
                         setTooltip({
                           title: label,
-                          items: visibleSeries.map(({ series }) => ({
-                            name: series.name,
-                            value: formatTooltipVal(
-                              series.values[idx] ?? 0,
-                              decimals,
-                              series.unit ?? config.yAxisUnit
-                            ),
-                            color: series.color,
-                          })),
+                          items: visibleSeries.map(({ series }) => {
+                            const unit = series.unit ?? config.yAxisUnit;
+                            const deltaInfo = buildDeltaInfo(series.values, idx, unit);
+                            return {
+                              name: series.name,
+                              value: formatTooltipVal(series.values[idx] ?? 0, decimals, unit),
+                              ...deltaInfo,
+                              color: series.color,
+                            };
+                          }),
                           xPercent: Math.min(82, Math.max(18, (cx / width) * 100)),
                           yPercent: 10,
                         });
@@ -1196,7 +1239,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                         y={b.yTop}
                         width={barW}
                         height={b.h}
-                        rx={4}
+                        rx={6}
                         fill={b.fill}
                         fillOpacity={hoveredIdx !== null && !isColActive ? 0.55 : 1}
                         className="chart-bar-y transition-all duration-150"
@@ -1236,27 +1279,42 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
 
 const ChartTooltip: React.FC<{ tooltip: TooltipState }> = ({ tooltip }) => (
   <div
-    className="pointer-events-none absolute z-20 min-w-[210px] rounded-xl bg-[#061B3A] text-white px-3.5 py-2.5 shadow-xl border border-white/15 transition-all duration-150"
+    className="pointer-events-none absolute z-20 min-w-[230px] rounded-xl bg-[#061B3A]/95 backdrop-blur-xs text-white px-3.5 py-2.5 shadow-2xl border border-white/15 transition-all duration-150"
     style={{
       left: `${tooltip.xPercent}%`,
       top: `${tooltip.yPercent}%`,
       transform: 'translate(-50%, 0)',
     }}
   >
-    <p className="text-xs font-semibold text-white/75 mb-1.5 border-b border-white/10 pb-1">
+    <p className="text-xs font-bold text-[#60B4FF] mb-1.5 border-b border-white/15 pb-1">
       {tooltip.title}
     </p>
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       {tooltip.items.map((item) => (
         <div key={item.name} className="flex items-center justify-between gap-4 text-xs">
           <span className="inline-flex items-center gap-1.5 text-white/90">
             <span
-              className="w-2.5 h-2.5 rounded-[2px] shrink-0"
+              className="w-2.5 h-2.5 rounded-[3px] shrink-0"
               style={{ backgroundColor: item.color }}
             />
-            {item.name}
+            <span>{item.name}</span>
           </span>
-          <span className="font-mono font-semibold tabular-nums text-white">{item.value}</span>
+          <span className="inline-flex items-center gap-1.5 shrink-0">
+            <span className="font-mono font-bold tabular-nums text-white">{item.value}</span>
+            {item.delta && (
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold tabular-nums ${
+                  item.deltaTone === 'up'
+                    ? 'bg-[#0DB14B]/25 text-[#4ADE80]'
+                    : item.deltaTone === 'down'
+                      ? 'bg-[#F37021]/25 text-[#FF9859]'
+                      : 'bg-white/10 text-white/80'
+                }`}
+              >
+                {item.delta}
+              </span>
+            )}
+          </span>
         </div>
       ))}
     </div>

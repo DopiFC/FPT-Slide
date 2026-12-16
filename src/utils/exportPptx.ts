@@ -1,12 +1,20 @@
 import PptxGenJS from 'pptxgenjs';
 import { DEFAULT_IMAGE_ASSETS } from '../data/assets';
 import type { ImageAssetKey, SlideData } from '../types/presentation';
+import {
+  captureElementToDataUrl,
+  createFontCssCache,
+  EXPORT_PIXEL_RATIO,
+  EXPORT_STAGE_HEIGHT,
+  EXPORT_STAGE_WIDTH,
+  getSlideExportBackground,
+} from './exportCapture';
 
 const FPT_BLUE = '0066B3';
 const FPT_ORANGE = 'F37021';
 const FPT_GREEN = '0DB14B';
 const FPT_NAVY = '061B3A';
-const FPT_SURFACE = 'F1F2F2';
+const FPT_SURFACE = 'F4F6F9';
 const SLATE_900 = '0F172A';
 const SLATE_700 = '334155';
 const SLATE_600 = '475569';
@@ -14,14 +22,157 @@ const SLATE_500 = '64748B';
 const SLATE_200 = 'E2E8F0';
 const WHITE = 'FFFFFF';
 
+/** Cross-platform Unicode Vietnamese-safe font available on all Windows & macOS systems */
 const FONT_FACE = 'Arial';
+/** Exact scale factor converting 13.333x7.5 virtual grid -> LAYOUT_16x9 (10 x 5.625 inch, margin >= 0.41") */
+const LAYOUT_16X9_SCALE = 0.75;
+
+export type PptxExportMode = 'visual-fidelity' | 'editable';
 
 export interface PptxExportOptions {
+  /** Mandatory RBAC guard for browser downloads */
+  canEdit?: boolean;
+  /** Mode 1 ('visual-fidelity'): 100% pixel-exact 16:9 @2x slides; Mode 2 ('editable'): native editable text/tables + 2x chart/icon/GIF PNGs */
+  mode?: PptxExportMode;
   customLogoUrl?: string | null;
   customImages?: Partial<Record<ImageAssetKey, string>>;
   resolvedImages?: Partial<Record<ImageAssetKey, string>>;
+  /** Optional pre-captured 2x PNG of each slide's chart for Mode 2 Editable PPTX */
+  capturedChartImages?: Record<number, string>;
+  /** Optional pre-captured 2x PNG of each slide's freeform Icon/GIF/Chart blocks for Mode 2 Editable PPTX */
+  capturedFreeBlockImages?: Record<number, Record<string, string>>;
+  /** Off-screen 1280x720 stage renderer used by Mode 1 (full slide) & Mode 2 (charts/icons/GIFs) */
+  prepareSlideNode?: (slide: SlideData) => Promise<HTMLElement | null>;
+  shouldCancel?: () => boolean;
   fileName?: string;
   onProgress?: (current: number, total: number) => void;
+}
+
+function scaleNum(v: unknown, factor = LAYOUT_16X9_SCALE): unknown {
+  return typeof v === 'number' ? Number((v * factor).toFixed(4)) : v;
+}
+
+/**
+ * Wraps a LAYOUT_16x9 (10 x 5.625 inch) PptxGenJS slide so all coordinates, sizes, and fonts
+ * from the virtual 13.333x7.5 layout scale uniformly by 0.75 with safe margins >= 0.41",
+ * Arial Unicode Vietnamese font, wrap: true, and fit: 'shrink'.
+ */
+function createScaled16x9Slide(rawSlide: PptxGenJS.Slide): PptxGenJS.Slide {
+  return new Proxy(rawSlide, {
+    get(target, prop, receiver) {
+      if (prop === 'addText') {
+        return (text: unknown, opts?: Record<string, unknown>) => {
+          if (!opts) return target.addText(text as string);
+          const next: Record<string, unknown> = {
+            ...opts,
+            x: scaleNum(opts.x),
+            y: scaleNum(opts.y),
+            w: scaleNum(opts.w),
+            h: scaleNum(opts.h),
+            fontFace: FONT_FACE,
+            wrap: true,
+            fit: opts.fit ?? 'shrink',
+          };
+          if (typeof opts.fontSize === 'number') {
+            next.fontSize = Math.max(6.2, Number((opts.fontSize * LAYOUT_16X9_SCALE).toFixed(1)));
+          }
+          return target.addText(text as string, next as PptxGenJS.TextPropsOptions);
+        };
+      }
+
+      if (prop === 'addShape') {
+        return (shape: unknown, opts?: Record<string, unknown>) => {
+          if (!opts) return target.addShape(shape as PptxGenJS.SHAPE_NAME);
+          const next: Record<string, unknown> = {
+            ...opts,
+            x: scaleNum(opts.x),
+            y: scaleNum(opts.y),
+            w: scaleNum(opts.w),
+            h: scaleNum(opts.h),
+          };
+          if (typeof opts.rectRadius === 'number') {
+            next.rectRadius = Number((opts.rectRadius * LAYOUT_16X9_SCALE).toFixed(4));
+          }
+          return target.addShape(shape as PptxGenJS.SHAPE_NAME, next as PptxGenJS.ShapeProps);
+        };
+      }
+
+      if (prop === 'addImage') {
+        return (opts: Record<string, unknown>) => {
+          const next: Record<string, unknown> = {
+            ...opts,
+            x: scaleNum(opts.x),
+            y: scaleNum(opts.y),
+            w: scaleNum(opts.w),
+            h: scaleNum(opts.h),
+          };
+          if (opts.sizing && typeof opts.sizing === 'object') {
+            const sizing = opts.sizing as Record<string, unknown>;
+            next.sizing = {
+              ...sizing,
+              w: scaleNum(sizing.w),
+              h: scaleNum(sizing.h),
+            };
+          }
+          return target.addImage(next as PptxGenJS.ImageProps);
+        };
+      }
+
+      if (prop === 'addChart') {
+        return (chartType: unknown, data: unknown, opts?: Record<string, unknown>) => {
+          if (!opts) return target.addChart(chartType as PptxGenJS.CHART_NAME, data as never[]);
+          const next: Record<string, unknown> = {
+            ...opts,
+            x: scaleNum(opts.x),
+            y: scaleNum(opts.y),
+            w: scaleNum(opts.w),
+            h: scaleNum(opts.h),
+          };
+          for (const fk of [
+            'legendFontSize',
+            'dataLabelFontSize',
+            'catAxisLabelFontSize',
+            'valAxisLabelFontSize',
+          ]) {
+            if (typeof opts[fk] === 'number') {
+              next[fk] = Math.max(6.5, Number(((opts[fk] as number) * LAYOUT_16X9_SCALE).toFixed(1)));
+            }
+          }
+          return target.addChart(
+            chartType as PptxGenJS.CHART_NAME,
+            data as never[],
+            next as PptxGenJS.IChartOpts
+          );
+        };
+      }
+
+      if (prop === 'addTable') {
+        return (rows: PptxGenJS.TableRow[], opts?: Record<string, unknown>) => {
+          if (!opts) return target.addTable(rows);
+          const next: Record<string, unknown> = {
+            ...opts,
+            x: scaleNum(opts.x),
+            y: scaleNum(opts.y),
+            w: scaleNum(opts.w),
+            h: scaleNum(opts.h),
+            fontFace: FONT_FACE,
+          };
+          if (typeof opts.fontSize === 'number') {
+            next.fontSize = Math.max(6.0, Number((opts.fontSize * LAYOUT_16X9_SCALE).toFixed(1)));
+          }
+          if (Array.isArray(opts.margin)) {
+            next.margin = opts.margin.map((m) =>
+              typeof m === 'number' ? Math.max(1, Math.round(m * LAYOUT_16X9_SCALE)) : m
+            );
+          }
+          return target.addTable(rows, next as PptxGenJS.TableProps);
+        };
+      }
+
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
 }
 
 export function sanitizeHex(hex?: string, fallback = FPT_BLUE): string {
@@ -976,7 +1127,8 @@ function renderProcessTimelineSlide(
 function renderDataChartSlide(
   pptxSlide: PptxGenJS.Slide,
   slide: SlideData,
-  contentY: number
+  contentY: number,
+  capturedChartImage?: string
 ): void {
   const chartPayload = slide.chart;
   if (!chartPayload) return;
@@ -997,7 +1149,17 @@ function renderDataChartSlide(
     line: { color: SLATE_200, width: 1 },
   });
 
-  if (config.kind === 'waterfall') {
+  // In Editable Mode 2 with browser DOM capture, embed the crisp 2x PNG of the FPT chart so axes/labels never break
+  if (capturedChartImage && capturedChartImage.startsWith('data:image/')) {
+    pptxSlide.addImage({
+      data: capturedChartImage,
+      x: chartX + 0.12,
+      y: contentY + 0.12,
+      w: chartW - 0.24,
+      h: chartH - 0.24,
+      sizing: { type: 'contain', w: chartW - 0.24, h: chartH - 0.24 },
+    });
+  } else if (config.kind === 'waterfall') {
     // Draw crisp native waterfall bars with value labels
     const values = config.series[0]?.values ?? [];
     const labels = config.labels;
@@ -1133,7 +1295,7 @@ function renderDataChartSlide(
     });
   }
 
-  if (config.footnote) {
+  if (config.footnote && !capturedChartImage) {
     pptxSlide.addText(config.footnote, {
       x: chartX + 0.2,
       y: contentY + chartH - 0.44,
@@ -1816,12 +1978,88 @@ function renderClosingSlide(
   );
 }
 
+function renderFreeformBlocks(
+  pptxSlide: PptxGenJS.Slide,
+  slide: SlideData,
+  resolvedImages: Partial<Record<ImageAssetKey, string>>,
+  capturedFreeBlocks?: Record<string, string>
+): void {
+  const blocks = slide.freeBlocks ?? [];
+  if (blocks.length === 0) return;
+
+  // Map 1280x720 px freeform coordinates into our 13.333x7.5 virtual grid (auto-scaled 0.75 -> 10x5.625")
+  const pxToVirtualX = 13.333 / EXPORT_STAGE_WIDTH;
+  const pxToVirtualY = 7.5 / EXPORT_STAGE_HEIGHT;
+
+  for (const blk of blocks) {
+    const bx = Math.max(0.55, Math.min(11.8, blk.x * pxToVirtualX));
+    const by = Math.max(0.7, Math.min(6.4, blk.y * pxToVirtualY));
+    const bw = Math.max(1.2, Math.min(12.2 - bx, blk.width * pxToVirtualX));
+    const bh = Math.max(0.7, Math.min(7.1 - by, blk.height * pxToVirtualY));
+
+    const capturedPng = capturedFreeBlocks?.[blk.id];
+    if (capturedPng && capturedPng.startsWith('data:image/')) {
+      pptxSlide.addImage({
+        data: capturedPng,
+        x: bx,
+        y: by,
+        w: bw,
+        h: bh,
+        sizing: { type: 'contain', w: bw, h: bh },
+      });
+      continue;
+    }
+
+    if (blk.kind === 'text' && blk.text) {
+      pptxSlide.addShape('roundRect', {
+        x: bx,
+        y: by,
+        w: bw,
+        h: bh,
+        rectRadius: 0.1,
+        fill: { color: WHITE },
+        line: { color: SLATE_200, width: 1 },
+      });
+      pptxSlide.addText(blk.text, {
+        x: bx + 0.14,
+        y: by + 0.1,
+        w: bw - 0.28,
+        h: bh - 0.2,
+        fontFace: FONT_FACE,
+        fontSize: 10.5,
+        bold: Boolean(blk.textStyle?.bold),
+        color: sanitizeHex(blk.textStyle?.color, FPT_NAVY),
+        align: blk.textStyle?.align ?? 'left',
+        valign: 'top',
+      });
+    } else if (blk.kind === 'image' || blk.kind === 'gif') {
+      const imgData = blk.customImageUrl?.startsWith('data:image/')
+        ? blk.customImageUrl
+        : blk.gifUrl?.startsWith('data:image/')
+          ? blk.gifUrl
+          : blk.imageKey
+            ? resolvedImages[blk.imageKey]
+            : undefined;
+      if (imgData) {
+        pptxSlide.addImage({
+          data: imgData,
+          x: bx,
+          y: by,
+          w: bw,
+          h: bh,
+          sizing: { type: blk.imageFit === 'contain' ? 'contain' : 'cover', w: bw, h: bh },
+        });
+      }
+    }
+  }
+}
+
 export function buildPptxDeck(
   slides: SlideData[],
   options: PptxExportOptions = {}
 ): PptxGenJS {
   const pptx = new PptxGenJS();
-  pptx.layout = 'LAYOUT_WIDE';
+  pptx.layout = 'LAYOUT_16x9'; // 10 x 5.625 inch standard 16:9 widescreen
   pptx.author = 'Nhóm 5 — Đại học Văn Lang';
   pptx.company = 'Tập đoàn FPT (Phân tích BCTC 2021–2025)';
   pptx.title = 'Phân tích Báo cáo Tài chính Tập đoàn FPT (2021–2025)';
@@ -1831,7 +2069,8 @@ export function buildPptxDeck(
   const totalSlides = slides.length;
 
   slides.forEach((slide, index) => {
-    const pptxSlide = pptx.addSlide();
+    const rawSlide = pptx.addSlide();
+    const pptxSlide = createScaled16x9Slide(rawSlide);
 
     if (slide.layout === 'cover') {
       renderCoverSlide(pptxSlide, slide, options.customLogoUrl);
@@ -1840,7 +2079,7 @@ export function buildPptxDeck(
     } else if (slide.layout === 'closing-qa') {
       renderClosingSlide(pptxSlide, slide, totalSlides, options.customLogoUrl);
     } else {
-      pptxSlide.background = {
+      rawSlide.background = {
         color: slide.theme === 'muted' ? FPT_SURFACE : WHITE,
       };
       addInnerHeaderAndTitle(pptxSlide, slide, totalSlides, options.customLogoUrl);
@@ -1860,7 +2099,12 @@ export function buildPptxDeck(
           renderProcessTimelineSlide(pptxSlide, slide, contentY);
           break;
         case 'data-chart':
-          renderDataChartSlide(pptxSlide, slide, contentY);
+          renderDataChartSlide(
+            pptxSlide,
+            slide,
+            contentY,
+            options.capturedChartImages?.[slide.id]
+          );
           break;
         case 'comparison-grid':
           renderComparisonGridSlide(pptxSlide, slide, contentY);
@@ -2048,11 +2292,19 @@ export function buildPptxDeck(
           break;
         }
       }
+
+      // Render freeform text, image, icon, GIF, and chart overlays
+      renderFreeformBlocks(
+        pptxSlide,
+        slide,
+        resolvedImages,
+        options.capturedFreeBlockImages?.[slide.id]
+      );
     }
 
     // Attach full presenter speaker notes to every slide
     if (slide.speakerNotes.length > 0) {
-      pptxSlide.addNotes(formatSpeakerNotes(slide));
+      rawSlide.addNotes(formatSpeakerNotes(slide));
     }
 
     options.onProgress?.(index + 1, totalSlides);
@@ -2061,17 +2313,175 @@ export function buildPptxDeck(
   return pptx;
 }
 
+/**
+ * Mode 1 — Visual Fidelity PPTX (LAYOUT_16x9 10 x 5.625 inch):
+ * Embeds 2x high-DPI full-bleed rendered frames captured from the fixed 1280x720 off-screen stage.
+ * Guarantees 0% Vietnamese font breakage and 0% layout shift across every device.
+ */
+export function buildVisualFidelityPptxDeck(
+  slides: SlideData[],
+  capturedSlideDataUrls: string[]
+): PptxGenJS {
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_16x9';
+  pptx.author = 'Nhóm 5 — Đại học Văn Lang';
+  pptx.company = 'Tập đoàn FPT (Phân tích BCTC 2021–2025)';
+  pptx.title = 'Phân tích Báo cáo Tài chính Tập đoàn FPT (2021–2025)';
+  pptx.subject = `Trình chiếu chuẩn giao diện 16:9 (${slides.length} slides)`;
+
+  slides.forEach((slide, idx) => {
+    const pptxSlide = pptx.addSlide();
+    pptxSlide.background = {
+      color: slide.theme === 'dark' ? FPT_NAVY : slide.theme === 'muted' ? FPT_SURFACE : WHITE,
+    };
+
+    const dataUrl = capturedSlideDataUrls[idx];
+    if (dataUrl) {
+      pptxSlide.addImage({
+        data: dataUrl,
+        x: 0,
+        y: 0,
+        w: '100%',
+        h: '100%',
+      });
+    }
+
+    if (slide.speakerNotes.length > 0) {
+      pptxSlide.addNotes(formatSpeakerNotes(slide));
+    }
+  });
+
+  return pptx;
+}
+
 export async function exportSlidesToPptx(
   slides: SlideData[],
   options: PptxExportOptions = {}
-): Promise<Blob> {
-  const resolvedImages =
-    options.resolvedImages ?? (await preloadSlideImages(slides, options.customImages));
+): Promise<Blob | null> {
+  if (!options.canEdit) return null;
+  if (slides.length === 0) return null;
 
-  const pptx = buildPptxDeck(slides, {
-    ...options,
-    resolvedImages,
-  });
+  const mode: PptxExportMode = options.mode ?? 'visual-fidelity';
+  let pptx: PptxGenJS;
+
+  if (mode === 'visual-fidelity' && options.prepareSlideNode) {
+    const fontCache = createFontCssCache();
+    const capturedImages: string[] = [];
+    const usePng = slides.length <= 15;
+
+    for (let i = 0; i < slides.length; i++) {
+      if (options.shouldCancel?.()) return null;
+      const slide = slides[i];
+      const node = await options.prepareSlideNode(slide);
+      if (!node) {
+        throw new Error(`Không thể dựng khung hình cho Slide ${slide.id}`);
+      }
+      const dataUrl = await captureElementToDataUrl(node, {
+        width: EXPORT_STAGE_WIDTH,
+        height: EXPORT_STAGE_HEIGHT,
+        pixelRatio: EXPORT_PIXEL_RATIO,
+        format: usePng ? 'png' : 'jpeg',
+        quality: 0.95,
+        backgroundColor: getSlideExportBackground(slide.theme),
+        fontCache,
+      });
+      capturedImages.push(dataUrl);
+      options.onProgress?.(i + 1, slides.length);
+    }
+
+    if (options.shouldCancel?.()) return null;
+    pptx = buildVisualFidelityPptxDeck(slides, capturedImages);
+  } else {
+    const resolvedImages =
+      options.resolvedImages ?? (await preloadSlideImages(slides, options.customImages));
+
+    const capturedChartImages: Record<number, string> = {
+      ...(options.capturedChartImages ?? {}),
+    };
+    const capturedFreeBlockImages: Record<number, Record<string, string>> = {
+      ...(options.capturedFreeBlockImages ?? {}),
+    };
+
+    // Snapshot charts & Icon/GIF/Chart freeform blocks at 2x PNG so Editable PPTX keeps exact FPT visual quality
+    if (options.prepareSlideNode) {
+      const fontCache = createFontCssCache();
+      for (let i = 0; i < slides.length; i++) {
+        if (options.shouldCancel?.()) return null;
+        const slide = slides[i];
+        const hasChart = slide.layout === 'data-chart' && Boolean(slide.chart);
+        const visualFreeBlocks = (slide.freeBlocks ?? []).filter(
+          (b) => b.kind === 'icon' || b.kind === 'gif' || b.kind === 'chart'
+        );
+
+        if (hasChart || visualFreeBlocks.length > 0) {
+          const node = await options.prepareSlideNode(slide);
+          if (node) {
+            if (hasChart) {
+              const chartEl = node.querySelector('[data-export-chart="true"]') as HTMLElement | null;
+              if (chartEl) {
+                const rect = chartEl.getBoundingClientRect();
+                if (rect.width > 20 && rect.height > 20) {
+                  try {
+                    capturedChartImages[slide.id] = await captureElementToDataUrl(chartEl, {
+                      width: Math.round(rect.width),
+                      height: Math.round(rect.height),
+                      pixelRatio: EXPORT_PIXEL_RATIO,
+                      format: 'png',
+                      backgroundColor: '#FFFFFF',
+                      fontCache,
+                    });
+                  } catch {
+                    // Fallback gracefully to native PPTX chart
+                  }
+                }
+              }
+            }
+
+            if (visualFreeBlocks.length > 0) {
+              capturedFreeBlockImages[slide.id] = {};
+              for (const blk of visualFreeBlocks) {
+                const blkEl = node.querySelector(
+                  `[data-export-freeblock="${blk.id}"]`
+                ) as HTMLElement | null;
+                if (blkEl) {
+                  const rect = blkEl.getBoundingClientRect();
+                  if (rect.width > 12 && rect.height > 12) {
+                    try {
+                      capturedFreeBlockImages[slide.id][blk.id] = await captureElementToDataUrl(
+                        blkEl,
+                        {
+                          width: Math.round(rect.width),
+                          height: Math.round(rect.height),
+                          pixelRatio: EXPORT_PIXEL_RATIO,
+                          format: 'png',
+                          backgroundColor: 'transparent',
+                          fontCache,
+                        }
+                      );
+                    } catch {
+                      // Ignore individual freeform capture errors
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        options.onProgress?.(i + 1, slides.length);
+      }
+    }
+
+    if (options.shouldCancel?.()) return null;
+
+    pptx = buildPptxDeck(slides, {
+      ...options,
+      resolvedImages,
+      capturedChartImages,
+      capturedFreeBlockImages,
+      onProgress: options.prepareSlideNode ? undefined : options.onProgress,
+    });
+  }
 
   const output = await pptx.write({ outputType: 'blob' });
   const blob =
@@ -2081,11 +2491,12 @@ export async function exportSlidesToPptx(
           type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         });
 
+  const modeSuffix = mode === 'visual-fidelity' ? 'Chuan-Giao-Dien' : 'Chinh-Sua-Duoc';
   const fileName =
     options.fileName ??
     (slides.length === 1
-      ? `FPT-Slide-${String(slides[0].id).padStart(2, '0')}.pptx`
-      : `FPT-Phan-tich-BCTC-${slides.length}-Slides.pptx`);
+      ? `FPT-Slide-${String(slides[0].id).padStart(2, '0')}-${modeSuffix}.pptx`
+      : `FPT-Phan-tich-BCTC-${slides.length}-Slides-${modeSuffix}.pptx`);
 
   triggerBlobDownload(blob, fileName);
   return blob;

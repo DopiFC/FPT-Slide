@@ -5,6 +5,7 @@ import type { CollaboratorPresenceRecord } from '../firebase/rbac';
 import { snapToGrid } from '../utils/editorHelpers';
 import { AnimatedChart } from './AnimatedChart';
 import { EditableImageFrame } from './EditableImageFrame';
+import { ExecutiveIcon } from './ExecutiveIcons';
 
 interface FreeformBlocksLayerProps {
   slide: SlideData;
@@ -28,7 +29,6 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
   activeSlidePeers = [],
   customImages,
   onUpdateSlide,
-  onReplaceImage,
   onResetImage,
   onDraggingChange,
   onReportActivity,
@@ -96,12 +96,14 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
     onDraggingChange?.(true);
     onReportActivity?.(`resize:free:${block.id}`, 'Đang đổi kích thước khối tự do');
     let latest = { ...block };
+    const minW = block.kind === 'icon' || block.kind === 'gif' ? 108 : 180;
+    const minH = block.kind === 'icon' || block.kind === 'gif' ? 96 : 84;
 
     const onMove = (ev: PointerEvent) => {
       latest = {
         ...block,
-        width: Math.max(180, Math.min(920, snapToGrid(block.width + (ev.clientX - startX)))),
-        height: Math.max(84, Math.min(540, snapToGrid(block.height + (ev.clientY - startY)))),
+        width: Math.max(minW, Math.min(920, snapToGrid(block.width + (ev.clientX - startX)))),
+        height: Math.max(minH, Math.min(540, snapToGrid(block.height + (ev.clientY - startY)))),
       };
       setLiveBlock(latest);
     };
@@ -130,10 +132,25 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
             )
           : undefined;
 
+        const kindLabel =
+          block.kind === 'text'
+            ? 'Ô văn bản'
+            : block.kind === 'image'
+              ? 'Khung ảnh'
+              : block.kind === 'icon'
+                ? 'Icon FPT'
+                : block.kind === 'gif'
+                  ? 'Ảnh GIF động'
+                  : 'Biểu đồ';
+
         return (
           <div
             key={block.id}
             data-testid={`free-block-${block.kind}`}
+            data-export-freeblock={block.id}
+            onContextMenu={(e) => {
+              if (!canEdit) e.preventDefault();
+            }}
             style={{
               left: block.x,
               top: block.y,
@@ -169,13 +186,7 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                   className="inline-flex items-center gap-1 font-semibold cursor-grab active:cursor-grabbing disabled:opacity-50"
                 >
                   <GripVertical className="w-3.5 h-3.5 text-[#FF9859]" />
-                  <span>
-                    {block.kind === 'text'
-                      ? 'Ô văn bản'
-                      : block.kind === 'image'
-                        ? 'Khung ảnh'
-                        : 'Biểu đồ'}
-                  </span>
+                  <span>{kindLabel}</span>
                 </button>
                 <button
                   type="button"
@@ -188,7 +199,7 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
               </div>
             )}
 
-            <div className="flex-1 min-h-0 p-3 overflow-auto">
+            <div className="flex-1 min-h-0 p-3 overflow-auto flex flex-col">
               {block.kind === 'text' && (
                 <div
                   contentEditable={isEditMode}
@@ -264,6 +275,67 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                   isEditMode={isEditMode}
                   onUpdateConfig={(chartConfig) => updateBlock({ ...block, chartConfig })}
                 />
+              )}
+
+              {block.kind === 'icon' && (
+                <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center">
+                  <div
+                    className="rounded-2xl p-3 flex items-center justify-center"
+                    style={{
+                      backgroundColor: `${block.iconColor ?? '#0066B3'}14`,
+                      border: `1px solid ${block.iconColor ?? '#0066B3'}30`,
+                    }}
+                  >
+                    <ExecutiveIcon
+                      iconKey={block.iconKey ?? 'growth-trend'}
+                      color={block.iconColor ?? '#0066B3'}
+                      size={Math.max(32, Math.min(72, Math.round(Math.min(block.width, block.height) * 0.4)))}
+                      animated={block.iconAnimated ?? true}
+                    />
+                  </div>
+                  {(block.iconLabel || isEditMode) && (
+                    <div
+                      contentEditable={isEditMode}
+                      suppressContentEditableWarning
+                      spellCheck={false}
+                      onBlur={(e) => {
+                        const txt = (e.currentTarget.textContent ?? '').trim();
+                        if (txt !== (block.iconLabel ?? '')) {
+                          updateBlock({ ...block, iconLabel: txt });
+                        }
+                      }}
+                      className="text-xs font-bold text-[#061B3A] leading-tight outline-none px-1"
+                    >
+                      {block.iconLabel || 'Nhãn Icon'}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {block.kind === 'gif' && (
+                <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1.5">
+                  {block.gifUrl ? (
+                    <img
+                      src={block.gifUrl}
+                      alt={block.imageCaption || 'GIF minh họa FPT'}
+                      crossOrigin="anonymous"
+                      draggable={false}
+                      onContextMenu={(e) => {
+                        if (!canEdit) e.preventDefault();
+                      }}
+                      className="w-full flex-1 min-h-0 object-contain rounded-xl select-none"
+                    />
+                  ) : (
+                    <div className="w-full flex-1 rounded-xl bg-[#F4F6F9] border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-500">
+                      Chưa có URL GIF
+                    </div>
+                  )}
+                  {block.imageCaption && (
+                    <p className="text-[11px] font-medium text-slate-600 text-center truncate w-full">
+                      {block.imageCaption}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
 

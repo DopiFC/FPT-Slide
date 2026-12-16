@@ -4,8 +4,10 @@ import type { ImageAssetKey, SlideData, SlideImageSlot } from '../../types/prese
 import { getSlideVisualImages } from '../../data/assets';
 import { AnimatedChart } from '../AnimatedChart';
 import { AnimatedNumber } from '../AnimatedNumber';
+import { ACCENT_HEX, getExecutiveBoxChrome } from '../BoxStyleHelpers';
 import { DraggableResizableBox, EditableText, useCanvasEditor } from '../CanvasEditorContext';
 import { EditableImageFrame } from '../EditableImageFrame';
+import { ExecutiveIcon, pickSemanticIconForText } from '../ExecutiveIcons';
 
 const ACCENT_TOP_BAR = {
   blue: 'bg-[#0066B3]',
@@ -26,6 +28,12 @@ const ACCENT_BG_ACTIVE = {
   orange: 'bg-[#F37021] text-white',
   green: 'bg-[#0DB14B] text-white',
 };
+
+const SUMMARY_CALLOUT_STYLES = [
+  'bg-blue-50/60 border-[#0066B3]/20 border-l-4 border-l-[#0066B3]',
+  'bg-orange-50/65 border-[#F37021]/25 border-l-4 border-l-[#F37021]',
+  'bg-emerald-50/65 border-[#0DB14B]/25 border-l-4 border-l-[#0DB14B]',
+] as const;
 
 interface InteractiveMediaProps {
   slide: SlideData;
@@ -115,7 +123,7 @@ export const InteractiveTabsLayout: React.FC<InteractiveMediaProps> = ({
         <div
           key={activeTab.id}
           role="tabpanel"
-          className="h-full rounded-2xl bg-white border border-[#E2E8F0] shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12 anim-fade"
+          className="h-full rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_2px_10px_rgba(6,27,58,0.05)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 anim-fade"
         >
           <div
             className={`${
@@ -132,7 +140,14 @@ export const InteractiveTabsLayout: React.FC<InteractiveMediaProps> = ({
                     <AnimatedNumber value={activeTab.metricValue} durationMs={560} />
                   </p>
                 </div>
-                <span className="text-sm font-semibold text-slate-700">{activeTab.label}</span>
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+                  <ExecutiveIcon
+                    iconKey={pickSemanticIconForText(activeTab.label)}
+                    color={ACCENT_HEX[activeTab.accent]}
+                    size={18}
+                  />
+                  {activeTab.label}
+                </span>
               </div>
 
               <EditableText
@@ -215,21 +230,21 @@ export const DataChartLayout: React.FC<InteractiveMediaProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col justify-between gap-4">
-      <div className="stagger-1">
+    <div className="h-full flex flex-col justify-between gap-2.5 min-h-0">
+      <div className="stagger-1 shrink-0">
         <EditableText
           as="p"
           styleKey="kicker"
           value={slide.kicker}
           onCommit={(kicker) => ctx?.onUpdateSlide({ ...slide, kicker })}
-          className="text-sm font-semibold text-[#0066B3] mb-1"
+          className="text-xs lg:text-sm font-semibold text-[#0066B3] mb-0.5"
         />
         <EditableText
           as="h2"
           styleKey="title"
           value={slide.title}
           onCommit={(title) => ctx?.onUpdateSlide({ ...slide, title })}
-          className="font-display font-extrabold text-2xl lg:text-[31px] leading-[1.15] text-[#061B3A]"
+          className="font-display font-extrabold text-xl lg:text-[28px] leading-[1.14] text-[#061B3A]"
         />
         {slide.subtitle && (
           <EditableText
@@ -237,19 +252,19 @@ export const DataChartLayout: React.FC<InteractiveMediaProps> = ({
             styleKey="subtitle"
             value={slide.subtitle}
             onCommit={(subtitle) => ctx?.onUpdateSlide({ ...slide, subtitle })}
-            className="mt-1 text-sm lg:text-[15.5px] text-slate-600 leading-snug"
+            className="mt-0.5 text-xs lg:text-[14px] text-slate-600 leading-snug"
           />
         )}
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
         {/* Left: Interactive Animated Chart */}
         <DraggableResizableBox
           blockId="chart-main"
           label="Biểu đồ chính"
-          className="lg:col-span-8 h-full stagger-2"
+          className="lg:col-span-8 h-full min-h-0 stagger-2"
         >
-          <div className="h-full rounded-2xl bg-white border border-[#E2E8F0] shadow-xs p-4 flex flex-col justify-center">
+          <div className="h-full rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_2px_10px_rgba(6,27,58,0.05)] p-3 lg:p-3.5 flex flex-col justify-center min-h-0">
             <AnimatedChart
               config={chartData.config}
               isEditMode={Boolean(ctx?.isEditMode)}
@@ -260,10 +275,10 @@ export const DataChartLayout: React.FC<InteractiveMediaProps> = ({
           </div>
         </DraggableResizableBox>
 
-        {/* Right: Compact Thematic Photo + 3 Structured Financial Insights */}
-        <div className="lg:col-span-4 flex flex-col justify-between gap-2.5 stagger-3 min-h-0">
+        {/* Right: Compact Thematic Photo + 3 Executive Insight Callout Cards */}
+        <div className="lg:col-span-4 flex flex-col justify-between gap-2 stagger-3 min-h-0">
           {slots[0] && (
-            <div className="h-[74px] shrink-0 hidden xl:block">
+            <div className="h-[64px] shrink-0 hidden 2xl:block">
               <EditableImageFrame
                 imageKey={slots[0].imageKey}
                 customUrl={slots[0].customUrl ?? customImages[slots[0].imageKey]}
@@ -291,66 +306,85 @@ export const DataChartLayout: React.FC<InteractiveMediaProps> = ({
             </div>
           )}
 
-          {chartData.insights.map((insight, idx) => (
-            <DraggableResizableBox
-              key={`${insight.label}-${idx}`}
-              blockId={`chart-insight-${idx}`}
-              label={`Thẻ nhận định ${idx + 1}`}
-              className="flex-1 min-h-0"
-            >
-              <div className="h-full rounded-2xl bg-white border border-[#E2E8F0] shadow-xs overflow-hidden flex flex-col justify-center transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md">
+          {chartData.insights.map((insight, idx) => {
+            const chrome = getExecutiveBoxChrome(slide.boxStyle, insight.accent, 'insight-callout');
+            const iconKey = pickSemanticIconForText(`${insight.label} ${insight.text}`);
+            return (
+              <DraggableResizableBox
+                key={`${insight.label}-${idx}`}
+                blockId={`chart-insight-${idx}`}
+                label={`Thẻ nhận định ${idx + 1}`}
+                className="flex-1 min-h-0"
+              >
                 <div
-                  className={`h-1 w-full kpi-bar-fill ${ACCENT_TOP_BAR[insight.accent]}`}
-                  style={{ animationDelay: `${idx * 100 + 140}ms` }}
-                />
-                <div className="px-3.5 py-2.5 lg:px-4 lg:py-3">
-                  <EditableText
-                    as="p"
-                    styleKey={`ins-l-${idx}`}
-                    value={insight.label}
-                    onCommit={(label) => {
-                      const insights = chartData.insights.map((ins, i) =>
-                        i === idx ? { ...ins, label } : ins
-                      );
-                      ctx?.onUpdateSlide({ ...slide, chart: { ...chartData, insights } });
-                    }}
-                    className="text-xs font-semibold text-slate-500"
-                  />
-                  <div
-                    className={`mt-0.5 font-display font-extrabold text-[17px] lg:text-[19px] leading-snug tabular-nums ${ACCENT_TEXT[insight.accent]}`}
-                  >
-                    {ctx?.isEditMode ? (
+                  className={`h-full overflow-hidden flex flex-col justify-center transition-all duration-200 hover:-translate-y-0.5 ${chrome.containerClass}`}
+                >
+                  {chrome.showTopBar && (
+                    <div
+                      className={`h-1 w-full kpi-bar-fill shrink-0 ${ACCENT_TOP_BAR[insight.accent]}`}
+                      style={{ animationDelay: `${idx * 100 + 140}ms` }}
+                    />
+                  )}
+                  <div className="px-3 py-2 lg:px-3.5 lg:py-2">
+                    <div className="flex items-start justify-between gap-2">
                       <EditableText
-                        as="span"
-                        styleKey={`ins-v-${idx}`}
-                        value={insight.value}
-                        onCommit={(value) => {
+                        as="p"
+                        styleKey={`ins-l-${idx}`}
+                        value={insight.label}
+                        onCommit={(label) => {
                           const insights = chartData.insights.map((ins, i) =>
-                            i === idx ? { ...ins, value } : ins
+                            i === idx ? { ...ins, label } : ins
                           );
                           ctx?.onUpdateSlide({ ...slide, chart: { ...chartData, insights } });
                         }}
+                        className="text-[11.5px] font-semibold text-slate-600 leading-tight"
                       />
-                    ) : (
-                      <AnimatedNumber value={insight.value} delayMs={idx * 100 + 120} />
-                    )}
+                      <span
+                        className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${chrome.iconBadgeClass}`}
+                      >
+                        <ExecutiveIcon
+                          iconKey={iconKey}
+                          color={ACCENT_HEX[insight.accent]}
+                          size={13}
+                        />
+                      </span>
+                    </div>
+                    <div
+                      className={`mt-0.5 font-display font-extrabold text-[15.5px] lg:text-[17px] leading-tight tabular-nums ${ACCENT_TEXT[insight.accent]}`}
+                    >
+                      {ctx?.isEditMode ? (
+                        <EditableText
+                          as="span"
+                          styleKey={`ins-v-${idx}`}
+                          value={insight.value}
+                          onCommit={(value) => {
+                            const insights = chartData.insights.map((ins, i) =>
+                              i === idx ? { ...ins, value } : ins
+                            );
+                            ctx?.onUpdateSlide({ ...slide, chart: { ...chartData, insights } });
+                          }}
+                        />
+                      ) : (
+                        <AnimatedNumber value={insight.value} delayMs={idx * 100 + 120} />
+                      )}
+                    </div>
+                    <EditableText
+                      as="p"
+                      styleKey={`ins-t-${idx}`}
+                      value={insight.text}
+                      onCommit={(text) => {
+                        const insights = chartData.insights.map((ins, i) =>
+                          i === idx ? { ...ins, text } : ins
+                        );
+                        ctx?.onUpdateSlide({ ...slide, chart: { ...chartData, insights } });
+                      }}
+                      className="mt-0.5 text-[11.5px] lg:text-[12.5px] text-slate-600 leading-snug tabular-nums"
+                    />
                   </div>
-                  <EditableText
-                    as="p"
-                    styleKey={`ins-t-${idx}`}
-                    value={insight.text}
-                    onCommit={(text) => {
-                      const insights = chartData.insights.map((ins, i) =>
-                        i === idx ? { ...ins, text } : ins
-                      );
-                      ctx?.onUpdateSlide({ ...slide, chart: { ...chartData, insights } });
-                    }}
-                    className="mt-0.5 text-[12.5px] lg:text-[13.5px] text-slate-600 leading-snug tabular-nums"
-                  />
                 </div>
-              </div>
-            </DraggableResizableBox>
-          ))}
+              </DraggableResizableBox>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -370,10 +404,10 @@ export const ComparisonGridLayout: React.FC<InteractiveMediaProps> = ({
 
   const isCompact =
     slide.layoutDensity === 'compact' ||
-    comp.columns.some((c) => c.rows.length >= 5);
+    comp.columns.some((c) => c.rows.length >= 4);
 
   return (
-    <div className="h-full flex flex-col justify-between gap-3.5">
+    <div className="h-full flex flex-col justify-between gap-2.5 min-h-0">
       <div className="flex items-start justify-between gap-6 stagger-1 shrink-0">
         <div className="min-w-0 flex-1">
           <EditableText
@@ -381,14 +415,14 @@ export const ComparisonGridLayout: React.FC<InteractiveMediaProps> = ({
             styleKey="kicker"
             value={slide.kicker}
             onCommit={(kicker) => ctx?.onUpdateSlide({ ...slide, kicker })}
-            className="text-sm font-semibold text-[#0066B3] mb-1"
+            className="text-xs lg:text-sm font-semibold text-[#0066B3] mb-0.5"
           />
           <EditableText
             as="h2"
             styleKey="title"
             value={slide.title}
             onCommit={(title) => ctx?.onUpdateSlide({ ...slide, title })}
-            className="font-display font-extrabold text-2xl lg:text-[32px] leading-[1.16] text-[#061B3A]"
+            className="font-display font-extrabold text-xl lg:text-[28px] leading-[1.14] text-[#061B3A]"
           />
           {slide.subtitle && (
             <EditableText
@@ -396,12 +430,12 @@ export const ComparisonGridLayout: React.FC<InteractiveMediaProps> = ({
               styleKey="subtitle"
               value={slide.subtitle}
               onCommit={(subtitle) => ctx?.onUpdateSlide({ ...slide, subtitle })}
-              className="mt-1 text-base text-slate-600 leading-snug"
+              className="mt-0.5 text-sm lg:text-[14.5px] text-slate-600 leading-snug"
             />
           )}
         </div>
         {slots[0] && (
-          <div className="hidden xl:block w-[210px] h-[88px] shrink-0">
+          <div className="hidden 2xl:block w-[200px] h-[76px] shrink-0">
             <EditableImageFrame
               imageKey={slots[0].imageKey}
               customUrl={slots[0].customUrl ?? customImages[slots[0].imageKey]}
@@ -415,138 +449,162 @@ export const ComparisonGridLayout: React.FC<InteractiveMediaProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0 stagger-2">
-        {comp.columns.map((col, colIdx) => (
-          <DraggableResizableBox
-            key={`${col.heading}-${colIdx}`}
-            blockId={`comp-col-${colIdx}`}
-            label={`Cột so sánh ${colIdx + 1}`}
-            className="h-full min-h-0"
-          >
-            <div className="h-full rounded-2xl bg-white border border-[#E2E8F0] shadow-xs overflow-hidden flex flex-col">
-              <div
-                className={`h-1.5 w-full kpi-bar-fill shrink-0 ${ACCENT_TOP_BAR[col.accent]}`}
-                style={{ animationDelay: `${colIdx * 110}ms` }}
-              />
-              <div className="px-5 pt-3.5 pb-2.5 border-b border-slate-100 shrink-0">
-                <EditableText
-                  as="h3"
-                  styleKey={`comp-h-${colIdx}`}
-                  value={col.heading}
-                  onCommit={(heading) => {
-                    const columns = comp.columns.map((c, i) =>
-                      i === colIdx ? { ...c, heading } : c
-                    );
-                    ctx?.onUpdateSlide({ ...slide, comparison: { ...comp, columns } });
-                  }}
-                  className={`font-display font-bold text-lg lg:text-xl ${ACCENT_TEXT[col.accent]}`}
-                />
-                {col.subheading && (
-                  <EditableText
-                    as="p"
-                    styleKey={`comp-sub-${colIdx}`}
-                    value={col.subheading}
-                    onCommit={(subheading) => {
-                      const columns = comp.columns.map((c, i) =>
-                        i === colIdx ? { ...c, subheading } : c
-                      );
-                      ctx?.onUpdateSlide({ ...slide, comparison: { ...comp, columns } });
-                    }}
-                    className="text-xs lg:text-sm text-slate-500 mt-0.5"
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 flex-1 min-h-0 stagger-2">
+        {comp.columns.map((col, colIdx) => {
+          const chrome = getExecutiveBoxChrome(slide.boxStyle, col.accent, 'comparison-risk');
+          const iconKey = pickSemanticIconForText(`${col.heading} ${col.subheading ?? ''}`);
+          return (
+            <DraggableResizableBox
+              key={`${col.heading}-${colIdx}`}
+              blockId={`comp-col-${colIdx}`}
+              label={`Cột so sánh ${colIdx + 1}`}
+              className="h-full min-h-0"
+            >
+              <div className={`h-full overflow-hidden flex flex-col ${chrome.containerClass}`}>
+                {chrome.showTopBar && (
+                  <div
+                    className={`h-1 w-full kpi-bar-fill shrink-0 ${ACCENT_TOP_BAR[col.accent]}`}
+                    style={{ animationDelay: `${colIdx * 110}ms` }}
                   />
                 )}
-              </div>
-              <div className="divide-y divide-slate-100 px-5 flex-1 flex flex-col justify-around">
-                {col.rows.map((row, rowIdx) => (
-                  <div
-                    key={`${row.label}-${rowIdx}`}
-                    className={`${isCompact ? 'py-2' : 'py-2.5'} flex items-start justify-between gap-3`}
-                  >
-                    <div className="min-w-0 flex-1">
+                <div
+                  className={`px-4 pt-2.5 pb-2 border-b border-slate-100 shrink-0 flex items-start justify-between gap-2.5 ${chrome.headerBgClass}`}
+                >
+                  <div className="min-w-0">
+                    <EditableText
+                      as="h3"
+                      styleKey={`comp-h-${colIdx}`}
+                      value={col.heading}
+                      onCommit={(heading) => {
+                        const columns = comp.columns.map((c, i) =>
+                          i === colIdx ? { ...c, heading } : c
+                        );
+                        ctx?.onUpdateSlide({ ...slide, comparison: { ...comp, columns } });
+                      }}
+                      className={`font-display font-bold text-base lg:text-lg leading-tight ${ACCENT_TEXT[col.accent]}`}
+                    />
+                    {col.subheading && (
                       <EditableText
                         as="p"
-                        styleKey={`comp-r-lbl-${colIdx}-${rowIdx}`}
-                        value={row.label}
-                        onCommit={(label) => {
-                          const columns = comp.columns.map((c, i) => {
-                            if (i !== colIdx) return c;
-                            const rows = c.rows.map((r, j) =>
-                              j === rowIdx ? { ...r, label } : r
-                            );
-                            return { ...c, rows };
-                          });
+                        styleKey={`comp-sub-${colIdx}`}
+                        value={col.subheading}
+                        onCommit={(subheading) => {
+                          const columns = comp.columns.map((c, i) =>
+                            i === colIdx ? { ...c, subheading } : c
+                          );
                           ctx?.onUpdateSlide({ ...slide, comparison: { ...comp, columns } });
                         }}
-                        className={`font-semibold text-slate-800 leading-snug ${
-                          isCompact ? 'text-[14px]' : 'text-[15px]'
-                        }`}
+                        className="text-[11.5px] lg:text-xs text-slate-500 mt-0.5"
                       />
-                      {row.note && (
+                    )}
+                  </div>
+                  <span
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${chrome.iconBadgeClass}`}
+                  >
+                    <ExecutiveIcon
+                      iconKey={iconKey}
+                      color={ACCENT_HEX[col.accent]}
+                      size={16}
+                    />
+                  </span>
+                </div>
+                <div className="divide-y divide-slate-100 px-4 flex-1 flex flex-col justify-around min-h-0">
+                  {col.rows.map((row, rowIdx) => (
+                    <div
+                      key={`${row.label}-${rowIdx}`}
+                      className={`${isCompact ? 'py-1.5' : 'py-2'} flex items-start justify-between gap-3`}
+                    >
+                      <div className="min-w-0 flex-1">
                         <EditableText
                           as="p"
-                          styleKey={`comp-r-note-${colIdx}-${rowIdx}`}
-                          value={row.note}
-                          onCommit={(note) => {
+                          styleKey={`comp-r-lbl-${colIdx}-${rowIdx}`}
+                          value={row.label}
+                          onCommit={(label) => {
                             const columns = comp.columns.map((c, i) => {
                               if (i !== colIdx) return c;
                               const rows = c.rows.map((r, j) =>
-                                j === rowIdx ? { ...r, note } : r
+                                j === rowIdx ? { ...r, label } : r
                               );
                               return { ...c, rows };
                             });
                             ctx?.onUpdateSlide({ ...slide, comparison: { ...comp, columns } });
                           }}
-                          className="text-xs lg:text-[13px] text-slate-500 mt-0.5 leading-snug tabular-nums"
+                          className={`font-semibold text-slate-800 leading-snug ${
+                            isCompact ? 'text-[13px]' : 'text-[14px]'
+                          }`}
                         />
-                      )}
+                        {row.note && (
+                          <EditableText
+                            as="p"
+                            styleKey={`comp-r-note-${colIdx}-${rowIdx}`}
+                            value={row.note}
+                            onCommit={(note) => {
+                              const columns = comp.columns.map((c, i) => {
+                                if (i !== colIdx) return c;
+                                const rows = c.rows.map((r, j) =>
+                                  j === rowIdx ? { ...r, note } : r
+                                );
+                                return { ...c, rows };
+                              });
+                              ctx?.onUpdateSlide({ ...slide, comparison: { ...comp, columns } });
+                            }}
+                            className="text-[11.5px] lg:text-[12px] text-slate-500 mt-0.5 leading-snug tabular-nums"
+                          />
+                        )}
+                      </div>
+                      <span
+                        className={`font-mono font-bold tabular-nums shrink-0 text-right ${
+                          isCompact ? 'text-[13px] lg:text-[14px]' : 'text-sm lg:text-[15.5px]'
+                        } ${ACCENT_TEXT[col.accent]}`}
+                      >
+                        {ctx?.isEditMode ? (
+                          <EditableText
+                            as="span"
+                            styleKey={`comp-r-val-${colIdx}-${rowIdx}`}
+                            value={row.value}
+                            onCommit={(value) => {
+                              const columns = comp.columns.map((c, i) => {
+                                if (i !== colIdx) return c;
+                                const rows = c.rows.map((r, j) =>
+                                  j === rowIdx ? { ...r, value } : r
+                                );
+                                return { ...c, rows };
+                              });
+                              ctx?.onUpdateSlide({ ...slide, comparison: { ...comp, columns } });
+                            }}
+                          />
+                        ) : (
+                          <AnimatedNumber
+                            value={row.value}
+                            delayMs={rowIdx * 65 + colIdx * 90}
+                            durationMs={560}
+                          />
+                        )}
+                      </span>
                     </div>
-                    <span
-                      className={`font-mono font-bold tabular-nums shrink-0 text-right ${
-                        isCompact ? 'text-sm lg:text-[15px]' : 'text-base lg:text-[17px]'
-                      } ${ACCENT_TEXT[col.accent]}`}
-                    >
-                      {ctx?.isEditMode ? (
-                        <EditableText
-                          as="span"
-                          styleKey={`comp-r-val-${colIdx}-${rowIdx}`}
-                          value={row.value}
-                          onCommit={(value) => {
-                            const columns = comp.columns.map((c, i) => {
-                              if (i !== colIdx) return c;
-                              const rows = c.rows.map((r, j) =>
-                                j === rowIdx ? { ...r, value } : r
-                              );
-                              return { ...c, rows };
-                            });
-                            ctx?.onUpdateSlide({ ...slide, comparison: { ...comp, columns } });
-                          }}
-                        />
-                      ) : (
-                        <AnimatedNumber
-                          value={row.value}
-                          delayMs={rowIdx * 65 + colIdx * 90}
-                          durationMs={560}
-                        />
-                      )}
-                    </span>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
-          </DraggableResizableBox>
-        ))}
+            </DraggableResizableBox>
+          );
+        })}
       </div>
 
-      <div className="rounded-2xl bg-[#061B3A] text-white px-5 py-3 text-sm lg:text-[15px] leading-relaxed stagger-3 shrink-0">
-        <span className="font-semibold text-[#FF9859] mr-2">Hàm ý quản trị:</span>
-        <EditableText
-          as="span"
-          styleKey="comp-takeaway"
-          value={comp.keyTakeaway}
-          onCommit={(keyTakeaway) =>
-            ctx?.onUpdateSlide({ ...slide, comparison: { ...comp, keyTakeaway } })
-          }
-        />
+      <div className="rounded-2xl bg-[#061B3A] border-l-4 border-l-[#F37021] text-white px-4 py-2.5 text-xs lg:text-[14px] leading-snug stagger-3 shrink-0 flex items-center gap-2.5 shadow-sm">
+        <span className="w-6 h-6 rounded-md bg-white/10 flex items-center justify-center shrink-0">
+          <ExecutiveIcon iconKey="target-goal" color="#FF9859" size={15} />
+        </span>
+        <div>
+          <span className="font-semibold text-[#FF9859] mr-1.5">Hàm ý quản trị:</span>
+          <EditableText
+            as="span"
+            styleKey="comp-takeaway"
+            value={comp.keyTakeaway}
+            onCommit={(keyTakeaway) =>
+              ctx?.onUpdateSlide({ ...slide, comparison: { ...comp, keyTakeaway } })
+            }
+          />
+        </div>
       </div>
     </div>
   );
@@ -556,7 +614,6 @@ function isLikelyNumericCell(cell: string): boolean {
   const t = cell.trim();
   if (!t) return false;
   if (t === '–' || t === '-' || t === 'N/A') return true;
-  // Matches single numbers ("70.112.825", "+16,02%", "−263.286") AND composite financial ratios ("60,11 (55,42 / 4,69)", "2,81 / 1,08")
   return /^[+\-−≈~]?\d[\d.,\s/%()×x–-]*(\s*(%|đ\.%|lần|ngày|vòng|triệu đồng|triệu|đồng\/cp|\(ước\)|MW))?$/i.test(
     t
   );
@@ -644,13 +701,17 @@ export const EcosystemMatrixLayout: React.FC<InteractiveMediaProps> = ({
         )}
       </div>
 
-      {/* Crisp Corporate Financial Table */}
-      <DraggableResizableBox blockId="matrix-table" label="Bảng số liệu" className="stagger-2 flex-1 min-h-0 flex flex-col justify-center">
-        <div className="rounded-2xl bg-white border border-[#E2E8F0] shadow-xs overflow-hidden flex flex-col max-h-full">
+      {/* Executive Financial Table Box (#0066B3 header, zebra striping, tabular-nums, focus col) */}
+      <DraggableResizableBox
+        blockId="matrix-table"
+        label="Bảng số liệu"
+        className="stagger-2 flex-1 min-h-0 flex flex-col justify-center"
+      >
+        <div className="rounded-2xl bg-white border border-[#0066B3]/25 shadow-[0_4px_16px_rgba(6,27,58,0.06)] overflow-hidden flex flex-col max-h-full">
           <div className="overflow-x-auto overflow-y-auto">
             <table className="w-full border-collapse">
               <thead>
-                <tr className="bg-[#061B3A] text-white">
+                <tr className="bg-[#0066B3] text-white">
                   {table.headers.map((header, hIdx) => {
                     const isNum = numericColSet.has(hIdx);
                     const isFocusCol = table.highlightCol === hIdx;
@@ -658,10 +719,18 @@ export const EcosystemMatrixLayout: React.FC<InteractiveMediaProps> = ({
                       <th
                         key={`${header}-${hIdx}`}
                         className={`${
-                          isUltraCompact ? 'px-3 py-1.5 text-xs' : isCompact ? 'px-3.5 py-2 text-xs lg:text-[13px]' : 'px-4 py-2.5 text-xs lg:text-sm'
-                        } font-semibold tracking-wide whitespace-nowrap ${
-                          isNum ? 'text-right font-mono' : 'text-left'
-                        } ${isFocusCol ? 'bg-[#0066B3] text-white' : ''}`}
+                          isUltraCompact
+                            ? 'px-3 py-1.5 text-xs'
+                            : isCompact
+                              ? 'px-3.5 py-2 text-xs lg:text-[13px]'
+                              : 'px-4 py-2.5 text-xs lg:text-sm'
+                        } font-bold tracking-wide whitespace-nowrap ${
+                          isNum ? 'text-right font-mono tabular-nums' : 'text-left'
+                        } ${
+                          isFocusCol
+                            ? 'bg-[#061B3A] text-white border-b-2 border-b-[#F37021]'
+                            : ''
+                        }`}
                       >
                         <EditableText
                           as="span"
@@ -696,10 +765,10 @@ export const EcosystemMatrixLayout: React.FC<InteractiveMediaProps> = ({
                       key={`${row[0]}-${rowIdx}`}
                       className={
                         isHighlightRow
-                          ? 'bg-[#0066B3]/[0.08] font-bold'
+                          ? 'bg-[#0066B3]/[0.09] font-bold'
                           : rowIdx % 2 === 0
-                            ? 'bg-white hover:bg-slate-50/80'
-                            : 'bg-[#F4F6F9]/75 hover:bg-slate-100/70'
+                            ? 'bg-white hover:bg-blue-50/40'
+                            : 'bg-[#F4F6F9]/85 hover:bg-blue-50/50'
                       }
                     >
                       {row.map((cell, colIdx) => {
@@ -728,8 +797,8 @@ export const EcosystemMatrixLayout: React.FC<InteractiveMediaProps> = ({
                             } ${
                               isFocusCol
                                 ? isHighlightRow
-                                  ? 'bg-[#0066B3]/[0.14] text-[#0066B3] font-extrabold'
-                                  : 'bg-[#0066B3]/[0.05] text-[#0066B3] font-bold'
+                                  ? 'bg-[#0066B3]/[0.16] text-[#0066B3] font-extrabold'
+                                  : 'bg-[#0066B3]/[0.06] text-[#0066B3] font-bold'
                                 : isNeg
                                   ? 'text-[#D9531E] font-semibold'
                                   : isPos
@@ -763,14 +832,14 @@ export const EcosystemMatrixLayout: React.FC<InteractiveMediaProps> = ({
             </table>
           </div>
           {table.footnote && (
-            <div className="px-4 py-1.5 bg-slate-50 border-t border-slate-200/80 text-[11px] text-slate-500 leading-snug">
+            <div className="px-4 py-1.5 bg-[#F4F6F9] border-t border-slate-200/80 text-[11px] text-slate-500 leading-snug">
               {table.footnote}
             </div>
           )}
         </div>
       </DraggableResizableBox>
 
-      {/* Strategic Summary Strip */}
+      {/* Executive Insight Callout Strip */}
       {mat.summaryPoints.length > 0 && (
         <div
           className={`grid grid-cols-1 gap-3 stagger-3 shrink-0 ${
@@ -780,9 +849,11 @@ export const EcosystemMatrixLayout: React.FC<InteractiveMediaProps> = ({
           {mat.summaryPoints.map((point, idx) => (
             <div
               key={`${idx}-${point.slice(0, 20)}`}
-              className="rounded-xl bg-white border border-[#E2E8F0] shadow-xs px-3.5 py-2.5 text-[13px] lg:text-[13.5px] text-slate-700 leading-snug tabular-nums"
+              className={`rounded-xl border shadow-xs px-3.5 py-2.5 text-[13px] lg:text-[13.5px] text-slate-700 leading-snug tabular-nums ${
+                SUMMARY_CALLOUT_STYLES[idx % SUMMARY_CALLOUT_STYLES.length]
+              }`}
             >
-              <span className="font-mono font-bold text-[#F37021] mr-1.5">0{idx + 1}.</span>
+              <span className="font-mono font-bold text-[#061B3A] mr-1.5">0{idx + 1}.</span>
               <EditableText
                 as="span"
                 styleKey={`mat-sum-${idx}`}

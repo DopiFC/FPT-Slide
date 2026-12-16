@@ -2,20 +2,23 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Download,
-  FileSpreadsheet,
   FileText,
+  Layers,
   Loader2,
+  Pencil,
   Presentation,
+  Sparkles,
   X,
 } from 'lucide-react';
 import type { ImageAssetKey, SlideData } from '../types/presentation';
 import { ExportStaticContext } from './AnimatedNumber';
 import { SlideRenderer } from './SlideRenderer';
-import { exportSlidesToPptx } from '../utils/exportPptx';
+import { exportSlidesToPptx, type PptxExportMode } from '../utils/exportPptx';
 import { exportSlidesToPdf } from '../utils/exportPdf';
 
 interface ExportModalProps {
   isOpen: boolean;
+  canEdit: boolean;
   slides: SlideData[];
   currentIndex: number;
   editedCount: number;
@@ -29,6 +32,7 @@ type ExportFormat = 'pptx' | 'pdf';
 
 export const ExportModal: React.FC<ExportModalProps> = ({
   isOpen,
+  canEdit,
   slides,
   currentIndex,
   editedCount,
@@ -37,6 +41,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onClose,
 }) => {
   const [scope, setScope] = useState<ExportScope>('all');
+  const [pptxMode, setPptxMode] = useState<PptxExportMode>('visual-fidelity');
   const [activeFormat, setActiveFormat] = useState<ExportFormat | null>(null);
   const [progress, setProgress] = useState<{ current: number; total: number }>({
     current: 0,
@@ -45,24 +50,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Off-screen static slide stage for pixel-accurate PDF capture
+  // Fixed 1280x720 (exact 16:9) off-screen render stage shared by PDF and both PPTX modes
   const [captureSlide, setCaptureSlide] = useState<SlideData | null>(null);
   const captureStageRef = useRef<HTMLDivElement>(null);
   const pendingCaptureResolveRef = useRef<((node: HTMLElement | null) => void) | null>(null);
   const cancelFlagRef = useRef<boolean>(false);
 
-  // Resolve prepareSlideNode once React commits the requested captureSlide to the hidden stage
   useEffect(() => {
     if (!captureSlide || !pendingCaptureResolveRef.current) return;
     const resolve = pendingCaptureResolveRef.current;
     pendingCaptureResolveRef.current = null;
     const rafId = window.requestAnimationFrame(() => {
-      resolve(captureStageRef.current);
+      window.requestAnimationFrame(() => {
+        resolve(captureStageRef.current);
+      });
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [captureSlide]);
 
-  // Reset transient feedback when modal re-opens
   useEffect(() => {
     if (isOpen) {
       setStatusMessage(null);
@@ -78,36 +83,52 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     });
   }, []);
 
+  // Strict RBAC guard: never mount or allow export for unauthorized viewers
+  if (!isOpen || !canEdit) return null;
+
   const targetSlides = scope === 'all' ? slides : [slides[currentIndex]];
   const isExporting = activeFormat !== null;
 
   const handleExportPptx = async () => {
-    if (isExporting) return;
+    if (!canEdit || isExporting) return;
     setErrorMessage(null);
     setStatusMessage(null);
+    cancelFlagRef.current = false;
     setActiveFormat('pptx');
     setProgress({ current: 0, total: targetSlides.length });
 
     try {
-      await exportSlidesToPptx(targetSlides, {
+      const result = await exportSlidesToPptx(targetSlides, {
+        canEdit,
+        mode: pptxMode,
         customLogoUrl,
         customImages,
+        prepareSlideNode,
+        shouldCancel: () => cancelFlagRef.current,
         onProgress: (current, total) => setProgress({ current, total }),
       });
-      setStatusMessage(
-        `Đã tải xong file PowerPoint (.pptx) gồm ${targetSlides.length} slide kèm biểu đồ và ghi chú diễn giả.`
-      );
+
+      if (result) {
+        setStatusMessage(
+          pptxMode === 'visual-fidelity'
+            ? `Đã tải xong PowerPoint (.pptx) chuẩn giao diện 16:9 gồm ${targetSlides.length} slide (0% lệch phông, giữ nguyên biểu đồ & ghi chú).`
+            : `Đã tải xong PowerPoint (.pptx) có thể chỉnh sửa gồm ${targetSlides.length} slide (Arial Unicode + biểu đồ/icon PNG 2x).`
+        );
+      } else if (cancelFlagRef.current) {
+        setStatusMessage('Đã hủy quá trình xuất file PowerPoint.');
+      }
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : 'Không thể xuất file PowerPoint. Vui lòng thử lại.'
       );
     } finally {
+      setCaptureSlide(null);
       setActiveFormat(null);
     }
   };
 
   const handleExportPdf = async () => {
-    if (isExporting) return;
+    if (!canEdit || isExporting) return;
     setErrorMessage(null);
     setStatusMessage(null);
     cancelFlagRef.current = false;
@@ -117,6 +138,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     try {
       const result = await exportSlidesToPdf({
         slides: targetSlides,
+        canEdit,
         prepareSlideNode,
         onProgress: (current, total) => setProgress({ current, total }),
         shouldCancel: () => cancelFlagRef.current,
@@ -124,7 +146,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
       if (result) {
         setStatusMessage(
-          `Đã tải xong file PDF (.pdf) chuẩn 16:9 gồm ${targetSlides.length} slide.`
+          `Đã tải xong tài liệu PDF (.pdf) chuẩn 16:9 (1280×720 @2x) gồm ${targetSlides.length} slide.`
         );
       } else if (cancelFlagRef.current) {
         setStatusMessage('Đã hủy quá trình xuất file PDF.');
@@ -143,8 +165,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     cancelFlagRef.current = true;
   };
 
-  if (!isOpen) return null;
-
   const progressPct =
     progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0;
 
@@ -154,25 +174,26 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="export-modal-title"
+        data-testid="export-modal"
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#061B3A]/75 backdrop-blur-sm"
       >
-        <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
           {/* Header */}
-          <div className="bg-[#061B3A] px-6 py-5 flex items-start justify-between gap-4 text-white">
+          <div className="bg-[#061B3A] px-6 py-5 flex items-start justify-between gap-4 text-white shrink-0">
             <div>
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#FF9859]">
                 <Download className="w-3.5 h-3.5" />
-                <span>Xuất bài trình chiếu FPT</span>
+                <span>Xuất bài trình chiếu FPT (Admin &amp; Editor)</span>
               </div>
               <h2
                 id="export-modal-title"
                 className="mt-1 font-display text-xl font-extrabold tracking-tight"
               >
-                Tải file PowerPoint (.pptx) &amp; PDF (.pdf)
+                Tải file PowerPoint (.pptx) &amp; PDF (.pdf) chuẩn 16:9
               </h2>
               <p className="mt-1 text-xs text-white/75">
-                Tự động đồng bộ toàn bộ nội dung chi tiết, biểu đồ, hình ảnh tùy chỉnh
-                {editedCount > 0 ? ` và ${editedCount} slide bạn đã chỉnh sửa` : ''}.
+                Dựng trên khung chuẩn 1280×720 @2x, đồng bộ 100% phông tiếng Việt, biểu đồ, Icon động/GIF
+                {editedCount > 0 ? ` và ${editedCount} slide đã tùy chỉnh` : ''}.
               </p>
             </div>
             <button
@@ -187,11 +208,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
 
           {/* Body */}
-          <div className="p-6 space-y-5">
+          <div className="p-6 space-y-5 overflow-y-auto">
             {/* Scope Selector */}
             <div>
               <span className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                Phạm vi tải xuống
+                Phạm vi xuất file
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
@@ -207,7 +228,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   }`}
                 >
                   <div className="text-sm font-bold text-[#061B3A]">
-                    Toàn bộ {slides.length} slides (Khuyên dùng)
+                    Toàn bộ {slides.length} slides
                   </div>
                   <div className="text-xs text-slate-500 mt-0.5">
                     Đầy đủ 5 câu phân tích, bảng số liệu, biểu đồ và ghi chú diễn giả
@@ -238,30 +259,68 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             {/* Two Format Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* PowerPoint Card */}
-              <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 flex flex-col justify-between gap-4">
-                <div>
+              {/* PowerPoint Card (2 Modes) */}
+              <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 flex flex-col justify-between gap-3.5">
+                <div className="space-y-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-lg bg-[#F37021] text-white flex items-center justify-center shrink-0">
                       <Presentation className="w-5 h-5" />
                     </div>
                     <div>
                       <h3 className="text-sm font-extrabold text-[#061B3A]">
-                        PowerPoint (.pptx)
+                        PowerPoint (.pptx · 16:9)
                       </h3>
-                      <p className="text-xs text-slate-500">Chỉnh sửa trực tiếp trên Office</p>
+                      <p className="text-xs text-slate-500">Chọn 1 trong 2 chế độ xuất chuẩn</p>
                     </div>
                   </div>
-                  <ul className="mt-3 space-y-1.5 text-xs text-slate-600">
-                    <li className="flex items-start gap-1.5">
-                      <FileSpreadsheet className="w-3.5 h-3.5 text-[#0066B3] shrink-0 mt-0.5" />
-                      <span>Biểu đồ &amp; bảng số liệu gốc có thể sửa số trực tiếp</span>
-                    </li>
-                    <li className="flex items-start gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#0DB14B] shrink-0 mt-0.5" />
-                      <span>Kèm đầy đủ Speaker Notes và mở toàn bộ nội dung Tab</span>
-                    </li>
-                  </ul>
+
+                  {/* Mode 1 vs Mode 2 Radio Cards */}
+                  <div className="space-y-2" role="radiogroup" aria-label="Chế độ xuất PowerPoint">
+                    <button
+                      type="button"
+                      disabled={isExporting}
+                      data-testid="pptx-mode-visual"
+                      onClick={() => setPptxMode('visual-fidelity')}
+                      className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                        pptxMode === 'visual-fidelity'
+                          ? 'border-[#F37021] bg-[#F37021]/[0.07] ring-1 ring-[#F37021]/30'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#061B3A]">
+                          <Sparkles className="w-3.5 h-3.5 text-[#F37021]" />
+                          Chế độ 1: Chuẩn giao diện tuyệt đối
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#0DB14B]/15 text-[#067A33] text-[9px] font-bold">
+                          Khuyên dùng
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+                        Chụp khung 1280×720 @2x toàn màn hình — 0% lỗi phông tiếng Việt, 0% lệch bố cục khi thuyết trình trên mọi máy.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isExporting}
+                      data-testid="pptx-mode-editable"
+                      onClick={() => setPptxMode('editable')}
+                      className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                        pptxMode === 'editable'
+                          ? 'border-[#F37021] bg-[#F37021]/[0.07] ring-1 ring-[#F37021]/30'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1 text-xs font-bold text-[#061B3A]">
+                        <Pencil className="w-3.5 h-3.5 text-[#0066B3]" />
+                        Chế độ 2: Chỉnh sửa được (Editable)
+                      </div>
+                      <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+                        Khung chữ &amp; bảng Arial Unicode (10×5,625&quot;) sửa trực tiếp; biểu đồ &amp; Icon/GIF nhúng PNG 2x sắc nét.
+                      </p>
+                    </button>
+                  </div>
                 </div>
 
                 <button
@@ -274,7 +333,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   {activeFormat === 'pptx' ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Đang tạo PowerPoint...</span>
+                      <span>Đang xuất PowerPoint...</span>
                     </>
                   ) : (
                     <>
@@ -294,19 +353,29 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     </div>
                     <div>
                       <h3 className="text-sm font-extrabold text-[#061B3A]">
-                        Tài liệu PDF (.pdf)
+                        Tài liệu PDF (.pdf · 16:9)
                       </h3>
-                      <p className="text-xs text-slate-500">Chuẩn 16:9 sắc nét để in ấn</p>
+                      <p className="text-xs text-slate-500">Khung chuẩn 1280×720 @2x sắc nét</p>
                     </div>
                   </div>
-                  <ul className="mt-3 space-y-1.5 text-xs text-slate-600">
+                  <ul className="mt-3.5 space-y-2 text-xs text-slate-600 leading-relaxed">
                     <li className="flex items-start gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#0DB14B] shrink-0 mt-0.5" />
-                      <span>Giữ nguyên 100% bố cục đồ họa, màu sắc &amp; font FPT</span>
+                      <span>
+                        Chờ nạp đủ font <strong>Be Vietnam Pro / Plus Jakarta Sans</strong> (0% lỗi dấu tiếng Việt)
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-[#0066B3] shrink-0 mt-0.5" />
+                      <span>
+                        Tắt toàn bộ độ trễ hiệu ứng để mọi cột biểu đồ, KPI &amp; Icon/GIF hiện đầy đủ 100%
+                      </span>
                     </li>
                     <li className="flex items-start gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#0DB14B] shrink-0 mt-0.5" />
-                      <span>Nộp bài, gửi giảng viên hoặc trình chiếu không lo lệch font</span>
+                      <span>
+                        Tự xử lý ảnh/GIF qua Canvas chống lỗi CORS để không mất ảnh khi nộp báo cáo
+                      </span>
                     </li>
                   </ul>
                 </div>
@@ -342,20 +411,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <div className="flex items-center justify-between text-xs font-semibold text-[#061B3A]">
                   <span>
                     {activeFormat === 'pdf'
-                      ? `Đang dựng và chụp trang PDF: ${progress.current} / ${progress.total}`
-                      : `Đang đóng gói PowerPoint: ${progress.current} / ${progress.total}`}
+                      ? `Đang xuất slide PDF: ${progress.current} / ${progress.total}...`
+                      : `Đang xuất slide PowerPoint: ${progress.current} / ${progress.total}...`}
                   </span>
                   <div className="flex items-center gap-3">
                     <span className="font-mono tabular-nums text-[#0066B3]">{progressPct}%</span>
-                    {activeFormat === 'pdf' && (
-                      <button
-                        type="button"
-                        onClick={handleCancel}
-                        className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
-                      >
-                        Hủy
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={handleCancel}
+                      className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      Hủy
+                    </button>
                   </div>
                 </div>
                 <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
@@ -394,22 +461,23 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
       </div>
 
-      {/* Hidden fixed 1440x810 (exact 16:9) off-screen render stage used exclusively during PDF generation */}
+      {/* Fixed 1280x720 (exact 16:9) off-screen static render stage for PDF & PPTX capture */}
       {captureSlide && (
         <div
           aria-hidden="true"
-          className="fixed -left-[10000px] top-0 w-[1440px] h-[810px] overflow-hidden pointer-events-none select-none"
+          className="fixed -left-[10000px] top-0 w-[1280px] h-[720px] overflow-hidden pointer-events-none select-none"
         >
           <ExportStaticContext.Provider value={true}>
             <div
               ref={captureStageRef}
-              className="export-static-mode w-[1440px] h-[810px] overflow-hidden"
+              className="export-static-mode w-[1280px] h-[720px] overflow-hidden"
             >
               <SlideRenderer
                 slide={captureSlide}
                 totalSlides={slides.length}
                 direction="next"
                 transitionMode="fade"
+                canEdit={true}
                 customLogoUrl={customLogoUrl}
                 customImages={customImages}
                 onReplaceImage={() => {}}
