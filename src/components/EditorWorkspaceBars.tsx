@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlignCenter,
   AlignLeft,
@@ -23,6 +23,7 @@ import {
   RotateCcw,
   Share2,
   SlidersHorizontal,
+  Sparkles,
   Type,
   Unlock,
   Upload,
@@ -39,6 +40,7 @@ import {
   compressImageFileToDataUrl,
   LAYOUT_PRESETS,
 } from '../utils/editorHelpers';
+import { analyzeSlideComposition } from '../utils/smartSlideEngine';
 import { FptLogo } from './FptLogo';
 
 interface EditorWorkspaceBarsProps {
@@ -74,7 +76,12 @@ interface EditorWorkspaceBarsProps {
   onUploadLogo: (dataUrl: string) => void;
   onResetLogo: () => void;
   onInsertBlock: (kind: 'text' | 'image' | 'chart') => void;
-  onSwitchLayout: (layout: SlideLayout, imagePosition?: 'left' | 'right') => void;
+  onSwitchLayout: (
+    layout: SlideLayout,
+    imagePosition?: 'left' | 'right',
+    hideMediaStrip?: boolean
+  ) => void;
+  onAutoBalanceSlide: () => void;
   onUpdateSlide: (updated: SlideData) => void;
   onExportProjectJson: () => void;
   onImportProjectJson: (rawJson: string) => void;
@@ -123,6 +130,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   onResetLogo,
   onInsertBlock,
   onSwitchLayout,
+  onAutoBalanceSlide,
   onUpdateSlide,
   onExportProjectJson,
   onImportProjectJson,
@@ -135,6 +143,8 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const layoutMenuRef = useRef<HTMLDivElement>(null);
   const presenceMenuRef = useRef<HTMLDivElement>(null);
+
+  const composition = useMemo(() => analyzeSlideComposition(slide), [slide]);
 
   useEffect(() => {
     if (!layoutMenuOpen) return;
@@ -262,7 +272,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
             </span>
             <span className="truncate font-medium">
               {slide.chapterNumber > 0
-                ? `Chương ${slide.chapterNumber}: ${slide.chapterTitle}`
+                ? `Câu ${slide.chapterNumber}: ${slide.chapterTitle}`
                 : slide.chapterTitle}
             </span>
           </div>
@@ -688,51 +698,117 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
               {layoutMenuOpen && (
                 <div
                   data-testid="layout-switcher-menu"
-                  className="fixed left-64 top-[92px] z-50 w-[360px] sm:w-[420px] rounded-2xl bg-white border border-[#E2E8F0] shadow-xl p-3"
+                  className="fixed left-4 sm:left-64 top-[92px] z-50 w-[370px] sm:w-[460px] max-h-[78vh] overflow-y-auto rounded-2xl bg-white border border-[#E2E8F0] shadow-xl p-3 space-y-3"
                 >
-                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
-                    <p className="text-xs font-bold text-[#061B3A]">
-                      Đổi bố cục 1 chạm (10 mẫu Corporate Clean)
-                    </p>
-                    <span className="text-[11px] text-slate-500">Giữ nguyên nội dung</span>
+                  {/* Smart Composition-Based Recommendations */}
+                  <div className="rounded-xl bg-[#F4F6F9] border border-[#0066B3]/20 p-2.5">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0066B3]">
+                        <Sparkles className="w-3.5 h-3.5 text-[#F37021]" />
+                        Đề xuất bố cục cân đối (Mẫu 1)
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-white border border-[#E2E8F0] text-[10px] font-semibold text-[#061B3A]">
+                        {composition.profileLabel}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {composition.recommendations.map((rec) => {
+                        const isRecActive =
+                          rec.layout === slide.layout &&
+                          (!rec.imagePosition ||
+                            rec.imagePosition === (slide.splitMedia?.imagePosition ?? 'right')) &&
+                          (rec.hideMediaStrip === undefined ||
+                            Boolean(slide.hideMediaStrip) === rec.hideMediaStrip);
+                        return (
+                          <button
+                            key={rec.id}
+                            type="button"
+                            data-testid={`smart-layout-${rec.id}`}
+                            onClick={() => {
+                              onSwitchLayout(rec.layout, rec.imagePosition, rec.hideMediaStrip);
+                              setLayoutMenuOpen(false);
+                            }}
+                            className={`text-left p-2 rounded-lg border transition-colors cursor-pointer ${
+                              isRecActive
+                                ? 'border-[#0066B3] bg-[#0066B3]/10'
+                                : 'border-[#E2E8F0] bg-white hover:border-[#0066B3]/60'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[11px] font-bold text-[#061B3A] truncate">
+                                {rec.label}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-[#F37021]/15 text-[#D95B10] text-[9px] font-bold shrink-0">
+                                {rec.badge}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-600 line-clamp-2 mt-0.5 leading-snug">
+                              {rec.reason}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {LAYOUT_PRESETS.map((preset) => {
-                      const isActive =
-                        preset.layout === slide.layout &&
-                        (!preset.imagePosition ||
-                          preset.imagePosition === (slide.splitMedia?.imagePosition ?? 'right'));
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          data-testid={`layout-preset-${preset.id}`}
-                          onClick={() => {
-                            onSwitchLayout(preset.layout, preset.imagePosition);
-                            setLayoutMenuOpen(false);
-                          }}
-                          className={`text-left p-2 rounded-xl border transition-colors cursor-pointer ${
-                            isActive
-                              ? 'border-[#0066B3] bg-[#0066B3]/5'
-                              : 'border-[#E2E8F0] hover:border-[#0066B3]/50 hover:bg-slate-50'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-xs font-bold text-[#061B3A] truncate">
-                              {preset.label}
-                            </span>
-                            {isActive && <Check className="w-3.5 h-3.5 text-[#0066B3] shrink-0" />}
-                          </div>
-                          <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
-                            {preset.shortDesc}
-                          </p>
-                        </button>
-                      );
-                    })}
+
+                  {/* Full 10 Corporate Clean Presets */}
+                  <div>
+                    <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-100">
+                      <p className="text-xs font-bold text-[#061B3A]">
+                        Tất cả 10 mẫu bố cục Corporate Clean
+                      </p>
+                      <span className="text-[11px] text-slate-500">Giữ nguyên nội dung</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {LAYOUT_PRESETS.map((preset) => {
+                        const isActive =
+                          preset.layout === slide.layout &&
+                          (!preset.imagePosition ||
+                            preset.imagePosition === (slide.splitMedia?.imagePosition ?? 'right'));
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            data-testid={`layout-preset-${preset.id}`}
+                            onClick={() => {
+                              onSwitchLayout(preset.layout, preset.imagePosition);
+                              setLayoutMenuOpen(false);
+                            }}
+                            className={`text-left p-2 rounded-xl border transition-colors cursor-pointer ${
+                              isActive
+                                ? 'border-[#0066B3] bg-[#0066B3]/5'
+                                : 'border-[#E2E8F0] hover:border-[#0066B3]/50 hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs font-bold text-[#061B3A] truncate">
+                                {preset.label}
+                              </span>
+                              {isActive && <Check className="w-3.5 h-3.5 text-[#0066B3] shrink-0" />}
+                            </div>
+                            <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
+                              {preset.shortDesc}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               )}
             </div>
+
+            {/* 1-Click Auto-Balance Layout Button */}
+            <button
+              type="button"
+              data-testid="auto-balance-btn"
+              onClick={onAutoBalanceSlide}
+              title="Tự động căn đều kích thước các ô, chuẩn hóa tỷ lệ ảnh không méo và đồng bộ cỡ chữ Mẫu 1"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0DB14B]/10 border border-[#0DB14B]/40 hover:bg-[#0DB14B] hover:text-white text-[11px] font-semibold text-[#067A33] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Cân bằng bố cục</span>
+            </button>
           </div>
 
           {/* Group 2: Quick Inline Text Formatting (Size, Bold, FPT Color, Align) */}
@@ -898,7 +974,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmReset(true)}
-                title="Khôi phục toàn bộ 50 slide gốc theo file PDF"
+                title="Khôi phục toàn bộ slide gốc theo báo cáo FPT - Nhóm 5"
                 className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg border border-transparent hover:border-slate-300 text-[11px] font-medium text-slate-500 hover:text-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />

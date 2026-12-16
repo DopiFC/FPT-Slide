@@ -38,7 +38,7 @@ export function accentToHex(accent?: 'blue' | 'orange' | 'green' | 'navy'): stri
 }
 
 export function formatSpeakerNotes(slide: SlideData): string {
-  const header = `Slide ${slide.id} (${slide.durationMinutes} phút) — ${slide.title}`;
+  const header = `Slide ${slide.id} — ${slide.title}`;
   const bullets = slide.speakerNotes.map((n) => `• ${n}`).join('\n');
   return `${header}\n\n${bullets}`;
 }
@@ -196,8 +196,8 @@ function addInnerHeaderAndTitle(
 
   const chapterText =
     slide.chapterNumber > 0
-      ? `Chương ${slide.chapterNumber} · ${slide.chapterTitle}  ·  ${slide.durationMinutes} phút`
-      : `${slide.chapterTitle}  ·  ${slide.durationMinutes} phút`;
+      ? `Câu ${slide.chapterNumber} · ${slide.chapterTitle}`
+      : slide.chapterTitle;
 
   pptxSlide.addText(chapterText, {
     x: 3.1,
@@ -460,7 +460,7 @@ function renderSectionDividerSlide(
   });
 
   pptxSlide.addText(
-    `LỘ TRÌNH CHƯƠNG · ${meta?.estimatedMinutes ?? 15} PHÚT`,
+    (meta?.sectionBadge ?? 'NỘI DUNG TRỌNG TÂM CỦA CÂU').toUpperCase(),
     {
       x: 7.8,
       y: 1.55,
@@ -1102,7 +1102,12 @@ function renderDataChartSlide(
 
     const chartType = config.kind === 'line' ? 'line' : 'bar';
     const barDir = config.kind === 'horizontal-bar' ? 'bar' : 'col';
-    const barGrouping = config.kind === 'stacked-bar' ? 'stacked' : 'clustered';
+    const barGrouping =
+      config.kind === 'stacked-100'
+        ? 'percentStacked'
+        : config.kind === 'stacked-bar'
+          ? 'stacked'
+          : 'clustered';
 
     pptxSlide.addChart(chartType, chartData, {
       x: chartX + 0.18,
@@ -1345,25 +1350,34 @@ function renderEcosystemMatrixSlide(
   const mx = slide.matrix;
   if (!mx) return;
 
-  const summaryH = 1.25;
+  const rowCount = mx.table.rows.length;
+  const colCount = mx.table.headers.length;
+  const highlightRows = new Set(mx.table.highlightRows ?? []);
+  const numericCols = new Set(mx.table.numericCols ?? []);
+  const isDense = Boolean(mx.table.compact) || rowCount >= 8 || colCount >= 7;
+  const summaryH = rowCount >= 10 ? 1.0 : 1.18;
+  const fontSize = rowCount >= 11 ? 7.0 : rowCount >= 8 || colCount >= 7 ? 7.8 : colCount >= 6 ? 8.4 : 9.0;
+
   const tableRows: PptxGenJS.TableRow[] = [
-    mx.table.headers.map((h) => ({
+    mx.table.headers.map((h, cIdx) => ({
       text: h,
       options: {
         bold: true,
         color: WHITE,
-        fill: { color: FPT_NAVY },
-        align: 'left' as const,
+        fill: { color: cIdx === mx.table.highlightCol ? FPT_BLUE : FPT_NAVY },
+        align: (numericCols.has(cIdx) ? 'right' : 'left') as 'left' | 'right',
       },
     })),
     ...mx.table.rows.map((row, rIdx) => {
-      const bg = rIdx % 2 === 0 ? WHITE : FPT_SURFACE;
+      const isHighlightRow = highlightRows.has(rIdx);
+      const bg = isHighlightRow ? 'E8F2FA' : rIdx % 2 === 0 ? WHITE : FPT_SURFACE;
       return row.map((cell, cIdx) => ({
         text: cell,
         options: {
-          bold: cIdx === 0 || cIdx === mx.table.highlightCol,
-          color: cIdx === mx.table.highlightCol ? FPT_BLUE : SLATE_900,
+          bold: isHighlightRow || cIdx === 0 || cIdx === mx.table.highlightCol,
+          color: cIdx === mx.table.highlightCol ? FPT_BLUE : isHighlightRow ? FPT_NAVY : SLATE_900,
           fill: { color: bg },
+          align: (numericCols.has(cIdx) ? 'right' : 'left') as 'left' | 'right',
         },
       }));
     }),
@@ -1374,17 +1388,32 @@ function renderEcosystemMatrixSlide(
     y: contentY,
     w: 12.23,
     fontFace: FONT_FACE,
-    fontSize: mx.table.headers.length >= 6 ? 8.5 : 9.2,
+    fontSize,
     border: { pt: 0.5, color: SLATE_200 },
-    margin: [4, 6, 4, 6],
+    margin: isDense ? [2, 4, 2, 4] : [4, 6, 4, 6],
     autoPage: false,
   });
 
-  // Bottom 3 summary points
+  if (mx.table.footnote) {
+    const sy = 7.12 - summaryH;
+    pptxSlide.addText(mx.table.footnote, {
+      x: 0.55,
+      y: sy - 0.24,
+      w: 12.23,
+      h: 0.2,
+      fontFace: FONT_FACE,
+      fontSize: 7.5,
+      italic: true,
+      color: SLATE_500,
+      margin: 0,
+    });
+  }
+
+  // Bottom summary points
   const pts = mx.summaryPoints;
   if (pts.length > 0) {
     const sy = 7.12 - summaryH;
-    const gap = 0.2;
+    const gap = 0.18;
     const pw = (12.23 - gap * (pts.length - 1)) / pts.length;
     pts.forEach((pt, idx) => {
       const px = 0.55 + idx * (pw + gap);
@@ -1402,17 +1431,17 @@ function renderEcosystemMatrixSlide(
         x: px,
         y: sy,
         w: pw,
-        h: 0.07,
+        h: 0.06,
         fill: { color: bar },
         line: { width: 0 },
       });
       pptxSlide.addText(pt, {
-        x: px + 0.16,
-        y: sy + 0.14,
-        w: pw - 0.32,
-        h: summaryH - 0.22,
+        x: px + 0.14,
+        y: sy + 0.12,
+        w: pw - 0.28,
+        h: summaryH - 0.18,
         fontFace: FONT_FACE,
-        fontSize: 9,
+        fontSize: rowCount >= 10 ? 8.2 : 8.8,
         color: SLATE_700,
         valign: 'top',
       });
@@ -1708,51 +1737,81 @@ function renderClosingSlide(
   });
 
   // References & Team bottom columns
-  pptxSlide.addText('TÀI LIỆU THAM KHẢO CHÍNH', {
+  pptxSlide.addText(`TÀI LIỆU THAM KHẢO (${cl.references.length} NGUỒN)`, {
     x: 0.6,
-    y: 4.24,
-    w: 7.5,
-    h: 0.28,
+    y: 4.18,
+    w: 7.75,
+    h: 0.26,
     fontFace: FONT_FACE,
-    fontSize: 9.5,
+    fontSize: 9.2,
     bold: true,
     color: '38BDF8',
   });
-  pptxSlide.addText(
-    cl.references.map((r, i) => `${i + 1}. ${r}`).join('\n'),
-    {
+  if (cl.references.length > 8) {
+    const mid = Math.ceil(cl.references.length / 2);
+    const leftRefs = cl.references.slice(0, mid).map((r, i) => `${i + 1}. ${r}`).join('\n');
+    const rightRefs = cl.references.slice(mid).map((r, i) => `${mid + i + 1}. ${r}`).join('\n');
+    pptxSlide.addText(leftRefs, {
       x: 0.6,
-      y: 4.54,
-      w: 7.55,
-      h: 2.55,
+      y: 4.46,
+      w: 3.82,
+      h: 2.74,
       fontFace: FONT_FACE,
-      fontSize: 8.8,
+      fontSize: 6.4,
       color: 'E2E8F0',
       valign: 'top',
-    }
-  );
+      margin: 0,
+    });
+    pptxSlide.addText(rightRefs, {
+      x: 4.54,
+      y: 4.46,
+      w: 3.82,
+      h: 2.74,
+      fontFace: FONT_FACE,
+      fontSize: 6.4,
+      color: 'E2E8F0',
+      valign: 'top',
+      margin: 0,
+    });
+  } else {
+    pptxSlide.addText(
+      cl.references.map((r, i) => `${i + 1}. ${r}`).join('\n'),
+      {
+        x: 0.6,
+        y: 4.46,
+        w: 7.75,
+        h: 2.74,
+        fontFace: FONT_FACE,
+        fontSize: 8.6,
+        color: 'E2E8F0',
+        valign: 'top',
+        margin: 0,
+      }
+    );
+  }
 
   pptxSlide.addText('NHÓM 5 · ĐẠI HỌC VĂN LANG', {
-    x: 8.45,
-    y: 4.24,
-    w: 4.28,
-    h: 0.28,
+    x: 8.55,
+    y: 4.18,
+    w: 4.18,
+    h: 0.26,
     fontFace: FONT_FACE,
-    fontSize: 9.5,
+    fontSize: 9.2,
     bold: true,
     color: 'FF9859',
   });
   pptxSlide.addText(
     `${cl.teamMembers.map((m) => `• ${m}`).join('\n')}\n\n${cl.contactNote}`,
     {
-      x: 8.45,
-      y: 4.54,
-      w: 4.28,
-      h: 2.55,
+      x: 8.55,
+      y: 4.46,
+      w: 4.18,
+      h: 2.74,
       fontFace: FONT_FACE,
-      fontSize: 9,
+      fontSize: cl.teamMembers.length >= 7 ? 7.8 : 8.8,
       color: 'E2E8F0',
       valign: 'top',
+      margin: 0,
     }
   );
 }
@@ -1766,7 +1825,7 @@ export function buildPptxDeck(
   pptx.author = 'Nhóm 5 — Đại học Văn Lang';
   pptx.company = 'Tập đoàn FPT (Phân tích BCTC 2021–2025)';
   pptx.title = 'Phân tích Báo cáo Tài chính Tập đoàn FPT (2021–2025)';
-  pptx.subject = 'Báo cáo phân tích BCTC hợp nhất 50 slides — 90 phút';
+  pptx.subject = `Báo cáo phân tích BCTC hợp nhất Tập đoàn FPT (${slides.length} slides)`;
 
   const resolvedImages = options.resolvedImages ?? {};
   const totalSlides = slides.length;

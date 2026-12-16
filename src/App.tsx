@@ -10,7 +10,6 @@ import {
   clampSlideIndex,
   mergeSlidesWithOverrides,
   SLIDES_STORAGE_KEY,
-  TOTAL_DURATION_SECONDS,
 } from './utils/presentation';
 import {
   convertSlideToLayout,
@@ -24,6 +23,7 @@ import {
   serializeProjectState,
 } from './utils/editorHelpers';
 import { triggerBlobDownload } from './utils/exportPptx';
+import { autoBalanceSlideLayout } from './utils/smartSlideEngine';
 import { useCollaborativeDeck } from './firebase/useCollaborativeDeck';
 import { SlideRenderer } from './components/SlideRenderer';
 import { EditorWorkspaceBars } from './components/EditorWorkspaceBars';
@@ -47,14 +47,9 @@ function loadInitialProject(): InitialProject {
     return { slides: slidesData, customLogoUrl: null, customImages: {} };
   }
   try {
-    const rawV2 = window.localStorage.getItem(PROJECT_STORAGE_KEY);
-    if (rawV2) {
-      const parsed = parseProjectState(rawV2, slidesData);
-      if (parsed) return parsed;
-    }
-    const rawLegacy = window.localStorage.getItem(SLIDES_STORAGE_KEY);
-    if (rawLegacy) {
-      const parsed = parseProjectState(rawLegacy, slidesData);
+    const rawV3 = window.localStorage.getItem(PROJECT_STORAGE_KEY);
+    if (rawV3) {
+      const parsed = parseProjectState(rawV3, slidesData);
       if (parsed) return parsed;
     }
   } catch {
@@ -186,10 +181,6 @@ export default function App() {
     setActiveStyleKey(null);
   }, [currentIndex]);
 
-  // 90-minute presenter countdown timer
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(TOTAL_DURATION_SECONDS);
-  const [isTimerRunning, setIsTimerRunning] = useState<boolean>(false);
-
   const goToSlide = useCallback(
     (targetIndex: number) => {
       const clamped = clampSlideIndex(targetIndex, slides.length);
@@ -256,14 +247,6 @@ export default function App() {
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
-
-  useEffect(() => {
-    if (!isTimerRunning) return;
-    const id = window.setInterval(() => {
-      setRemainingSeconds((sec) => (sec > 0 ? sec - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [isTimerRunning]);
 
   // Keyboard shortcuts (bỏ qua phím E hoàn toàn nếu là Khách xem)
   useEffect(() => {
@@ -464,7 +447,7 @@ export default function App() {
     if (isAdmin) {
       void collab.seedSlidesToCloud(slidesData, null, {});
     } else {
-      flashStatus('Đã khôi phục 50 slide gốc cục bộ (chỉ Admin được đồng bộ lại toàn bộ Cloud)');
+      flashStatus(`Đã khôi phục ${slidesData.length} slide gốc cục bộ (chỉ Admin được đồng bộ lại toàn bộ Cloud)`);
     }
   }, [canEdit, isAdmin, collab, flashStatus]);
 
@@ -569,11 +552,11 @@ export default function App() {
   );
 
   const handleSwitchLayout = useCallback(
-    (layout: SlideLayout, imagePosition?: 'left' | 'right') => {
+    (layout: SlideLayout, imagePosition?: 'left' | 'right', hideMediaStrip?: boolean) => {
       if (!canEdit) return;
       const target = slidesRef.current[currentIndex];
       if (!target) return;
-      const updatedSlide = convertSlideToLayout(target, layout, imagePosition);
+      const updatedSlide = convertSlideToLayout(target, layout, imagePosition, hideMediaStrip);
       const nextSlides = slidesRef.current.map((s, i) => (i === currentIndex ? updatedSlide : s));
       setSlides(nextSlides);
       collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
@@ -581,6 +564,17 @@ export default function App() {
     },
     [canEdit, collab, currentIndex, flashStatus]
   );
+
+  const handleAutoBalanceSlide = useCallback(() => {
+    if (!canEdit) return;
+    const target = slidesRef.current[currentIndex];
+    if (!target) return;
+    const { balancedSlide, summary } = autoBalanceSlideLayout(target);
+    const nextSlides = slidesRef.current.map((s, i) => (i === currentIndex ? balancedSlide : s));
+    setSlides(nextSlides);
+    collab.syncSingleSlide(balancedSlide, nextSlides, logoRef.current, imagesRef.current);
+    flashStatus(summary);
+  }, [canEdit, collab, currentIndex, flashStatus]);
 
   const handleExportProjectJson = useCallback(() => {
     const json = serializeProjectState({
@@ -674,6 +668,7 @@ export default function App() {
         onResetLogo={handleResetLogo}
         onInsertBlock={handleInsertBlock}
         onSwitchLayout={handleSwitchLayout}
+        onAutoBalanceSlide={handleAutoBalanceSlide}
         onUpdateSlide={handleUpdateSlide}
         onExportProjectJson={handleExportProjectJson}
         onImportProjectJson={handleImportProjectJson}
@@ -741,6 +736,8 @@ export default function App() {
             onUpdateSlide={handleUpdateSlide}
             onResetSlide={handleResetSlide}
             onResetAll={handleResetAllSlides}
+            onSwitchLayout={handleSwitchLayout}
+            onAutoBalanceSlide={handleAutoBalanceSlide}
             onImportOverrides={(imported) => {
               const merged = mergeSlidesWithOverrides(slidesData, imported);
               setSlides(merged);
@@ -760,8 +757,6 @@ export default function App() {
       <PresenterToolbar
         currentIndex={currentIndex}
         totalSlides={slides.length}
-        remainingSeconds={remainingSeconds}
-        isTimerRunning={isTimerRunning}
         transitionMode={transitionMode}
         isNotesOpen={isNotesOpen}
         isEditorOpen={effectiveEditMode}
@@ -773,11 +768,6 @@ export default function App() {
         hasCustomLogo={Boolean(customLogoUrl)}
         onPrev={handlePrev}
         onNext={handleNext}
-        onToggleTimer={() => setIsTimerRunning((r) => !r)}
-        onResetTimer={() => {
-          setIsTimerRunning(false);
-          setRemainingSeconds(TOTAL_DURATION_SECONDS);
-        }}
         onChangeTransition={setTransitionMode}
         onToggleNotes={toggleNotes}
         onToggleEditor={toggleEditMode}

@@ -60,7 +60,7 @@ export async function exportSlidesToPdf({
     compress: true,
   });
 
-  // Pre-compute embedded font CSS once so capturing 50 slides is fast and CORS-resilient
+  // Pre-compute embedded font CSS once so capturing all slides is fast and CORS-resilient
   let cachedFontCss: string | null = null;
   let useSkipFonts = false;
 

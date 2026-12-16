@@ -1,7 +1,6 @@
 import React from 'react';
-import { Clock, FileText, Keyboard, X } from 'lucide-react';
+import { FileText, Keyboard, X } from 'lucide-react';
 import type { SlideData } from '../types/presentation';
-import { getSlidePacing } from '../utils/presentation';
 
 interface SpeakerNotesDrawerProps {
   isOpen: boolean;
@@ -20,7 +19,6 @@ export const SpeakerNotesDrawer: React.FC<SpeakerNotesDrawerProps> = ({
 
   const slide = slides[currentIndex];
   const nextSlide = slides[currentIndex + 1];
-  const pacing = getSlidePacing(slides, currentIndex);
 
   return (
     <aside
@@ -36,7 +34,8 @@ export const SpeakerNotesDrawer: React.FC<SpeakerNotesDrawerProps> = ({
               Ghi chú Diễn giả (Phím S)
             </h2>
             <p className="text-xs font-mono text-white/65 tabular-nums">
-              Slide {slide.id} / {slides.length} · Phút {pacing.startMinute} → {pacing.endMinute} / 90
+              Slide {currentIndex + 1} / {slides.length} ·{' '}
+              {slide.chapterNumber > 0 ? `Câu ${slide.chapterNumber}` : slide.chapterTitle}
             </p>
           </div>
         </div>
@@ -52,17 +51,6 @@ export const SpeakerNotesDrawer: React.FC<SpeakerNotesDrawerProps> = ({
 
       {/* Body */}
       <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
-        {/* Pacing Card */}
-        <div className="rounded-xl bg-white/[0.06] border border-white/15 p-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <Clock className="w-4 h-4 text-[#0DB14B]" />
-            <span className="text-sm text-white/80">Gợi ý thời lượng slide này</span>
-          </div>
-          <span className="font-mono font-bold text-lg text-[#FF9859] tabular-nums">
-            {slide.durationMinutes} phút
-          </span>
-        </div>
-
         {/* Talking Points */}
         <div>
           <h3 className="text-xs font-semibold tracking-wider text-[#60B4FF] mb-3">
@@ -71,7 +59,7 @@ export const SpeakerNotesDrawer: React.FC<SpeakerNotesDrawerProps> = ({
           <ul className="space-y-3.5">
             {slide.speakerNotes.map((note, i) => (
               <li
-                key={note}
+                key={`${i}-${note}`}
                 className="flex items-start gap-3 text-[15px] text-white/90 leading-relaxed"
               >
                 <span className="font-mono text-xs font-bold text-[#F37021] mt-1 shrink-0 tabular-nums">
@@ -86,7 +74,7 @@ export const SpeakerNotesDrawer: React.FC<SpeakerNotesDrawerProps> = ({
         {/* Next Slide Preview */}
         {nextSlide && (
           <div className="rounded-xl bg-white/[0.04] border border-white/10 p-4">
-            <p className="text-xs text-white/55 mb-1">Slide kế tiếp · #{nextSlide.id}</p>
+            <p className="text-xs text-white/55 mb-1">Slide kế tiếp · #{currentIndex + 2}</p>
             <p className="font-display font-semibold text-sm text-white leading-snug">
               {nextSlide.title}
             </p>
@@ -106,7 +94,7 @@ export const SpeakerNotesDrawer: React.FC<SpeakerNotesDrawerProps> = ({
             </div>
             <div className="flex justify-between gap-2">
               <span className="text-white/95">G</span>
-              <span>Tổng quan 50 slides</span>
+              <span>Tổng quan {slides.length} slides</span>
             </div>
             <div className="flex justify-between gap-2">
               <span className="text-white/95">S</span>

@@ -1,7 +1,8 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, Sparkles } from 'lucide-react';
 import type { ChartConfig, ChartKind } from '../types/presentation';
 import { computeChartScale, formatViNumber } from '../utils/presentation';
+import { recommendChartKinds } from '../utils/smartSlideEngine';
 import { ExportStaticContext } from './AnimatedNumber';
 
 interface AnimatedChartProps {
@@ -20,11 +21,12 @@ interface TooltipState {
 const FPT_CHART_COLORS = ['#0066B3', '#F37021', '#0DB14B', '#061B3A', '#64748B'] as const;
 
 const CHART_KIND_OPTIONS: { kind: ChartKind; label: string }[] = [
-  { kind: 'grouped-bar', label: 'Cột đứng' },
-  { kind: 'horizontal-bar', label: 'Cột ngang' },
+  { kind: 'grouped-bar', label: 'Cột nhóm' },
   { kind: 'line', label: 'Đường' },
   { kind: 'stacked-bar', label: 'Cột chồng' },
-  { kind: 'donut', label: 'Tròn Donut' },
+  { kind: 'stacked-100', label: 'Chồng 100%' },
+  { kind: 'horizontal-bar', label: 'Cột ngang' },
+  { kind: 'donut', label: 'Donut' },
   { kind: 'waterfall', label: 'Thác nước' },
 ];
 
@@ -69,6 +71,14 @@ function useChartCountUp(triggerKey: string, durationMs = 700): number {
   return isStaticExport ? 1 : progress;
 }
 
+function formatTooltipVal(val: number, decimals: number, unit?: string, forceSign = false): string {
+  const sign = forceSign && val > 0 ? '+' : '';
+  const num = formatViNumber(val, decimals);
+  if (!unit) return `${sign}${num}`;
+  if (unit === '%') return `${sign}${num}%`;
+  return `${sign}${num} ${unit}`;
+}
+
 export const AnimatedChart: React.FC<AnimatedChartProps> = ({
   config,
   isEditMode = false,
@@ -80,10 +90,17 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
   const [replayKey, setReplayKey] = useState<number>(0);
 
   const decimals = config.decimals ?? 1;
-  const width = 760;
-  const height = 340;
+  const width = 780;
+  const height = 350;
 
   const isDonut = config.kind === 'donut' || config.kind === 'donut-bar';
+  const isStacked = config.kind === 'stacked-bar' || config.kind === 'stacked-100';
+  const isStacked100 = config.kind === 'stacked-100';
+
+  const recommendedKinds = useMemo(() => {
+    if (!isEditMode) return new Set<ChartKind>();
+    return new Set(recommendChartKinds(config).slice(0, 2).map((r) => r.kind));
+  }, [config, isEditMode]);
 
   const visibleSeries = useMemo(() => {
     if (config.kind === 'waterfall' || config.kind === 'horizontal-bar' || isDonut) {
@@ -108,7 +125,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
     () =>
       `${replayKey}-${config.kind}-${visibleSeries
         .map((v) => v.originalIdx)
-        .join(',')}-${config.labels.length}-${config.series[0]?.values.join(',')}`,
+        .join(',')}-${config.labels.length}-${config.series.map((s) => s.values.join(',')).join('|')}`,
     [replayKey, config.kind, visibleSeries, config.labels.length, config.series]
   );
 
@@ -122,19 +139,24 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
             const active =
               config.kind === opt.kind ||
               (opt.kind === 'donut' && config.kind === 'donut-bar');
+            const isRec = recommendedKinds.has(opt.kind);
             return (
               <button
                 key={opt.kind}
                 type="button"
                 onClick={() => onUpdateConfig({ ...config, kind: opt.kind })}
                 aria-pressed={active}
-                className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                title={isRec ? 'Đề xuất phù hợp nhất cho bộ số liệu này' : undefined}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#0066B3] text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    : isRec
+                      ? 'bg-[#0066B3]/10 text-[#0066B3] hover:bg-[#0066B3]/20 ring-1 ring-[#0066B3]/30'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
-                {opt.label}
+                {isRec && !active && <Sparkles className="w-2.5 h-2.5 text-[#F37021]" />}
+                <span>{opt.label}</span>
               </button>
             );
           })}
@@ -142,7 +164,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
 
         {/* Series color quick cycler */}
         <div className="flex items-center gap-1.5">
-          {config.series.map((s, sIdx) => (
+          {config.series.slice(0, 3).map((s, sIdx) => (
             <div key={sIdx} className="inline-flex items-center gap-1">
               {FPT_CHART_COLORS.slice(0, 4).map((hex) => (
                 <button
@@ -156,7 +178,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                     );
                     onUpdateConfig({ ...config, series: nextSeries });
                   }}
-                  className={`w-4 h-4 rounded-full cursor-pointer border-2 transition-transform hover:scale-110 ${
+                  className={`w-3.5 h-3.5 rounded-full cursor-pointer border-2 transition-transform hover:scale-110 ${
                     s.color.toUpperCase() === hex ? 'border-[#061B3A] scale-110' : 'border-white'
                   }`}
                   style={{ backgroundColor: hex }}
@@ -191,6 +213,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
     });
 
     const activeSlice = hoveredIdx !== null ? slices[hoveredIdx] : null;
+    const centerUnit = primary.unit ?? config.yAxisUnit;
 
     return (
       <div className="relative w-full">
@@ -214,7 +237,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-          <div className="md:col-span-7">
+          <div className="md:col-span-6">
             <svg
               key={dataKey}
               viewBox="0 0 450 340"
@@ -263,7 +286,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                           items: [
                             {
                               name: primary.name,
-                              value: `${formatViNumber(sl.value, decimals)} ${primary.unit ?? ''} (${(sl.share * 100).toFixed(1)}%)`,
+                              value: `${formatTooltipVal(sl.value, decimals, centerUnit)} (${formatViNumber(sl.share * 100, 1)}%)`,
                               color: sl.color,
                             },
                           ],
@@ -279,7 +302,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
               {/* Center Live Count-Up KPI */}
               <text
                 x={cx}
-                y={cy - 8}
+                y={cy - 12}
                 textAnchor="middle"
                 className="fill-slate-500 text-[12px] font-semibold"
               >
@@ -287,29 +310,29 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
               </text>
               <text
                 x={cx}
-                y={cy + 20}
+                y={cy + 16}
                 textAnchor="middle"
-                className="fill-[#061B3A] text-[24px] font-mono font-extrabold tabular-nums"
+                className="fill-[#061B3A] text-[20px] font-mono font-extrabold tabular-nums"
               >
                 {activeSlice
-                  ? `${(activeSlice.share * 100).toFixed(1)}%`
+                  ? `${formatViNumber(activeSlice.share * 100, 1)}%`
                   : formatViNumber(total * countUp, decimals > 1 ? 1 : decimals)}
               </text>
               <text
                 x={cx}
-                y={cy + 40}
+                y={cy + 36}
                 textAnchor="middle"
                 className="fill-slate-500 text-[11px] font-mono tabular-nums"
               >
                 {activeSlice
-                  ? `${formatViNumber(activeSlice.value, decimals)} ${primary.unit ?? config.yAxisUnit}`
+                  ? formatTooltipVal(activeSlice.value, decimals, centerUnit)
                   : config.yAxisUnit}
               </text>
             </svg>
           </div>
 
           {/* Interactive Donut Legend List */}
-          <div className="md:col-span-5 space-y-2">
+          <div className="md:col-span-6 space-y-2">
             {slices.map((sl) => {
               const isActive = hoveredIdx === sl.idx;
               return (
@@ -332,7 +355,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                     <span className="truncate">{sl.label}</span>
                   </span>
                   <span className="font-mono text-xs font-bold tabular-nums text-[#061B3A] shrink-0">
-                    {formatViNumber(sl.value * countUp, decimals)} ({(sl.share * 100).toFixed(1)}%)
+                    {formatViNumber(sl.value * countUp, decimals)} ({formatViNumber(sl.share * 100, 1)}%)
                   </span>
                 </button>
               );
@@ -353,16 +376,22 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
     const series = config.series[0];
     if (!series) return null;
     const scale = computeChartScale(series.values, true);
-    const padL = 260;
-    const padR = 76;
-    const padT = 22;
+    const maxLabelLen = Math.max(...config.labels.map((l) => l.length), 12);
+    const maxValStrLen = Math.max(
+      ...series.values.map((v) => formatViNumber(Math.abs(v), decimals).length + 2),
+      6
+    );
+    const padL = Math.min(265, Math.max(165, Math.round(maxLabelLen * 6.8 + 20)));
+    const padR = Math.min(130, Math.max(88, Math.round(maxValStrLen * 7.6 + 18)));
+    const padT = 18;
     const padB = 34;
     const plotW = width - padL - padR;
     const plotH = height - padT - padB;
     const range = scale.max - scale.min || 1;
     const zeroX = padL + ((0 - scale.min) / range) * plotW;
     const rowStep = plotH / Math.max(1, config.labels.length);
-    const barH = Math.min(28, rowStep * 0.58);
+    const barH = Math.min(28, rowStep * 0.56);
+    const severeNegThreshold = scale.min < 0 ? scale.min * 0.65 : -Infinity;
 
     return (
       <div className="relative w-full">
@@ -414,7 +443,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                   x={x}
                   y={padT + plotH + 20}
                   textAnchor="middle"
-                  className="fill-slate-500 text-[12px] font-mono tabular-nums"
+                  className="fill-slate-500 text-[11px] font-mono tabular-nums"
                 >
                   {formatViNumber(tick, 0)}
                 </text>
@@ -429,8 +458,23 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
             const valX = padL + ((val - scale.min) / range) * plotW;
             const rectX = Math.min(zeroX, valX);
             const rectW = Math.max(4, Math.abs(valX - zeroX));
-            const fill = val >= 0 ? '#0DB14B' : val <= -900 ? '#F37021' : '#0066B3';
+            const fill =
+              val >= 0
+                ? '#0DB14B'
+                : val <= severeNegThreshold
+                  ? '#F37021'
+                  : '#0066B3';
             const isActive = hoveredIdx === idx;
+            const formattedVal =
+              val > 0
+                ? `+${formatViNumber(animVal, decimals)}`
+                : formatViNumber(animVal, decimals);
+
+            // Prevent negative value text from colliding with left axis label
+            const textOnRight = val >= 0 || rectX - padL < 86;
+            const labelX = textOnRight
+              ? (val >= 0 ? rectX + rectW + 8 : zeroX + 8)
+              : rectX - 8;
 
             return (
               <g
@@ -443,12 +487,12 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                     items: [
                       {
                         name: series.name,
-                        value: `${val > 0 ? '+' : ''}${formatViNumber(val, decimals)} ${series.unit ?? ''}`,
+                        value: formatTooltipVal(val, decimals, series.unit ?? config.yAxisUnit, true),
                         color: fill,
                       },
                     ],
-                    xPercent: Math.min(82, Math.max(20, (valX / width) * 100)),
-                    yPercent: Math.max(12, (yCenter / height) * 100 - 10),
+                    xPercent: Math.min(82, Math.max(22, (valX / width) * 100)),
+                    yPercent: Math.max(10, (yCenter / height) * 100 - 12),
                   });
                 }}
               >
@@ -463,10 +507,10 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                 />
 
                 <text
-                  x={padL - 12}
+                  x={padL - 10}
                   y={yCenter + 4}
                   textAnchor="end"
-                  className={`text-[13px] transition-colors ${
+                  className={`text-[12.5px] transition-colors ${
                     isActive ? 'fill-[#061B3A] font-bold' : 'fill-slate-700 font-medium'
                   }`}
                 >
@@ -488,12 +532,13 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                   }}
                 />
                 <text
-                  x={val >= 0 ? rectX + rectW + 8 : rectX - 8}
+                  x={labelX}
                   y={yCenter + 4}
-                  textAnchor={val >= 0 ? 'start' : 'end'}
-                  className="fill-slate-900 text-[13px] font-mono font-semibold tabular-nums"
+                  textAnchor={textOnRight ? 'start' : 'end'}
+                  style={{ paintOrder: 'stroke', stroke: '#FFFFFF', strokeWidth: 3 }}
+                  className="fill-slate-900 text-[12px] font-mono font-bold tabular-nums"
                 >
-                  {val > 0 ? `+${formatViNumber(animVal, decimals)}` : formatViNumber(animVal, decimals)}
+                  {formattedVal}
                 </text>
               </g>
             );
@@ -507,16 +552,11 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
     );
   }
 
-  /* ---------------- VERTICAL COORDINATE CHARTS: grouped-bar, stacked-bar, line, waterfall ---------------- */
-  const padL = 62;
-  const padR = 24;
-  const padT = 28;
-  const padB = 46;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-
+  /* ---------------- VERTICAL COORDINATE CHARTS: grouped-bar, stacked-bar, stacked-100, line, waterfall ---------------- */
   let scaleValues: number[] = [];
-  if (config.kind === 'stacked-bar') {
+  if (isStacked100) {
+    scaleValues = [0, 100];
+  } else if (config.kind === 'stacked-bar') {
     scaleValues = config.labels.map((_, idx) =>
       visibleSeries.reduce((sum, { series }) => sum + Math.max(0, series.values[idx] ?? 0), 0)
     );
@@ -533,9 +573,30 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
     scaleValues = visibleSeries.flatMap(({ series }) => series.values);
   }
 
+  const hasNegValues = scaleValues.some((v) => v < 0);
   const includeZero =
-    config.kind !== 'line' || (scaleValues.length > 0 && Math.min(...scaleValues) < 25);
-  const scale = computeChartScale(scaleValues, includeZero);
+    isStacked100 ||
+    config.kind !== 'line' ||
+    (scaleValues.length > 0 && Math.min(...scaleValues) < 25);
+  const scale = isStacked100
+    ? { min: 0, max: 100, ticks: [0, 25, 50, 75, 100] }
+    : computeChartScale(scaleValues, includeZero);
+
+  // Dynamically size padL so full Vietnamese triệu đồng ticks (e.g. "80.000.000") never clip
+  const tickDecimals = scale.max < 5 && scale.min > -5 ? 1 : 0;
+  const maxTickStrLen = Math.max(
+    ...scale.ticks.map((t) => formatViNumber(t, tickDecimals).length + (isStacked100 ? 1 : 0)),
+    4
+  );
+  const maxAbsVal = Math.max(...scaleValues.map((v) => Math.abs(v)), 0);
+  const denseLargeLabels = maxAbsVal >= 1_000_000 && visibleSeries.length >= 2;
+  const padL = Math.min(114, Math.max(62, Math.round(maxTickStrLen * 7.2 + 18)));
+  const padR = denseLargeLabels ? 44 : 24;
+  const padT = 34;
+  const padB = hasNegValues ? 58 : 44;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+
   const range = scale.max - scale.min || 1;
   const toY = (v: number) => padT + ((scale.max - v) / range) * plotH;
   const zeroY = toY(Math.max(scale.min, Math.min(scale.max, 0)));
@@ -546,7 +607,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
       {editControlsBar}
 
       {/* Interactive Legend & Replay Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-2.5">
         <div className="flex flex-wrap items-center gap-2">
           {config.kind !== 'waterfall' ? (
             config.series.map((s, idx) => {
@@ -560,7 +621,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                   onClick={() => isToggleable && toggleSeries(idx)}
                   aria-pressed={!isHidden}
                   title={isToggleable ? 'Nhấp để bật/tắt chuỗi dữ liệu' : undefined}
-                  className={`inline-flex items-center gap-2 px-2 py-1 rounded-md text-sm font-medium transition-all ${
+                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs lg:text-sm font-medium transition-all ${
                     isToggleable ? 'cursor-pointer hover:bg-slate-100' : 'cursor-default'
                   } ${isHidden ? 'opacity-40 line-through text-slate-400' : 'text-slate-700'}`}
                 >
@@ -574,17 +635,17 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
             })
           ) : (
             <div className="flex flex-wrap items-center gap-4">
-              <div className="inline-flex items-center gap-2 text-sm text-slate-700 font-medium">
+              <div className="inline-flex items-center gap-1.5 text-xs lg:text-sm text-slate-700 font-medium">
                 <span className="inline-block w-3 h-3 rounded-[3px] bg-[#0066B3]" />
-                <span>Tổng LNTT</span>
+                <span>Mốc đầu / cuối</span>
               </div>
-              <div className="inline-flex items-center gap-2 text-sm text-slate-700 font-medium">
+              <div className="inline-flex items-center gap-1.5 text-xs lg:text-sm text-slate-700 font-medium">
                 <span className="inline-block w-3 h-3 rounded-[3px] bg-[#0DB14B]" />
-                <span>Tăng LNTT</span>
+                <span>Tác động tăng (+)</span>
               </div>
-              <div className="inline-flex items-center gap-2 text-sm text-slate-700 font-medium">
+              <div className="inline-flex items-center gap-1.5 text-xs lg:text-sm text-slate-700 font-medium">
                 <span className="inline-block w-3 h-3 rounded-[3px] bg-[#F37021]" />
-                <span>Giảm LNTT</span>
+                <span>Tác động giảm (−)</span>
               </div>
             </div>
           )}
@@ -592,7 +653,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
 
         <div className="flex items-center gap-3">
           <span className="text-xs font-mono text-slate-500 tabular-nums">
-            Đơn vị: {config.yAxisUnit}
+            Đơn vị: {isStacked100 ? '% tổng cơ cấu' : config.yAxisUnit}
           </span>
           <button
             type="button"
@@ -644,17 +705,18 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                 y1={y}
                 x2={width - padR}
                 y2={y}
-                stroke={isZero ? '#94A3B8' : '#E2E8F0'}
+                stroke={isZero ? '#64748B' : '#E2E8F0'}
                 strokeWidth={isZero ? 1.5 : 1}
                 strokeDasharray={isZero ? undefined : '4 4'}
               />
               <text
-                x={padL - 10}
+                x={padL - 8}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-slate-500 text-[12px] font-mono tabular-nums"
+                className="fill-slate-500 text-[11px] font-mono tabular-nums"
               >
-                {formatViNumber(tick, scale.max < 5 ? 1 : 0)}
+                {formatViNumber(tick, tickDecimals)}
+                {isStacked100 ? '%' : ''}
               </text>
             </g>
           );
@@ -682,9 +744,9 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
             <text
               key={`${label}-${idx}`}
               x={cx}
-              y={padT + plotH + 26}
+              y={padT + plotH + (hasNegValues ? 36 : 24)}
               textAnchor="middle"
-              className={`text-[13px] transition-colors ${
+              className={`text-[12px] transition-colors ${
                 isActive ? 'fill-[#0066B3] font-extrabold' : 'fill-slate-700 font-semibold'
               }`}
             >
@@ -693,12 +755,12 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
           );
         })}
 
-        {/* GROUPED BAR */}
+        {/* GROUPED BAR (including positive/negative diverging bars) */}
         {config.kind === 'grouped-bar' &&
           config.labels.map((label, idx) => {
             const count = visibleSeries.length;
-            const groupW = Math.min(slotW * 0.72, count * 38);
-            const barGap = 5;
+            const groupW = Math.min(slotW * 0.78, count * 42);
+            const barGap = count >= 3 ? 6 : 8;
             const barW = (groupW - barGap * (count - 1)) / Math.max(1, count);
             const startX = padL + slotW * idx + (slotW - groupW) / 2;
             const isColActive = hoveredIdx === idx;
@@ -713,11 +775,15 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                     title: label,
                     items: visibleSeries.map(({ series }) => ({
                       name: series.name,
-                      value: `${formatViNumber(series.values[idx] ?? 0, decimals)} ${series.unit ?? ''}`,
+                      value: formatTooltipVal(
+                        series.values[idx] ?? 0,
+                        decimals,
+                        series.unit ?? config.yAxisUnit
+                      ),
                       color: series.color,
                     })),
                     xPercent: Math.min(82, Math.max(18, ((startX + groupW / 2) / width) * 100)),
-                    yPercent: 12,
+                    yPercent: 10,
                   });
                 }}
               >
@@ -736,6 +802,40 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                   const rectY = Math.min(zeroY, valY);
                   const rectH = Math.max(2, Math.abs(valY - zeroY));
                   const delayMs = idx * 65 + sIdx * 45;
+
+                  // Avoid touching adjacent taller/deeper bars when rendering wide Vietnamese triệu đồng labels
+                  const leftVal = sIdx > 0 ? (visibleSeries[sIdx - 1]?.series.values[idx] ?? 0) : null;
+                  const rightVal =
+                    sIdx < count - 1 ? (visibleSeries[sIdx + 1]?.series.values[idx] ?? 0) : null;
+
+                  const blockedOnLeft =
+                    denseLargeLabels &&
+                    leftVal !== null &&
+                    ((val >= 0 && leftVal > val * 1.12) || (val < 0 && leftVal < val * 1.12));
+                  const blockedOnRight =
+                    denseLargeLabels &&
+                    rightVal !== null &&
+                    ((val >= 0 && rightVal > val * 1.12) || (val < 0 && rightVal < val * 1.12));
+
+                  let labelX = x + barW / 2;
+                  let textAnchor: 'start' | 'middle' | 'end' = 'middle';
+                  if (blockedOnLeft && !blockedOnRight) {
+                    labelX = x + 1;
+                    textAnchor = 'start';
+                  } else if (blockedOnRight && !blockedOnLeft) {
+                    labelX = x + barW - 1;
+                    textAnchor = 'end';
+                  }
+
+                  const staggerPos =
+                    denseLargeLabels && !blockedOnLeft && !blockedOnRight && sIdx % 2 === 1 ? 12 : 0;
+                  const staggerNeg =
+                    denseLargeLabels && val < 0 && count >= 3 && sIdx === 2 ? 11 : 0;
+                  const labelY =
+                    val >= 0
+                      ? Math.max(14, rectY - 6 - staggerPos)
+                      : Math.min(padT + plotH + 17, rectY + rectH + 12 + staggerNeg);
+
                   return (
                     <g key={`${series.name}-${sIdx}`}>
                       <rect
@@ -745,7 +845,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                         height={rectH}
                         rx={4}
                         fill={series.color}
-                        fillOpacity={hoveredIdx !== null && !isColActive ? 0.5 : 1}
+                        fillOpacity={hoveredIdx !== null && !isColActive ? 0.48 : 1}
                         className="chart-bar-y transition-all duration-150"
                         style={{
                           transformOrigin: val >= 0 ? 'center bottom' : 'center top',
@@ -754,11 +854,18 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                         }}
                       />
                       <text
-                        x={x + barW / 2}
-                        y={val >= 0 ? rectY - 6 : rectY + rectH + 14}
-                        textAnchor="middle"
-                        className={`text-[11px] font-mono tabular-nums ${
-                          isColActive ? 'fill-[#061B3A] font-extrabold' : 'fill-slate-700 font-semibold'
+                        x={labelX}
+                        y={labelY}
+                        textAnchor={textAnchor}
+                        style={{ paintOrder: 'stroke', stroke: '#FFFFFF', strokeWidth: 3.5 }}
+                        className={`${
+                          denseLargeLabels
+                            ? count >= 3
+                              ? 'text-[8.6px]'
+                              : 'text-[9px]'
+                            : 'text-[11px]'
+                        } font-mono tabular-nums ${
+                          isColActive ? 'fill-[#061B3A] font-extrabold' : 'fill-slate-800 font-semibold'
                         }`}
                       >
                         {formatViNumber(animVal, decimals > 1 ? 1 : decimals)}
@@ -770,12 +877,15 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
             );
           })}
 
-        {/* STACKED BAR */}
-        {config.kind === 'stacked-bar' &&
+        {/* STACKED BAR & STACKED 100% */}
+        {isStacked &&
           config.labels.map((label, idx) => {
-            const barW = Math.min(72, slotW * 0.54);
+            const barW = Math.min(76, slotW * 0.56);
             const x = padL + slotW * idx + (slotW - barW) / 2;
             const isColActive = hoveredIdx === idx;
+            const colTotal =
+              visibleSeries.reduce((s, { series }) => s + Math.max(0, series.values[idx] ?? 0), 0) ||
+              1;
             let acc = 0;
 
             return (
@@ -785,14 +895,26 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                 onMouseEnter={() => {
                   setHoveredIdx(idx);
                   setTooltip({
-                    title: `Năm ${label}`,
-                    items: visibleSeries.map(({ series }) => ({
-                      name: series.name,
-                      value: `${formatViNumber(series.values[idx] ?? 0, decimals)}${series.unit ?? ''}`,
-                      color: series.color,
-                    })),
+                    title: label,
+                    items: visibleSeries.map(({ series }) => {
+                      const raw = series.values[idx] ?? 0;
+                      const pct = (Math.max(0, raw) / colTotal) * 100;
+                      const formattedRaw = formatTooltipVal(
+                        raw,
+                        decimals,
+                        series.unit ?? config.yAxisUnit
+                      );
+                      return {
+                        name: series.name,
+                        value:
+                          isStacked100 && (series.unit ?? config.yAxisUnit) !== '%'
+                            ? `${formattedRaw} (${formatViNumber(pct, 1)}%)`
+                            : formattedRaw,
+                        color: series.color,
+                      };
+                    }),
                     xPercent: Math.min(82, Math.max(18, ((x + barW / 2) / width) * 100)),
-                    yPercent: 14,
+                    yPercent: 12,
                   });
                 }}
               >
@@ -804,12 +926,15 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                   fill="transparent"
                 />
                 {visibleSeries.map(({ series }, sIdx) => {
-                  const val = series.values[idx] ?? 0;
+                  const rawVal = Math.max(0, series.values[idx] ?? 0);
+                  const plotVal = isStacked100 ? (rawVal / colTotal) * 100 : rawVal;
                   const yBottom = toY(acc);
-                  acc += val;
+                  acc += plotVal;
                   const yTop = toY(acc);
                   const h = Math.max(1, yBottom - yTop);
                   const delayMs = idx * 70 + sIdx * 55;
+                  const showPercent = isStacked100 || (series.unit ?? config.yAxisUnit) === '%';
+
                   return (
                     <g key={`${series.name}-${sIdx}`}>
                       <rect
@@ -833,9 +958,11 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                           x={x + barW / 2}
                           y={yTop + h / 2 + 4}
                           textAnchor="middle"
-                          className="fill-white text-[11px] font-mono font-semibold tabular-nums"
+                          className="fill-white text-[10.5px] font-mono font-bold tabular-nums"
                         >
-                          {formatViNumber(val * countUp, 1)}%
+                          {showPercent
+                            ? `${formatViNumber(plotVal * countUp, decimals > 1 ? 1 : decimals)}%`
+                            : formatViNumber(rawVal * countUp, 0)}
                         </text>
                       )}
                     </g>
@@ -846,117 +973,146 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
           })}
 
         {/* LINE CHART */}
-        {config.kind === 'line' && (
-          <>
-            {visibleSeries.map(({ series, originalIdx }, sOrder) => {
-              const coords = series.values.map((v, idx) => ({
+        {config.kind === 'line' &&
+          (() => {
+            const allSeriesCoords = visibleSeries.map(({ series, originalIdx }, sOrder) => ({
+              series,
+              originalIdx,
+              sOrder,
+              coords: series.values.map((v, idx) => ({
                 x: padL + slotW * idx + slotW / 2,
                 y: toY(v),
                 v,
-              }));
-              if (coords.length === 0) return null;
+              })),
+            }));
 
-              const linePath = coords
-                .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`)
-                .join(' ');
-              const baselineY = padT + plotH;
-              const areaPath = `${linePath} L ${coords[coords.length - 1].x} ${baselineY} L ${coords[0].x} ${baselineY} Z`;
+            return (
+              <>
+                {allSeriesCoords.map(({ series, originalIdx, sOrder, coords }) => {
+                  if (coords.length === 0) return null;
+                  const linePath = coords
+                    .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`)
+                    .join(' ');
+                  const baselineY = padT + plotH;
+                  const areaPath = `${linePath} L ${coords[coords.length - 1].x} ${baselineY} L ${coords[0].x} ${baselineY} Z`;
 
-              return (
-                <g key={`${series.name}-${originalIdx}`}>
-                  {sOrder < 2 && coords.length > 1 && (
-                    <path
-                      d={areaPath}
-                      fill={`url(#line-area-${replayKey}-${originalIdx})`}
-                      className="chart-area-fade pointer-events-none"
-                    />
-                  )}
-
-                  <path
-                    d={linePath}
-                    fill="none"
-                    stroke={series.color}
-                    strokeWidth={3.2}
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                    pathLength={1000}
-                    className="chart-line-draw"
-                    style={{ animationDelay: `${sOrder * 120}ms` }}
-                  />
-
-                  {coords.map((pt, idx) => {
-                    const isPointActive = hoveredIdx === idx;
-                    return (
-                      <g key={`${series.name}-${idx}`}>
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={isPointActive ? 7.5 : 5}
-                          fill={isPointActive ? series.color : '#FFFFFF'}
-                          stroke={isPointActive ? '#FFFFFF' : series.color}
-                          strokeWidth={isPointActive ? 2.5 : 3}
-                          className="chart-dot-pop transition-all duration-150"
-                          style={{
-                            animationDelay: `${sOrder * 120 + idx * 80 + 180}ms`,
-                            filter: isPointActive ? `drop-shadow(0 0 8px ${series.color}88)` : undefined,
-                          }}
+                  return (
+                    <g key={`${series.name}-${originalIdx}`}>
+                      {sOrder < 2 && coords.length > 1 && !hasNegValues && (
+                        <path
+                          d={areaPath}
+                          fill={`url(#line-area-${replayKey}-${originalIdx})`}
+                          className="chart-area-fade pointer-events-none"
                         />
-                        {(idx === 0 || idx === coords.length - 1 || idx === 1 || isPointActive) && (
-                          <text
-                            x={pt.x}
-                            y={pt.y - 12}
-                            textAnchor="middle"
-                            className={`text-[11px] font-mono tabular-nums ${
-                              isPointActive
-                                ? 'fill-[#061B3A] font-extrabold'
-                                : 'fill-slate-800 font-semibold'
-                            }`}
-                          >
-                            {formatViNumber(pt.v * countUp, decimals > 1 ? 2 : decimals)}
-                          </text>
-                        )}
-                      </g>
-                    );
-                  })}
-                </g>
-              );
-            })}
+                      )}
 
-            {config.labels.map((label, idx) => {
-              const cx = padL + slotW * idx + slotW / 2;
-              return (
-                <rect
-                  key={`hit-${label}-${idx}`}
-                  x={padL + slotW * idx}
-                  y={padT}
-                  width={slotW}
-                  height={plotH}
-                  fill="transparent"
-                  className="cursor-pointer"
-                  onMouseEnter={() => {
-                    setHoveredIdx(idx);
-                    setTooltip({
-                      title: `Năm ${label}`,
-                      items: visibleSeries.map(({ series }) => ({
-                        name: series.name,
-                        value: `${formatViNumber(series.values[idx] ?? 0, decimals)} ${series.unit ?? ''}`,
-                        color: series.color,
-                      })),
-                      xPercent: Math.min(82, Math.max(18, (cx / width) * 100)),
-                      yPercent: 12,
-                    });
-                  }}
-                />
-              );
-            })}
-          </>
-        )}
+                      <path
+                        d={linePath}
+                        fill="none"
+                        stroke={series.color}
+                        strokeWidth={3}
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                        pathLength={1000}
+                        className="chart-line-draw"
+                        style={{ animationDelay: `${sOrder * 110}ms` }}
+                      />
+
+                      {coords.map((pt, idx) => {
+                        const isPointActive = hoveredIdx === idx;
+                        // Collision-aware label offset: place below if another series sits just above this point
+                        const crowdedAbove = allSeriesCoords.some(
+                          (other) =>
+                            other.originalIdx !== originalIdx &&
+                            other.coords[idx] &&
+                            other.coords[idx].y < pt.y &&
+                            pt.y - other.coords[idx].y < 24
+                        );
+                        const labelY = crowdedAbove
+                          ? Math.min(padT + plotH - 4, pt.y + 18)
+                          : Math.max(14, pt.y - 11);
+
+                        return (
+                          <g key={`${series.name}-${idx}`}>
+                            <circle
+                              cx={pt.x}
+                              cy={pt.y}
+                              r={isPointActive ? 7 : 4.8}
+                              fill={isPointActive ? series.color : '#FFFFFF'}
+                              stroke={isPointActive ? '#FFFFFF' : series.color}
+                              strokeWidth={isPointActive ? 2.5 : 2.8}
+                              className="chart-dot-pop transition-all duration-150"
+                              style={{
+                                animationDelay: `${sOrder * 110 + idx * 75 + 160}ms`,
+                                filter: isPointActive
+                                  ? `drop-shadow(0 0 8px ${series.color}88)`
+                                  : undefined,
+                              }}
+                            />
+                            <text
+                              x={pt.x}
+                              y={labelY}
+                              textAnchor="middle"
+                              style={{ paintOrder: 'stroke', stroke: '#FFFFFF', strokeWidth: 3.5 }}
+                              className={`${
+                                visibleSeries.length >= 4 ? 'text-[9.5px]' : 'text-[10.5px]'
+                              } font-mono tabular-nums ${
+                                isPointActive
+                                  ? 'fill-[#061B3A] font-extrabold'
+                                  : 'fill-slate-800 font-semibold'
+                              }`}
+                            >
+                              {formatViNumber(pt.v * countUp, decimals)}
+                              {(series.unit ?? config.yAxisUnit) === '%' ? '%' : ''}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </g>
+                  );
+                })}
+
+                {config.labels.map((label, idx) => {
+                  const cx = padL + slotW * idx + slotW / 2;
+                  return (
+                    <rect
+                      key={`hit-${label}-${idx}`}
+                      x={padL + slotW * idx}
+                      y={padT}
+                      width={slotW}
+                      height={plotH}
+                      fill="transparent"
+                      className="cursor-pointer"
+                      onMouseEnter={() => {
+                        setHoveredIdx(idx);
+                        setTooltip({
+                          title: label,
+                          items: visibleSeries.map(({ series }) => ({
+                            name: series.name,
+                            value: formatTooltipVal(
+                              series.values[idx] ?? 0,
+                              decimals,
+                              series.unit ?? config.yAxisUnit
+                            ),
+                            color: series.color,
+                          })),
+                          xPercent: Math.min(82, Math.max(18, (cx / width) * 100)),
+                          yPercent: 10,
+                        });
+                      }}
+                    />
+                  );
+                })}
+              </>
+            );
+          })()}
 
         {/* WATERFALL CHART */}
         {config.kind === 'waterfall' &&
           (() => {
             const vals = config.series[0]?.values ?? [];
-            const unit = config.series[0]?.unit ?? '';
+            const unit = config.series[0]?.unit ?? config.yAxisUnit;
+            const seriesName = config.series[0]?.name ?? 'Giá trị';
             const barW = Math.min(68, slotW * 0.56);
             let running = 0;
 
@@ -1018,13 +1174,13 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                           title: b.label,
                           items: [
                             {
-                              name: b.isEndpoint ? 'Giá trị LNTT' : 'Tác động LNTT',
-                              value: `${!b.isEndpoint && b.val > 0 ? '+' : ''}${formatViNumber(b.val, decimals)} ${unit}`,
+                              name: b.isEndpoint ? seriesName : 'Biến động tác động',
+                              value: formatTooltipVal(b.val, decimals, unit, !b.isEndpoint),
                               color: b.fill,
                             },
                           ],
                           xPercent: Math.min(82, Math.max(18, ((b.x + barW / 2) / width) * 100)),
-                          yPercent: 14,
+                          yPercent: 12,
                         });
                       }}
                     >
@@ -1045,20 +1201,22 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
                         fillOpacity={hoveredIdx !== null && !isColActive ? 0.55 : 1}
                         className="chart-bar-y transition-all duration-150"
                         style={{
-                          transformOrigin: b.val >= 0 || b.isEndpoint ? 'center bottom' : 'center top',
+                          transformOrigin:
+                            b.val >= 0 || b.isEndpoint ? 'center bottom' : 'center top',
                           animationDelay: `${b.idx * 90}ms`,
                           filter: isColActive ? `drop-shadow(0 0 8px ${b.fill}70)` : undefined,
                         }}
                       />
                       <text
                         x={b.x + barW / 2}
-                        y={b.yTop - 8}
+                        y={Math.max(14, b.yTop - 8)}
                         textAnchor="middle"
-                        className="fill-slate-900 text-[12px] font-mono font-bold tabular-nums"
+                        style={{ paintOrder: 'stroke', stroke: '#FFFFFF', strokeWidth: 3 }}
+                        className="fill-slate-900 text-[10.5px] font-mono font-bold tabular-nums"
                       >
                         {!b.isEndpoint && b.val > 0
-                          ? `+${formatViNumber(animVal, 0)}`
-                          : formatViNumber(animVal, 0)}
+                          ? `+${formatViNumber(animVal, decimals)}`
+                          : formatViNumber(animVal, decimals)}
                       </text>
                     </g>
                   );
@@ -1078,7 +1236,7 @@ export const AnimatedChart: React.FC<AnimatedChartProps> = ({
 
 const ChartTooltip: React.FC<{ tooltip: TooltipState }> = ({ tooltip }) => (
   <div
-    className="pointer-events-none absolute z-20 min-w-[200px] rounded-xl bg-[#061B3A] text-white px-3.5 py-2.5 shadow-xl border border-white/15 transition-all duration-150"
+    className="pointer-events-none absolute z-20 min-w-[210px] rounded-xl bg-[#061B3A] text-white px-3.5 py-2.5 shadow-xl border border-white/15 transition-all duration-150"
     style={{
       left: `${tooltip.xPercent}%`,
       top: `${tooltip.yPercent}%`,

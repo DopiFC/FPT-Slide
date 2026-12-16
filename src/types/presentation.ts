@@ -22,6 +22,7 @@ export type ChartKind =
   | 'grouped-bar'
   | 'line'
   | 'stacked-bar'
+  | 'stacked-100'
   | 'waterfall'
   | 'horizontal-bar'
   | 'donut-bar'
@@ -82,6 +83,10 @@ export interface MatrixTable {
   headers: string[];
   rows: string[][];
   highlightCol?: number;
+  highlightRows?: number[];
+  numericCols?: number[];
+  footnote?: string;
+  compact?: boolean;
 }
 
 export interface QuizConfig {
@@ -153,19 +158,19 @@ export interface SlideData {
   chapterTitle: string;
   layout: SlideLayout;
   theme: SlideTheme;
-  durationMinutes: number;
   kicker: string;
   title: string;
   subtitle?: string;
   speakerNotes: string[];
 
-  // Optional visual editor customizations (all persisted to localStorage & JSON)
+  // Optional visual editor customizations (all persisted to localStorage, Firebase & JSON)
   visualImages?: SlideImageSlot[];
   blockTransforms?: Record<string, BlockTransform>;
   textStyles?: Record<string, InlineTextStyle>;
   freeBlocks?: FreeformBlock[];
   positionsLocked?: boolean;
   hideMediaStrip?: boolean;
+  layoutDensity?: 'comfortable' | 'compact';
 
   // Layout-specific payloads
   coverMeta?: {
@@ -180,7 +185,7 @@ export interface SlideData {
   sectionMeta?: {
     chapterIndex: string;
     topics: string[];
-    estimatedMinutes: number;
+    sectionBadge?: string;
   };
   kpis?: KpiMetric[];
   splitMedia?: {

@@ -1,6 +1,6 @@
 {
   "name": "FPT Financial Analysis Presentation (2021–2025)",
-  "description": "Bài thuyết trình doanh nghiệp tương tác 50 slides (90 phút) phân tích Báo cáo Tài chính Công ty Cổ phần FPT (HOSE: FPT) giai đoạn 2021–2025 và cập nhật 10T/2026.",
+  "description": "Bài thuyết trình phân tích Báo cáo Tài chính Công ty Cổ phần FPT (HOSE: FPT) giai đoạn 2021–2025 và cập nhật 10T/2026 — Nhóm 5, Đại học Văn Lang.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -327,11 +327,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             >
               <span>
                 {slide.chapterNumber > 0
-                  ? `Chương ${slide.chapterNumber} · ${slide.chapterTitle}`
+                  ? `Câu ${slide.chapterNumber} · ${slide.chapterTitle}`
                   : slide.chapterTitle}
               </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{slide.durationMinutes} phút</span>
             </div>
 
             <div className="flex items-center gap-3 shrink-0">

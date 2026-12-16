@@ -1,10 +1,8 @@
 import type { SlideData, SlideLayout } from '../types/presentation';
 
-export const TOTAL_DURATION_MINUTES = 90;
-export const TOTAL_DURATION_SECONDS = TOTAL_DURATION_MINUTES * 60;
 export const SLIDES_STORAGE_KEY = 'fpt_presentation_custom_slides_v1';
 
-export const ALL_LAYOUTS: readonly SlideLayout[] = [
+export const CORE_LAYOUTS: readonly SlideLayout[] = [
   'cover',
   'section-divider',
   'big-kpi',
@@ -14,44 +12,13 @@ export const ALL_LAYOUTS: readonly SlideLayout[] = [
   'data-chart',
   'comparison-grid',
   'ecosystem-matrix',
-  'audience-quiz',
   'quote',
   'closing-qa',
 ] as const;
 
-export function formatCountdown(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const mins = Math.floor(safe / 60);
-  const secs = safe % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
 export function clampSlideIndex(index: number, total: number): number {
   if (total <= 0) return 0;
   return Math.max(0, Math.min(index, total - 1));
-}
-
-export interface SlidePacingInfo {
-  startMinute: number;
-  endMinute: number;
-  totalMinutes: number;
-  progressPercent: number;
-}
-
-export function getSlidePacing(slides: SlideData[], currentIndex: number): SlidePacingInfo {
-  const totalMinutes = slides.reduce((sum, s) => sum + s.durationMinutes, 0);
-  let elapsed = 0;
-  const safeIdx = clampSlideIndex(currentIndex, slides.length);
-  for (let i = 0; i < safeIdx; i++) {
-    elapsed += slides[i].durationMinutes;
-  }
-  const currentDuration = slides[safeIdx]?.durationMinutes ?? 0;
-  return {
-    startMinute: Number(elapsed.toFixed(1)),
-    endMinute: Number((elapsed + currentDuration).toFixed(1)),
-    totalMinutes: Number(totalMinutes.toFixed(1)),
-    progressPercent: slides.length > 0 ? ((safeIdx + 1) / slides.length) * 100 : 0,
-  };
 }
 
 export function formatViNumber(value: number, decimals = 0): string {
@@ -73,7 +40,7 @@ export interface ParsedAnimatedNumber {
 
 /**
  * Parses the first Vietnamese-formatted number inside a KPI string such as:
- * "70.113 tỷ", "+18,4%/năm", "−701 tỷ LNTT (−5,38%)", "17,11 lần", "5.216 đ"
+ * "70.112.825 triệu đồng", "+18,4%/năm", "−701.128 triệu đồng", "17,11 lần", "5.216 đ"
  * so AnimatedNumber can smoothly count up from 0 and land on the exact original text.
  */
 export function parseAnimatedValue(raw: string): ParsedAnimatedNumber {
@@ -176,7 +143,7 @@ export function parseDeckOverridesJson(rawJson: string): Record<number, SlideDat
       if (
         Number.isInteger(id) &&
         id >= 1 &&
-        id <= 50 &&
+        id <= 200 &&
         val &&
         typeof val === 'object' &&
         typeof (val as SlideData).title === 'string' &&
@@ -241,7 +208,6 @@ export function computeChartScale(values: number[], includeZero = true): ChartSc
 export interface DeckValidationReport {
   isValid: boolean;
   totalSlides: number;
-  totalMinutes: number;
   darkSlideCount: number;
   lightRatio: number;
   missingLayouts: SlideLayout[];
@@ -252,15 +218,11 @@ export interface DeckValidationReport {
 export function validateDeckIntegrity(slides: SlideData[]): DeckValidationReport {
   const errors: string[] = [];
   const totalSlides = slides.length;
-  if (totalSlides !== 50) {
-    errors.push(`Expected 50 slides, got ${totalSlides}`);
+  if (totalSlides < 10) {
+    errors.push(`Expected at least 10 slides, got ${totalSlides}`);
   }
-
-  const totalMinutes = Number(
-    slides.reduce((sum, s) => sum + s.durationMinutes, 0).toFixed(1)
-  );
-  if (Math.abs(totalMinutes - 90) > 0.01) {
-    errors.push(`Expected 90 minutes total, got ${totalMinutes}`);
+  if (totalSlides > 100) {
+    errors.push(`Slide count ${totalSlides} exceeds Firestore deck limit (100)`);
   }
 
   const ids = new Set(slides.map((s) => s.id));
@@ -269,9 +231,9 @@ export function validateDeckIntegrity(slides: SlideData[]): DeckValidationReport
   }
 
   const layoutSet = new Set(slides.map((s) => s.layout));
-  const missingLayouts = ALL_LAYOUTS.filter((layout) => !layoutSet.has(layout));
+  const missingLayouts = CORE_LAYOUTS.filter((layout) => !layoutSet.has(layout));
   if (missingLayouts.length > 0) {
-    errors.push(`Missing layouts: ${missingLayouts.join(', ')}`);
+    errors.push(`Missing core layouts: ${missingLayouts.join(', ')}`);
   }
 
   const chapterSet = new Set(
@@ -291,7 +253,6 @@ export function validateDeckIntegrity(slides: SlideData[]): DeckValidationReport
   return {
     isValid: errors.length === 0,
     totalSlides,
-    totalMinutes,
     darkSlideCount,
     lightRatio,
     missingLayouts,

@@ -7,20 +7,15 @@ import {
   LayoutGrid,
   Maximize2,
   Minimize2,
-  Pause,
   Pencil,
-  Play,
   RotateCcw,
   Upload,
 } from 'lucide-react';
 import type { TransitionMode } from '../types/presentation';
-import { formatCountdown } from '../utils/presentation';
 
 interface PresenterToolbarProps {
   currentIndex: number;
   totalSlides: number;
-  remainingSeconds: number;
-  isTimerRunning: boolean;
   transitionMode: TransitionMode;
   isNotesOpen: boolean;
   isEditorOpen: boolean;
@@ -32,8 +27,6 @@ interface PresenterToolbarProps {
   hasCustomLogo: boolean;
   onPrev: () => void;
   onNext: () => void;
-  onToggleTimer: () => void;
-  onResetTimer: () => void;
   onChangeTransition: (mode: TransitionMode) => void;
   onToggleNotes: () => void;
   onToggleEditor: () => void;
@@ -47,8 +40,6 @@ interface PresenterToolbarProps {
 export const PresenterToolbar: React.FC<PresenterToolbarProps> = ({
   currentIndex,
   totalSlides,
-  remainingSeconds,
-  isTimerRunning,
   transitionMode,
   isNotesOpen,
   isEditorOpen,
@@ -60,8 +51,6 @@ export const PresenterToolbar: React.FC<PresenterToolbarProps> = ({
   hasCustomLogo,
   onPrev,
   onNext,
-  onToggleTimer,
-  onResetTimer,
   onChangeTransition,
   onToggleNotes,
   onToggleEditor,
@@ -121,41 +110,12 @@ export const PresenterToolbar: React.FC<PresenterToolbarProps> = ({
           </button>
         </div>
 
-        {/* Center: 90:00 Presenter Timer & Transition Selector */}
+        {/* Center: Transition Selector */}
         <div className="hidden md:flex items-center gap-4 shrink-0">
-          {/* 90-Minute Countdown */}
-          <div className="flex items-center gap-1.5 rounded-lg bg-white/[0.08] px-2.5 py-1">
-            <span
-              data-testid="presenter-timer"
-              className={`font-mono text-sm font-bold tabular-nums px-1 ${
-                remainingSeconds <= 300 ? 'text-[#F37021]' : 'text-white'
-              }`}
-            >
-              {formatCountdown(remainingSeconds)}
-            </span>
-            <button
-              type="button"
-              onClick={onToggleTimer}
-              aria-label={isTimerRunning ? 'Tạm dừng đồng hồ 90 phút' : 'Bắt đầu đồng hồ 90 phút'}
-              className="p-1.5 rounded-md hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
-            >
-              {isTimerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={onResetTimer}
-              aria-label="Đặt lại đồng hồ về 90:00"
-              className="p-1.5 rounded-md hover:bg-white/15 text-white/75 hover:text-white transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Transition Mode Segmented Control */}
           <div
             role="group"
             aria-label="Kiểu hiệu ứng chuyển slide"
-            className="hidden xl:flex items-center gap-1 p-1 rounded-lg bg-white/[0.08]"
+            className="flex items-center gap-1 p-1 rounded-lg bg-white/[0.08]"
           >
             {(['slide', 'fade', 'zoom'] as TransitionMode[]).map((mode) => (
               <button
@@ -216,7 +176,7 @@ export const PresenterToolbar: React.FC<PresenterToolbarProps> = ({
             type="button"
             onClick={onToggleGrid}
             aria-pressed={isGridOpen}
-            aria-label="Mở tổng quan 50 slides (phím G)"
+            aria-label={`Mở tổng quan ${totalSlides} slides (phím G)`}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               isGridOpen
                 ? 'bg-[#0066B3] text-white'
@@ -224,7 +184,7 @@ export const PresenterToolbar: React.FC<PresenterToolbarProps> = ({
             }`}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">50 Slides (G)</span>
+            <span className="hidden sm:inline">{totalSlides} Slides (G)</span>
           </button>
 
           <button

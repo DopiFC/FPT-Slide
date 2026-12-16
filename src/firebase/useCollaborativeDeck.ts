@@ -833,7 +833,7 @@ export function useCollaborativeDeck({
       silent = false
     ): Promise<boolean> => {
       if (isLocalDemoMode) {
-        if (!silent) onStatusFlashRef.current('Chế độ Demo: Đã lưu cục bộ 50 slide');
+        if (!silent) onStatusFlashRef.current(`Chế độ Demo: Đã lưu cục bộ ${slidesToSeed.length} slide`);
         return true;
       }
       if (!db || !isAdmin || !normalizedUserEmail) {

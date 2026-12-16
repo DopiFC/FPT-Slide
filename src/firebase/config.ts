@@ -25,7 +25,7 @@ import {
 import rawFirebaseConfig from '../../firebase-applet-config.json';
 
 export const ADMIN_EMAIL = 'nhgb2605@gmail.com';
-export const DECK_ID = 'fpt-deck';
+export const DECK_ID = 'fpt-deck-nhom5-v2';
 export const DEFAULT_DECK_TITLE =
   'Phân tích Báo cáo Tài chính Công ty Cổ phần FPT (2021–2025)';
 

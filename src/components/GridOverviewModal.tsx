@@ -64,14 +64,14 @@ export const GridOverviewModal: React.FC<GridOverviewModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Tổng quan 50 slides trình chiếu"
+      aria-label={`Tổng quan ${slides.length} slides trình chiếu`}
       className="fixed inset-0 z-50 bg-[#061B3A]/92 backdrop-blur-sm flex flex-col"
     >
       {/* Modal Header */}
       <div className="px-6 lg:px-10 py-4 border-b border-white/15 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-display font-bold text-xl text-white">
-            Tổng quan 50 Slides · Lộ trình 90 phút
+            Tổng quan {slides.length} Slides · Phân tích BCTC Tập đoàn FPT
           </h2>
           <p className="text-xs text-white/65 mt-0.5">
             Chọn bất kỳ slide nào để chuyển nhanh · Nhấn Esc hoặc G để đóng
@@ -135,7 +135,7 @@ export const GridOverviewModal: React.FC<GridOverviewModalProps> = ({
         })}
       </div>
 
-      {/* 50-Slide Grid */}
+      {/* Slide Grid */}
       <div className="flex-1 overflow-y-auto px-6 lg:px-10 py-6">
         {filteredSlides.length === 0 ? (
           <div className="h-48 flex flex-col items-center justify-center text-white/70 text-sm">
@@ -157,7 +157,7 @@ export const GridOverviewModal: React.FC<GridOverviewModalProps> = ({
                     onSelectSlide(idx);
                     onClose();
                   }}
-                  aria-label={`Chuyển tới Slide ${slide.id}: ${slide.title}`}
+                  aria-label={`Chuyển tới Slide ${idx + 1}: ${slide.title}`}
                   style={
                     leadPeer && !isCurrent
                       ? { borderColor: leadPeer.accentColor }
@@ -167,7 +167,7 @@ export const GridOverviewModal: React.FC<GridOverviewModalProps> = ({
                     isDark
                       ? 'bg-[#0A254E] text-white'
                       : slide.theme === 'muted'
-                        ? 'bg-[#F1F2F2] text-slate-900'
+                        ? 'bg-[#F4F6F9] text-slate-900'
                         : 'bg-white text-slate-900'
                   } ${
                     isCurrent
@@ -185,7 +185,7 @@ export const GridOverviewModal: React.FC<GridOverviewModalProps> = ({
                             : 'text-[#0066B3]'
                       }`}
                     >
-                      Slide {String(slide.id).padStart(2, '0')}
+                      Slide {String(idx + 1).padStart(2, '0')}
                     </span>
                     <span
                       className={`text-[11px] font-medium ${
@@ -223,16 +223,18 @@ export const GridOverviewModal: React.FC<GridOverviewModalProps> = ({
                   )}
 
                   <div
-                    className={`mt-3 pt-2 border-t flex items-center justify-between text-[11px] font-mono tabular-nums ${
+                    className={`mt-3 pt-2 border-t flex items-center justify-between text-[11px] font-medium ${
                       isDark
                         ? 'border-white/10 text-white/55'
                         : 'border-slate-200 text-slate-500'
                     }`}
                   >
-                    <span>
-                      {slide.chapterNumber > 0 ? `Ch. ${slide.chapterNumber}` : 'Mở đầu'}
+                    <span className="truncate">
+                      {slide.chapterNumber > 0 ? `Câu ${slide.chapterNumber}` : 'Mở đầu'}
                     </span>
-                    <span>{slide.durationMinutes} phút</span>
+                    <span className="font-mono text-[10px] opacity-80 shrink-0">
+                      {slide.theme === 'dark' ? 'Bìa / Chương' : 'Nội dung'}
+                    </span>
                   </div>
                 </button>
               );

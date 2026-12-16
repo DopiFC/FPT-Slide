@@ -198,6 +198,21 @@ export function getSlideVisualImages(slide: SlideData): SlideImageSlot[] {
     ];
   }
 
+  // Keep dense financial tables & comparisons spacious with full table width by default
+  if (
+    slide.layout === 'ecosystem-matrix' &&
+    (slide.matrix?.table.rows.length ?? 0) >= 6
+  ) {
+    return [];
+  }
+
+  if (
+    slide.layout === 'comparison-grid' &&
+    (slide.comparison?.columns.some((c) => c.rows.length >= 5) ?? false)
+  ) {
+    return [];
+  }
+
   if (
     slide.layout === 'process-timeline' ||
     slide.layout === 'quote' ||

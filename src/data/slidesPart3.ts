@@ -1,712 +1,752 @@
 import type { SlideData } from '../types/presentation';
 
 export const slidesPart3: SlideData[] = [
-  // SLIDE 36: SECTION 4.3.2 PORTER'S FIVE FORCES MATRIX (TABLE 4.5)
+  // SLIDE 41: 4.4.1 BẢNG 4.6 — CNTT NƯỚC NGOÀI VS CNTT TRONG NƯỚC 2025 (MUTED)
   {
-    id: 36,
+    id: 41,
     chapterNumber: 4,
-    chapterTitle: 'Lợi thế ngành, cạnh tranh & 2026',
-    layout: 'ecosystem-matrix',
-    theme: 'light',
-    durationMinutes: 2,
-    kicker: '4.3.2 Bảng 4.5 · Mô hình Năm Áp lực Cạnh tranh (M. Porter)',
-    title: 'Đánh giá 5 Áp lực Cạnh tranh theo từng Ngành hoạt động của FPT',
-    subtitle: 'Ngành tăng trưởng nhanh chưa chắc sinh lời cao nếu quyền thương lượng của khách hàng và nhà cung cấp lớn.',
-    matrix: {
-      table: {
-        headers: ['Áp lực Porter', 'Công nghệ (CNTT & AI)', 'Viễn thông / IDC', 'Giáo dục'],
-        rows: [
-          ['Đối thủ hiện hữu', 'CAO: nhiều nhà cung cấp, đấu thầu quốc tế', 'CAO: nhà mạng lớn, cạnh tranh giá & công suất', 'CAO: cạnh tranh tuyển sinh & chất lượng'],
-          ['Quyền lực khách hàng', 'CAO: ép đơn giá, điều khoản hợp đồng chặt', 'TB – CAO: dễ chuyển mạng, so sánh giá', 'TB – CAO: so sánh học phí & đầu ra'],
-          ['Quyền lực nhà cung cấp', 'CAO: nhân lực hiếm, nền tảng & chip GPU', 'TB – CAO: thiết bị mạng, điện năng, hạ tầng', 'TRUNG BÌNH: giảng viên & cơ sở vật chất'],
-          ['Đe dọa đối thủ mới', 'TRUNG BÌNH: phần mềm dễ vào hơn tư vấn lớn', 'THẤP – TB: rào cản vốn, mạng & tiêu chuẩn', 'TRUNG BÌNH: vốn đầu tư, quy định & uy tín'],
-          ['Sản phẩm thay thế', 'CAO ở tác vụ phổ thông: AI, no-code, tự làm', 'TRUNG BÌNH: kết nối hoặc dịch vụ thay thế', 'TRUNG BÌNH: đào tạo trực tuyến, chứng chỉ'],
-        ],
-      },
-      summaryPoints: [
-        'Khối Công nghệ chịu áp lực CAO ở 4/5 lực — đặc biệt từ sản phẩm thay thế AI/no-code ở phân khúc lập trình phổ thông và nguồn cung GPU/nhân sự hiếm.',
-        'Rào cản gia nhập Viễn thông và dự án CNTT phức tạp giúp bảo vệ vị thế, nhưng không loại bỏ sức ép từ đối thủ lớn.',
-        'Hàm ý: FPT phải tạo khác biệt dịch vụ giá trị cao để bảo vệ giá bán thay vì cạnh tranh bằng giờ công giá rẻ.',
-      ],
-    },
-    speakerNotes: [
-      'Khép lại mục 4.3.2 theo đúng thứ tự PDF với bảng Porter 5 Forces.',
-      'Điểm nổi bật: ở cột Công nghệ có tới 4 ô mức CAO (Đối thủ, Khách hàng, Nhà cung cấp GPU/nhân tài, Sản phẩm thay thế AI).',
-    ],
-  },
-
-  // SLIDE 37: SECTION 4.4.1 GLOBAL IT VS DOMESTIC IT (TABLE 4.6)
-  {
-    id: 37,
-    chapterNumber: 4,
-    chapterTitle: 'Lợi thế ngành, cạnh tranh & 2026',
+    chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'comparison-grid',
     theme: 'muted',
-    durationMinutes: 2,
-    kicker: '4.4.1 Bảng 4.6 · Tác động đến Lợi nhuận & Chuyển dịch cơ cấu dịch vụ',
-    title: 'CNTT Nước ngoài gánh 92,6% LNTT Khối Công nghệ, Biên cao gấp 3,2 lần Trong nước',
-    subtitle: 'Xuất khẩu phần mềm là "mỏ vàng" lợi nhuận (biên 15,45%), trong khi CNTT trong nước chủ động hy sinh biên để đầu tư AI Factory.',
+    kicker: '4.4.1. Tăng trưởng và chuyển dịch cơ cấu dịch vụ · Bảng 4.6',
+    title: 'CNTT Nước ngoài Gánh 92,6% LNTT Công nghệ, Biên Cao gấp 3,2 lần Nội địa',
+    subtitle: 'Trong khi CNTT nước ngoài đạt biên LNTT 15,45% (+14,6% LNTT), CNTT trong nước giảm −4,5% LNTT do đầu tư nền tảng chiến lược và AI Factory.',
     comparison: {
       columns: [
         {
           heading: 'Dịch vụ CNTT Nước ngoài (2025)',
-          subheading: '50,5% Doanh thu toàn Tập đoàn',
+          subheading: 'Chiếm 50,5% DT tập đoàn · 92,6% LNTT Khối Công nghệ',
           accent: 'blue',
           rows: [
-            { label: 'Doanh thu năm 2025', value: '35.382 tỷ đ', note: 'Tăng trưởng +14,3% YoY' },
-            { label: 'Lợi nhuận trước thuế', value: '5.467 tỷ đ', note: 'Tăng +14,6% · Chiếm 92,6% LNTT Công nghệ' },
-            { label: 'Biên LNTT', value: '15,45%', note: 'Cao gấp 3,2 lần mảng CNTT trong nước' },
-            { label: 'Giá trị ký mới & Deal lớn', value: '40.636 tỷ (+23,2%)', note: 'Thắng 26 dự án quy mô trên 10 triệu USD' },
-            { label: 'Động lực Nhật Bản & CĐS', value: '43,7% & 47,3%', note: 'Nhật Bản +25,4%; Chuyển đổi số đạt 16.751 tỷ (+16,8%)' },
+            {
+              label: 'Doanh thu CNTT nước ngoài',
+              value: '35.382.000 triệu đồng',
+              note: 'Tăng trưởng +14,3% so với cùng kỳ năm 2024 (FPT, 2026a).',
+            },
+            {
+              label: 'LNTT & Biên LNTT',
+              value: '5.467.000 · 15,45%',
+              note: 'LNTT tăng +14,6%; biên LNTT cao gấp ~3,2 lần mảng CNTT trong nước.',
+            },
+            {
+              label: 'Thị trường Nhật Bản',
+              value: '43,7% DT (+25,4%)',
+              note: 'Động lực tăng trưởng mạnh nhất, đồng thời tạo rủi ro tập trung thị trường & tỷ giá JPY.',
+            },
+            {
+              label: 'Doanh thu Chuyển đổi số (DX)',
+              value: '16.751.000 triệu đồng',
+              note: 'Tăng +16,8%, chiếm 47,3% doanh thu CNTT nước ngoài (nâng giá trị hợp đồng).',
+            },
           ],
         },
         {
           heading: 'Dịch vụ CNTT Trong nước (2025)',
-          subheading: 'Tích hợp hệ thống & Hạ tầng chiến lược',
+          subheading: 'Giai đoạn tăng đầu tư hạ tầng chiến lược',
           accent: 'orange',
           rows: [
-            { label: 'Doanh thu năm 2025', value: '9.093 tỷ đ', note: 'Tăng trưởng +11,5% YoY' },
-            { label: 'Lợi nhuận trước thuế', value: '440,8 tỷ đ', note: 'Giảm −4,5% so với năm 2024' },
-            { label: 'Biên LNTT', value: '4,84%', note: 'Biên mỏng, nhạy cảm với chi phí triển khai' },
-            { label: 'Nguyên nhân công bố', value: 'Đầu tư AI Factory', note: 'Chủ động tăng chi đầu tư nền tảng & hạ tầng chiến lược' },
-            { label: 'Rủi ro tiềm ẩn', value: 'Đấu thầu & Tập trung', note: 'Cạnh tranh giá trong nước; rủi ro tập trung Nhật Bản & tỷ giá' },
+            {
+              label: 'Doanh thu CNTT trong nước',
+              value: '9.093.000 triệu đồng',
+              note: 'Tăng trưởng +11,5% so với năm 2024.',
+            },
+            {
+              label: 'LNTT & Tăng trưởng LNTT',
+              value: '440.790 (−4,5%)',
+              note: 'Doanh thu tăng hai chữ số nhưng lợi nhuận trước thuế suy giảm.',
+            },
+            {
+              label: 'Biên lợi nhuận trước thuế',
+              value: '4,84%',
+              note: 'Chênh lệch tới 10,61 đ.% so với biên lợi nhuận của dịch vụ CNTT nước ngoài.',
+            },
+            {
+              label: 'Nguyên nhân công bố (FPT, 2026a)',
+              value: 'Đầu tư AI Factory',
+              note: 'Chủ động tăng chi đầu tư nền tảng & hạ tầng chiến lược; cạnh tranh đấu thầu là rủi ro tiềm năng chưa lượng hóa.',
+            },
           ],
         },
       ],
       keyTakeaway:
-        'Giá trị ký mới (40.636 tỷ) giúp ổn định nguồn việc tương lai nhưng chưa phải doanh thu đã ghi nhận — FPT cần quản trị biên lợi nhuận ở cấp độ từng hợp đồng.',
+        'Mở rộng quy mô doanh thu không tự động cải thiện biên lợi nhuận cốt lõi (giai đoạn 2021–2025 LN gộp CAGR 17,4% < Doanh thu 18,4%); FPT cần theo dõi chặt lợi nhuận từng hợp đồng thay vì chỉ doanh thu ký mới.',
     },
     speakerNotes: [
-      'Bước sang mục 4.4.1 theo đúng trình tự PDF: so sánh hai mảng CNTT nước ngoài và trong nước (Bảng 4.6).',
-      'Nhấn mạnh điểm sáng Nhật Bản (+25,4%) và 26 dự án >10 triệu USD, đồng thời lưu ý rủi ro tập trung thị trường (43,7% từ Nhật).',
+      'Đầy đủ số liệu Bảng 4.6 và đoạn phân tích 4.4.1 theo đơn vị triệu đồng (DT nước ngoài 35.382.000, trong nước 9.093.000; LNTT nước ngoài 5.467.000, trong nước 440.790).',
+      'Nêu rõ nguyên nhân chính thức FPT công bố về mức giảm LNTT trong nước (−4,5%) là tăng đầu tư nền tảng chiến lược và AI Factory.',
     ],
   },
 
-  // SLIDE 38: SECTION 4.4.2 AUDIENCE QUIZ #2 (~MINUTE 67, RIGHT BEFORE WATERFALL!)
+  // SLIDE 42: 4.4.2 BẢNG 4.7 — CẦU NỐI LNTT WATERFALL 2024 -> 2025 (LIGHT)
   {
-    id: 38,
+    id: 42,
     chapterNumber: 4,
-    chapterTitle: 'Lợi thế ngành, cạnh tranh & 2026',
-    layout: 'audience-quiz',
-    theme: 'light',
-    durationMinutes: 2,
-    kicker: '4.4.2 Tương tác khán giả #2 · Dẫn nhập Cầu nối LNTT',
-    title: 'Câu hỏi kiểm chứng: Động lực lớn nhất kéo LNTT năm 2025 tăng +1.974 tỷ là gì?',
-    subtitle: 'Trước khi xem biểu đồ cầu nối LNTT 2024→2025 ở slide tiếp theo, hãy đoán nguồn đóng góp gần 60% mức tăng LNTT!',
-    quiz: {
-      prompt:
-        'Trong mức tăng +1.973.967 triệu đồng LNTT của FPT năm 2025 so với 2024, thành phần nào đóng góp tỷ trọng LỚN NHẤT (~59,8% tổng mức tăng)?',
-      context: 'Gợi ý: Đối chiếu Bảng 4.7 (Cầu nối LNTT 2024 → 2025) và sự trái chiều giữa biên gộp và biên LNTT.',
-      options: [
-        {
-          id: 'a',
-          label: 'A. Lợi nhuận cốt lõi (Lợi nhuận gộp trừ chi phí bán hàng & quản lý)',
-          detail: 'Hoạt động sản xuất kinh doanh thuần túy trước tài chính.',
-          isCorrect: false,
-          simulatedVotes: 38,
-        },
-        {
-          id: 'b',
-          label: 'B. Lãi thuần từ hoạt động tài chính (Doanh thu tài chính trừ Chi phí tài chính)',
-          detail: 'Đóng góp tăng thêm +1.181 tỷ đồng (~59,8% mức tăng LNTT).',
-          isCorrect: true,
-          simulatedVotes: 44,
-        },
-        {
-          id: 'c',
-          label: 'C. Lãi từ các công ty liên doanh, liên kết (như FPT Retail)',
-          detail: 'Ghi nhận theo phương pháp vốn chủ sở hữu.',
-          isCorrect: false,
-          simulatedVotes: 12,
-        },
-        {
-          id: 'd',
-          label: 'D. Thu nhập khác bất thường từ thanh lý tài sản',
-          detail: 'Khoản mục lợi nhuận khác ngoài hoạt động chính.',
-          isCorrect: false,
-          simulatedVotes: 6,
-        },
-      ],
-      explanation:
-        'Đáp án đúng là B! Theo Bảng 4.7, LNTT tăng +1.974 tỷ nhưng lợi nhuận cốt lõi (LN gộp − CPBH − CPQL) chỉ tăng +480,8 tỷ (biên cốt lõi giảm từ 16,72% xuống 15,67%). Trong khi đó, Lãi thuần tài chính tăng tới +1.181 tỷ đồng — chiếm xấp xỉ 59,8% tổng mức tăng LNTT!',
-    },
-    speakerNotes: [
-      'Đặt câu hỏi tương tác ngay trước Slide 39 (Cầu nối LNTT 4.4.2) giúp khán giả tò mò và tiếp thu biểu đồ thác nước sâu hơn hẳn.',
-      'Phần lớn người nghe thường đoán đáp án A; khi mở đáp án B, chuyển liền sang Slide 39 để chứng minh bằng biểu đồ Waterfall.',
-    ],
-  },
-
-  // SLIDE 39: PBT BRIDGE 2024 -> 2025 WATERFALL & AI TWO-SIDED IMPACT
-  {
-    id: 39,
-    chapterNumber: 4,
-    chapterTitle: 'Lợi thế ngành, cạnh tranh & 2026',
+    chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'data-chart',
-    theme: 'muted',
-    durationMinutes: 2,
-    kicker: '4.4.2 & 4.4.3 Bảng 4.7 – 4.9 · Cầu nối LNTT & Tác động hai chiều AI',
-    title: 'Cầu nối LNTT 2024 → 2025: Lãi thuần tài chính đóng góp 59,8% mức tăng',
-    subtitle: 'Biên LN cốt lõi (sau CPBH & CPQL) giảm từ 16,72% xuống 15,67%; AI vừa nâng năng suất (+8,2%) vừa ép đơn giá cũ.',
+    theme: 'light',
+    kicker: '4.4.2. Phân tích biến động lợi nhuận · Bảng 4.7 (Biểu đồ Cầu nối)',
+    title: 'Cầu nối LNTT 2024 → 2025: Lãi Thuần Tài chính Đóng góp 59,8% Mức Tăng',
+    subtitle: 'LNTT tăng +1.973.967 triệu đồng (từ 11.069.666 lên 13.043.633), trong đó hoạt động cốt lõi sau CPBH–CPQL chỉ tăng +480.197 triệu đồng.',
     chart: {
       config: {
         kind: 'waterfall',
-        labels: ['LNTT 2024', 'LN gộp tăng', 'CPBH & QL tăng', 'Lãi thuần TC', 'LDLK & Khác', 'LNTT 2025'],
-        yAxisUnit: 'Tỷ đồng',
+        labels: ['LNTT 2024', 'Cốt lõi sau CPBH/QL', 'Lãi thuần TC', 'Lãi CTLK', 'LN khác', 'LNTT 2025'],
+        yAxisUnit: 'triệu đồng',
         decimals: 0,
         series: [
           {
-            name: 'Cầu nối LNTT (tỷ đồng)',
+            name: 'Lợi nhuận trước thuế',
             color: '#0066B3',
-            values: [11070, 2190, -1710, 1181, 312, 13044],
-            unit: 'tỷ đ',
+            values: [11069666, 480197, 1180905, 265161, 47371, 13043633],
+            unit: 'triệu đồng',
           },
         ],
-        footnote: 'Nguồn: Bảng 4.7 & 4.8 — DT +7.264 tỷ, Giá vốn −5.074 tỷ → LN gộp +2.190,2 tỷ; CPBH −1.446,7 tỷ, CPQL −262,9 tỷ → LN cốt lõi +480,8 tỷ; Lãi thuần TC +1.181,2 tỷ; LDLK +265,3 tỷ; LN khác +46,8 tỷ.',
+        footnote:
+          'Nguồn: Đối chiếu khớp từ Bảng 4.7, Bảng 2.8 và Mục 4.4.2 (BCTC hợp nhất FPT 2024–2025). Chênh lệch làm tròn hợp nhất giữa các dòng thành phần và tổng LNTT năm 2024 là 333 triệu đồng.',
       },
       insights: [
         {
-          label: 'Lợi nhuận cốt lõi (+480,8 tỷ)',
-          value: '24,4% mức tăng',
-          text: 'CPBH tăng +23,7% (+1.447 tỷ) kéo biên cốt lõi giảm 16,72%→15,67%. Lưu ý chuẩn mực VN gộp kết quả TC & LDLK vào LN thuần HĐKD.',
+          label: 'Lãi thuần tài chính (+59,8% Δ LNTT)',
+          value: '+1.180.905 triệu đồng',
+          text: 'Tăng vọt từ 124.202 lên 1.305.107 triệu đồng (DT TC +1.041.407; CP TC giảm 139.498) — động lực kéo LNTT lớn nhất năm 2025.',
+          accent: 'green',
+        },
+        {
+          label: 'Lợi nhuận cốt lõi sau CPBH, CPQL',
+          value: '+480.197 triệu đồng',
+          text: 'Chỉ tăng nhẹ từ 10.508.347 lên 10.988.544 triệu đồng do giá vốn (+5.073.850) và CPBH (+1.446.699; +23,7%) tăng nhanh.',
           accent: 'orange',
         },
         {
-          label: 'Lãi thuần tài chính (+1.181 tỷ)',
-          value: '59,8% mức tăng',
-          text: 'Doanh thu tài chính tăng +1.041,4 tỷ (lên 2.977 tỷ) và chi phí tài chính giảm +139,5 tỷ là động lực lớn nhất.',
+          label: 'Lãi CTLK & Lợi nhuận khác',
+          value: '+312.532 triệu đồng',
+          text: 'Lãi công ty liên doanh, liên kết tăng +265.161 (392.864 → 658.025) và lợi nhuận khác tăng +47.371 (44.586 → 91.957 triệu đồng).',
           accent: 'blue',
-        },
-        {
-          label: 'Tác động hai chiều AI & Đòn bẩy',
-          value: '+8,2% năng suất',
-          text: 'AI nâng năng suất CNTT nước ngoài +8,2% nhưng rút ngắn giờ tính phí T&M, đòi hỏi đầu tư GPU & phải đo trên tiết kiệm ròng.',
-          accent: 'green',
         },
       ],
     },
     speakerNotes: [
-      'Giải thích trực quan biểu đồ thác nước (Bảng 4.7): 11.070 (2024) + 2.190 (LN gộp) − 1.710 (CPBH & CPQL) + 1.181 (Lãi thuần TC) + 312 (LDLK +265 & Khác +47) = 13.044 tỷ (2025).',
-      'Nhấn mạnh phát hiện kế toán sắc bén trang 28 PDF: LN thuần HĐKD trên BCTC Việt Nam gồm cả hoạt động tài chính và LDLK, nên không được dùng riêng chỉ tiêu này để khẳng định lợi thế cạnh tranh cốt lõi cải thiện.',
+      'Số liệu Cầu nối LNTT đã được kiểm tra phép trừ cực kỳ khắt khe từ số gốc 2024 và 2025: Cốt lõi +480.197, Lãi thuần TC +1.180.905 (59,8%), Lãi CTLK +265.161, LN khác +47.371 — khớp tuyệt đối với Bảng 2.8 và đoạn phân tích Mục 4.4.2.',
+      'Thông điệp quản trị cốt lõi: gần 60% mức tăng LNTT năm 2025 đến từ thu nhập tài chính, không phải cải thiện biên kinh doanh cốt lõi.',
     ],
   },
 
-  // SLIDE 40: 10M/2026 UPDATE & FPT TELECOM DECONSOLIDATION (SPLIT IMAGE - AI FACTORY)
+  // SLIDE 43: 4.4.2 BẢNG 4.7 & BẢNG 4.8 CHI TIẾT CƠ CẤU CHI PHÍ & BIÊN (MUTED)
   {
-    id: 40,
+    id: 43,
     chapterNumber: 4,
-    chapterTitle: 'Lợi thế ngành, cạnh tranh & 2026',
-    layout: 'split-image',
+    chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
+    layout: 'ecosystem-matrix',
+    theme: 'muted',
+    kicker: '4.4.2. Đối chiếu Chi tiết Bảng 4.7 & Bảng 4.8 (2024 vs 2025)',
+    title: 'Biên Lợi nhuận Cốt lõi Giảm −1,05 đ.% dù Biên LNTT Tăng +0,99 đ.%',
+    subtitle: 'Trên BCTC Việt Nam, LN thuần từ HĐKD gồm cả lãi tài chính và lãi CTLK nên cần bóc tách riêng để đánh giá sức mạnh cạnh tranh cốt lõi.',
+    matrix: {
+      table: {
+        headers: ['Khoản mục (triệu đồng)', '2024', '2025', 'Δ tác động LNTT', 'Tỷ trọng 24 → 25 (Δ)'],
+        rows: [
+          ['Doanh thu thuần', '62.848.794', '70.112.825', '+7.264.031', '100,00% → 100,00%'],
+          ['Giá vốn hàng bán', '39.150.446', '44.224.296', '−5.073.850', '62,29% → 63,08% (+0,79)'],
+          ['Lợi nhuận gộp', '23.698.348', '25.888.530', '+2.190.182', '37,71% → 36,92% (−0,79)'],
+          ['Chi phí bán hàng', '6.115.962', '7.562.661', '−1.446.699', '9,73% → 10,79% (+1,06)'],
+          ['Chi phí quản lý DN', '7.074.039', '7.337.325', '−263.286', '11,26% → 10,47% (−0,79)'],
+          ['LN gộp trừ CPBH, CPQL (Cốt lõi)', '10.508.347', '10.988.544', '+480.197', '16,72% → 15,67% (−1,05)'],
+          ['Doanh thu / Chi phí tài chính', '1.935.749 / 1.811.547', '2.977.156 / 1.672.049', '+1.041.407 / +139.498', 'Chênh +0,20 → +1,87 đ.%'],
+          ['Lãi thuần tài chính', '124.202', '1.305.107', '+1.180.905', '+59,8% mức tăng LNTT'],
+          ['Lãi công ty liên doanh, liên kết', '392.864', '658.025', '+265.161', '0,62% → 0,94% (+0,32)'],
+          ['LN thuần HĐKD / LN khác', '11.025.081 / 44.586', '12.951.676 / 91.957', '+1.926.595 / +47.371', '17,54% → 18,47%'],
+          ['Lợi nhuận trước thuế (LNTT)', '11.069.666', '13.043.633', '+1.973.967', '17,61% → 18,60% (+0,99)'],
+          ['Lợi nhuận sau thuế (LNST)', '9.427.423', '11.232.339', '+1.804.916', '15,00% → 16,02% (+1,02)'],
+        ],
+        highlightCol: 3,
+        highlightRows: [2, 5, 7, 10, 11],
+        numericCols: [1, 2, 3],
+        compact: true,
+        footnote: 'Nguồn: Bảng 4.7 & Bảng 4.8 (BCTC hợp nhất FPT 2024–2025). Cột Δ đã đối chiếu chuẩn hóa phép trừ khớp 100% với Bảng 2.8 và đoạn phân tích Mục 4.4.2.',
+      },
+      summaryPoints: [
+        'Biên lợi nhuận cốt lõi sau CPBH & CPQL giảm −1,05 đ.% (16,72% → 15,67%) vì biên gộp giảm −0,79 đ.% và CPBH tăng +1,06 đ.% (+23,7%).',
+        'Chi phí quản lý tiết giảm −0,79 đ.% (tăng chỉ 263.286 triệu đồng) giúp hãm đà giảm biên cốt lõi nhưng không đủ bù hoàn toàn áp lực giá vốn & bán hàng.',
+        'Lưu ý chuẩn mực kế toán VN: không dùng riêng LN thuần HĐKD để khẳng định lợi thế cạnh tranh cốt lõi cải thiện mà phải đánh giá riêng tính bền vững từng nguồn thu.',
+      ],
+    },
+    speakerNotes: [
+      'Trình bày đầy đủ từng dòng Bảng 4.7 và Bảng 4.8 sau khi chuẩn hóa nhất quán các phép trừ giữa cột 2024, cột 2025, Bảng 2.8 và phân tích Mục 4.4.2.',
+      'Đây là bảng chứng minh rõ nhất sự khác biệt giữa biên lợi nhuận cốt lõi (−1,05 đ.%) và biên LNTT báo cáo (+0,99 đ.%).',
+    ],
+  },
+
+  // SLIDE 44: 4.4.3 & 4.4.4 BẢNG 4.9 — CƠ CHẾ TÁC ĐỘNG CẠNH TRANH & TỔNG HỢP LỢI NHUẬN (LIGHT)
+  {
+    id: 44,
+    chapterNumber: 4,
+    chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
+    layout: 'ecosystem-matrix',
     theme: 'light',
-    durationMinutes: 2,
-    kicker: '4.5 & 4.6 Bảng 4.10 · Cập nhật 10 tháng năm 2026 (công bố 18/11/2026)',
-    title: 'Bước ngoặt 2026: Tách hợp nhất FPT Telecom, Khối Công nghệ chiếm 89% Doanh thu',
-    subtitle: 'Từ 01/01/2026, FPT chuyển FPT Telecom sang phương pháp vốn chủ sở hữu — không làm thay đổi LNST cổ đông mẹ và EPS.',
+    kicker: '4.4.3 & 4.4.4. Cơ chế tác động cạnh tranh, AI hai chiều & Dòng tiền · Bảng 4.9',
+    title: 'Tổng hợp 7 Yếu tố Ảnh hưởng đến Lợi nhuận và Dòng tiền Tập đoàn',
+    subtitle: 'AI giúp năng suất CNTT nước ngoài tăng +8,2% (FPT, 2026a) nhưng cũng gây áp lực đơn giá và đòi hỏi đầu tư GPU; Capex 2025 tăng +55,65%.',
+    matrix: {
+      table: {
+        headers: ['Yếu tố tác động', 'Cơ hội tăng lợi nhuận', 'Rủi ro giảm lợi nhuận'],
+        rows: [
+          ['Nhu cầu chuyển đổi số', 'Tăng doanh thu, mở rộng hợp đồng dài hạn', 'Khách hàng cắt ngân sách, tiến độ dự án chậm'],
+          ['Cạnh tranh giá & nhân lực', 'Thúc đẩy đổi mới, nâng cao năng suất kỹ sư', 'Ép đơn giá, tăng lương kỹ sư và chi phí bán hàng'],
+          ['AI và Cloud (tác động 2 chiều)', 'Dịch vụ giá trị cao, tiết kiệm giờ công (+8,2% năng suất)', 'Chi đầu tư GPU, bản quyền, bảo mật; giảm giá dịch vụ cũ'],
+          ['Viễn thông / IDC', 'Thuê bao định kỳ, bán kèm, tăng công suất khai thác', 'Giảm ARPU; đòn bẩy khấu hao cao nếu thiếu khách thuê'],
+          ['Giáo dục / Hệ sinh thái', 'Chủ động đào tạo nhân lực, bán chéo trong tập đoàn', 'Chi phí cố định lớn nếu tỷ lệ tuyển sinh thấp'],
+          ['Thị trường quốc tế', 'Đa dạng khách hàng, tiếp cận hợp đồng >10 triệu USD', 'Rủi ro tỷ giá, tập trung Nhật Bản, cạnh tranh đối thủ lớn'],
+          ['Điều khoản hợp đồng', 'Ổn định nguồn việc và dòng tiền dự án', 'Nghiệm thu chậm, thu tiền chậm, tăng chi phí tài trợ'],
+        ],
+        compact: true,
+        footnote: 'Nguồn: Bảng 4.9 & Mục 4.4.3–4.4.4 — FPT (2026a), Nhóm 5 tổng hợp. Hợp đồng cố định sợ vượt giờ; hợp đồng T&M sợ AI giảm số giờ tính phí.',
+      },
+      summaryPoints: [
+        'AI tác động 2 chiều: tăng +8,2% năng suất CNTT nước ngoài không đồng nghĩa tổng chi phí giảm 8,2% — phải đo tiết kiệm ròng sau chi phí công nghệ.',
+        'Đòn bẩy hoạt động cao ở Viễn thông/IDC/Giáo dục: mở rộng công suất trước khi có khách thuê sẽ lập tức kéo giảm lợi nhuận do khấu hao.',
+        'Kỷ luật vốn (4.4.4): vòng quay TS giảm (0,88), DSO tăng (60,57 ngày), Capex +55,65% ⇒ bắt buộc thẩm định NPV/IRR và kiểm soát công nợ.',
+      ],
+    },
+    speakerNotes: [
+      'Tổng hợp đầy đủ 7 hàng Bảng 4.9 kết hợp phân tích sâu cơ chế hợp đồng cố định vs hợp đồng theo thời gian và nguồn lực (T&M) trong kỷ nguyên AI.',
+      'Nhắc lại mối liên hệ giữa cạnh tranh điều khoản thanh toán, tăng Capex (+55,65%) và hiệu quả sử dụng vốn ở mục 4.4.4.',
+    ],
+  },
+
+  // SLIDE 45: 4.5 CẬP NHẬT 2026 — THAY ĐỔI PHƯƠNG PHÁP HỢP NHẤT FPT TELECOM (MUTED)
+  {
+    id: 45,
+    chapterNumber: 4,
+    chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
+    layout: 'split-image',
+    theme: 'muted',
+    kicker: '4.5. Cập nhật năm 2026 · Thay đổi phạm vi hợp nhất kế toán',
+    title: 'Từ 01/01/2026: Chuyển FPT Telecom sang Phương pháp Vốn Chủ Sở hữu',
+    subtitle: 'CBTT ngày 18/03/2026 gắn với chuyển giao quyền đại diện vốn Nhà nước và củng cố vai trò Bộ Công an tại FPT Telecom (FPT, 2026b).',
     splitMedia: {
-      imageKey: 'aiFactory',
-      imageCaption: 'Hạ tầng FPT AI Factory — Động lực tăng trưởng +50,4% mảng AI/Data Analytics 10T/2026',
+      imageKey: 'telecomDataCenter',
+      imageCaption: 'FPT Telecom chuyển từ công ty con sang công ty liên doanh, liên kết từ 01/01/2026',
       imagePosition: 'right',
       bullets: [
         {
-          heading: 'Thay đổi phạm vi hợp nhất (CBTT 18/03/2026)',
-          text: 'Gắn với chuyển giao quyền đại diện vốn Nhà nước sang Bộ Công an tại FPT Telecom. Không so sánh thô doanh thu 2026 với mức 70.113 tỷ năm 2025.',
+          heading: 'Thay đổi kỹ thuật kế toán hợp nhất',
+          text: 'Thay vì hợp nhất toàn bộ (công ty con — cộng gộp doanh thu & lợi nhuận), FPT ghi nhận FPT Telecom theo phương pháp vốn chủ sở hữu (công ty liên doanh, liên kết) theo tỷ lệ sở hữu thực tế.',
         },
         {
-          heading: 'Kết quả 10T/2026 (đã điều chỉnh cùng kỳ)',
-          text: 'Doanh thu đạt 44.959 tỷ (+12,5%); LNTT đạt 9.954 tỷ (+16,8%); CNTT nước ngoài 32.079 tỷ (+12,2%); Ký mới 40.130 tỷ (+20,8%).',
+          heading: 'Không làm thay đổi LNST cổ đông mẹ & EPS',
+          text: 'FPT khẳng định điều chỉnh kế toán này không ảnh hưởng LNST thuộc cổ đông công ty mẹ và EPS; KHÔNG so sánh trực tiếp doanh thu 2026 với mức 70.112.825 triệu đồng của năm 2025.',
         },
         {
-          heading: 'Điểm sáng Nhật Bản, AI/Data & Góc nhìn thận trọng VCSC',
-          text: 'Nhật Bản đạt 14.827 tỷ (+23,9% theo Yên, +17,7% theo VND); AI/Data đạt 3.291,9 tỷ (+50,4%). Hoàn thành 82% dự báo năm của VCSC, song VCSC thận trọng sau 2027 về khả năng tăng giá tại Nhật & tiến độ chuyển đổi dự án AI.',
+          heading: 'Cơ cấu mới & Góc nhìn thận trọng của VCSC',
+          text: 'Sau tách doanh thu FPT Telecom, Khối Công nghệ vươn lên chiếm 89% tổng doanh thu Tập đoàn. Chứng khoán Vietcap (VCSC) ghi nhận LNST sau CĐTS 10T/2026 đạt 82% dự báo năm nhưng thận trọng triển vọng sau 2027 (giá bán tại Nhật & tiến độ dự án AI).',
         },
       ],
       callout: {
-        label: 'Tăng trưởng AI / Data Analytics 10T/2026',
-        value: '3.292 tỷ đồng (+50,4% YoY · 82% KH VCSC)',
-        accent: 'green',
+        label: 'Tỷ trọng Khối Công nghệ (10T/2026)',
+        value: '89% Tổng doanh thu Tập đoàn',
+        accent: 'blue',
       },
     },
     speakerNotes: [
-      'Đây là slide cập nhật cực kỳ giá trị thể hiện tính thời sự 2026 của bài báo cáo.',
-      'Giải thích rõ cho khán giả tránh hiểu nhầm: doanh thu 10T/2026 là 44.959 tỷ nhỏ hơn 2025 không phải do kinh doanh đi xuống, mà do kỹ thuật kế toán tách doanh thu FPT Telecom (chỉ hạch toán phần lãi theo tỷ lệ sở hữu).',
+      'Giải thích chính xác bối cảnh và bản chất kế toán của sự kiện 01/01/2026 (CBTT ngày 18/03/2026).',
+      'Khẳng định rõ: doanh thu hợp nhất giảm về mặt danh nghĩa do đổi phạm vi hợp nhất KHÔNG phản ánh sự suy giảm năng lực cạnh tranh của Tập đoàn FPT.',
     ],
   },
 
-  // SLIDE 41: CHAPTER 5 DIVIDER (DARK)
+  // SLIDE 46: 4.5 BẢNG 4.10 — KẾT QUẢ 10 THÁNG 2026 & 4.6 KẾT LUẬN CÂU 4 (LIGHT)
   {
-    id: 41,
-    chapterNumber: 5,
-    chapterTitle: 'Quản trị rủi ro & giải pháp',
-    layout: 'section-divider',
-    theme: 'dark',
-    durationMinutes: 1,
-    kicker: 'Chương 05 · Câu 5 trong Báo cáo',
-    title: 'Nhận diện Rủi ro, Kiểm tra Độ nhạy & Giải pháp Quản trị',
-    subtitle: 'Hệ thống hóa 5 nhóm rủi ro trọng yếu, lượng hóa tác động tài chính theo kịch bản sốc và thiết lập cơ chế giám sát 3 tuyến.',
-    sectionMeta: {
-      chapterIndex: '05',
-      estimatedMinutes: 16.5,
-      topics: [
-        'Bản đồ 5 nhóm rủi ro: Chiến lược/AI, Nhân lực, Tín dụng, Thị trường & Đầu tư/An ninh',
-        'Kiểm tra độ nhạy trên số liệu 2025 (Bảng 5.1) & Quiz tương tác #3',
-        '5 Mục tiêu quản trị định lượng & Hành động ưu tiên (Bảng 5.2)',
-        'Cơ chế giám sát rủi ro (Bảng 5.3) & Kết luận tổng thể',
+    id: 46,
+    chapterNumber: 4,
+    chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
+    layout: 'ecosystem-matrix',
+    theme: 'light',
+    kicker: '4.5. Bảng 4.10 (công bố 18/11/2026) & 4.6. Kết luận Câu 4',
+    title: 'Kết quả 10 Tháng 2026: LNTT +16,8%, Ký mới +20,8% & AI Bứt phá +50,4%',
+    subtitle: 'Tăng trưởng so với cùng kỳ 2025 đã điều chỉnh theo phương pháp VCSH cho FPT Telecom; AI/Data Analytics đạt 3.291.860 triệu đồng.',
+    matrix: {
+      table: {
+        headers: ['Chỉ tiêu 10 tháng 2026 (công bố 18/11/2026)', 'Giá trị 10T/2026 (triệu đồng)', 'Tăng trưởng cùng kỳ (đã ĐC)'],
+        rows: [
+          ['Doanh thu hợp nhất (sau tách FPT Telecom)', '44.959.000', '+12,5%'],
+          ['Lợi nhuận trước thuế (LNTT)', '9.954.000', '+16,8%'],
+          ['Doanh thu CNTT nước ngoài', '32.079.000', '+12,2%'],
+          ['Doanh thu thị trường Nhật Bản', '14.827.000', '+17,7% (+23,9% theo JPY)'],
+          ['Giá trị ký mới CNTT nước ngoài', '40.130.000', '+20,8%'],
+          ['Doanh thu AI / Data Analytics', '3.291.860', '+50,4%'],
+        ],
+        highlightCol: 2,
+        highlightRows: [0, 1, 5],
+        numericCols: [1, 2],
+        footnote: 'Nguồn: Bảng 4.10 — VnEconomy (2026); FPT (2026b). So sánh trên nền 10T/2025 đã điều chỉnh theo phương pháp VCSH với FPT Telecom.',
+      },
+      summaryPoints: [
+        'Hiệu ứng tỷ giá Nhật Bản rõ nét: tăng +23,9% tính bằng đồng Yên (JPY) nhưng chỉ còn +17,7% khi quy đổi ra VND.',
+        'AI/Data Analytics tăng mạnh +50,4% (3.291.860 triệu đồng), nhưng doanh thu AI tăng nhanh chưa đồng nghĩa biên lợi nhuận cao ngay lập tức.',
+        'Kết luận 4.6: Ưu tiên hàng đầu của FPT là nâng giá trị dịch vụ, bảo vệ biên dự án, kỷ luật đầu tư và chất lượng dòng tiền thay vì chỉ mở rộng doanh thu.',
       ],
     },
     speakerNotes: [
-      'Bước vào Chương cuối cùng: biến toàn bộ phát hiện phân tích từ Chương 1–4 thành kế hoạch quản trị rủi ro có thể đo lường bằng con số.',
+      'Đầy đủ 6 dòng Bảng 4.10 công bố ngày 18/11/2026 với đơn vị triệu đồng chính xác.',
+      'Chốt Kết luận 4.6: khả năng chuyển lợi thế ngành và năng lực quốc tế thành lợi nhuận bền vững phụ thuộc vào năng suất, kỷ luật đầu tư và dòng tiền.',
     ],
   },
 
-  // SLIDE 42: 5 RISK CATEGORIES (INTERACTIVE TABS)
+  // SLIDE 47: CHAPTER 5 DIVIDER (DARK)
   {
-    id: 42,
+    id: 47,
     chapterNumber: 5,
-    chapterTitle: 'Quản trị rủi ro & giải pháp',
+    chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
+    layout: 'section-divider',
+    theme: 'dark',
+    kicker: 'Câu 5 · Nhận diện, Lượng hóa Độ nhạy & Giải pháp Quản trị',
+    title: 'Xác định, Phân tích Rủi ro và Đề xuất Giải pháp Quản trị',
+    subtitle: 'Hệ thống hóa 5 nhóm rủi ro trọng yếu, kiểm tra độ nhạy tài chính trên nền 2025, mục tiêu đo lường và cơ chế giám sát ba tuyến phòng thủ.',
+    sectionMeta: {
+      chapterIndex: '05',
+      sectionBadge: 'Bảng 5.1 – 5.3 · Kết luận & 17 Tài liệu',
+      topics: [
+        '5.1 & 5.2. Rủi ro chiến lược, thị trường, AI, nhân lực & thực hiện dự án',
+        '5.3 – 5.5. Rủi ro tín dụng, thanh khoản, tỷ giá, lãi suất, đầu tư & an ninh mạng',
+        '5.6. Lượng hóa 6 tình huống độ nhạy tài chính trên cơ sở 2025 (Bảng 5.1)',
+        '5.7 & 5.8. Mục tiêu quản trị đo lường (Bảng 5.2) & Cơ chế giám sát (Bảng 5.3)',
+      ],
+    },
+    speakerNotes: [
+      'Câu 5 chuyển hóa toàn bộ các phát hiện từ Câu 1–4 thành bản đồ rủi ro, kiểm tra độ nhạy định lượng và kế hoạch hành động cụ thể cho ban điều hành.',
+    ],
+  },
+
+  // SLIDE 48: 5.1 & 5.2 RỦI RO CHIẾN LƯỢC, THỊ TRƯỜNG, AI & NHÂN LỰC – DỰ ÁN (LIGHT)
+  {
+    id: 48,
+    chapterNumber: 5,
+    chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'interactive-tabs',
     theme: 'light',
-    durationMinutes: 2,
-    kicker: '5.1 – 5.5 Bản đồ Rủi ro trọng yếu · Tương tác từng nhóm',
-    title: 'Hệ thống 5 Nhóm Rủi ro Trọng yếu của Tập đoàn FPT',
-    subtitle: 'Nhấp vào từng nhóm rủi ro để xem bản chất tác động tài chính và giải pháp kiểm soát đề xuất.',
+    kicker: '5.1 & 5.2. Rủi ro Chiến lược, Công nghệ AI và Nhân lực – Dự án',
+    title: 'Quản trị Chuỗi “Thị trường – Công nghệ AI – Nhân sự – Biên Dự án”',
+    subtitle: 'CNTT nước ngoài chiếm ~50% doanh thu (35.382.000 triệu đồng) và nghĩa vụ phải trả người lao động tăng gần gấp đôi lên 5.724.811 triệu đồng.',
     tabs: [
       {
-        id: 'r-strategy',
-        label: '1. Chiến lược & AI',
-        metricValue: '50,5% DT',
-        metricLabel: 'Phụ thuộc chi tiêu CNTT quốc tế & tốc độ AI',
-        summary: 'Biến động ngân sách khách hàng toàn cầu và nguy cơ AI tự động hóa thay thế dịch vụ lập trình tính theo giờ.',
+        id: 'strat-market',
+        label: '5.1. Chiến lược & Thị trường',
+        metricLabel: 'Quy mô CNTT nước ngoài 2025',
+        metricValue: '35.382.000 triệu đồng (~50% DT)',
+        summary: 'Phụ thuộc chi tiêu CNTT khách hàng và biến động thương mại khiến doanh thu & mức sử dụng nhân lực nhạy cảm khi khách cắt giảm ngân sách.',
         bullets: [
-          'Cảnh báo sớm khi doanh thu ký mới giảm 2 quý liên tiếp hoặc biên gộp giảm vượt kế hoạch.',
-          'Xây kịch bản giảm ngân sách khách hàng 5–10%; phân loại dịch vụ dễ bị thay thế bởi AI.',
-          'Gắn đầu tư FPT AI Factory với khả năng thương mại hóa thực tế, không chạy theo số lượng dự án.',
+          'Giải pháp: Đa dạng hóa ngành & thị trường, xây dựng kịch bản khách hàng giảm ngân sách 5%–10%, dịch chuyển sang tư vấn, dữ liệu, bảo mật và tích hợp giá trị cao.',
+          'Ngưỡng cảnh báo: Kích hoạt rà soát tuyển dụng & đầu tư khi giá trị ký mới giảm 2 quý liên tiếp hoặc biên gộp thấp hơn kế hoạch trước khi lan sang dòng tiền.',
+          'Hợp đồng cần quy định chặt phạm vi, quyền sở hữu trí tuệ, tiêu chí nghiệm thu và cơ chế điều chỉnh giá khi phát sinh thay đổi.',
         ],
         accent: 'blue',
+        imageKey: 'globalEngineers',
       },
       {
-        id: 'r-hr',
-        label: '2. Nhân lực & Dự án',
-        metricValue: '5.725 tỷ đ',
-        metricLabel: 'Phải trả người lao động 2025 (tăng từ 2.926 tỷ)',
-        summary: 'Thiếu hụt kỹ sư AI, dữ liệu, an ninh mạng và sai sót ước lượng khối lượng ở hợp đồng giá cố định.',
+        id: 'tech-ai',
+        label: '5.1. Công nghệ & AI Factory',
+        metricLabel: 'Rủi ro thương mại hóa AI',
+        metricValue: 'Tự động hóa & Khấu hao',
+        summary: 'Công cụ AI tự động hóa làm giảm tác vụ lặp lại (đe dọa hợp đồng tính giờ), còn đầu tư công nghệ lệch nhu cầu tạo gánh nặng khấu hao.',
         bullets: [
-          'Lập kế hoạch tuyển dụng gắn chặt giá trị hợp đồng có khả năng thực hiện; đào tạo lại qua FPT Education.',
-          'Thiết lập ngân sách giờ công, hạn mức chi phí và cơ chế phê duyệt thay đổi phạm vi (Change Request).',
-          'Gắn thưởng bán hàng với cả biên lợi nhuận, chất lượng và khả năng thu tiền — tránh ký giá thấp lấy doanh số.',
+          'Phân loại dịch vụ có nguy cơ bị AI/no-code thay thế để chuyển dịch mô hình định giá theo giá trị tạo ra thay vì chỉ tính giờ công.',
+          'Đầu tư hạ tầng AI (FPT AI Factory) phải gắn trực tiếp với khả năng thương mại hóa và lợi ích đo được, không chạy theo số lượng dự án AI.',
+          'Theo dõi đồng thời tỷ lệ thắng thầu, tỷ lệ gia hạn, biên dự án, doanh thu/nhân sự và tỷ lệ sử dụng nguồn lực (utilization).',
         ],
         accent: 'orange',
+        imageKey: 'aiFactory',
       },
       {
-        id: 'r-credit',
-        label: '3. Tín dụng & Thanh khoản',
-        metricValue: '91,0% vay NH',
-        metricLabel: 'Vay ngắn hạn trong 21.073 tỷ tổng vay · Dự phòng 586 tỷ',
-        summary: 'Phải thu khách hàng tăng +105% (2021–2025) nhanh hơn doanh thu (+96,6%); rủi ro lệch kỳ hạn trả nợ.',
+        id: 'hr-project',
+        label: '5.2. Nhân lực & Thực hiện Dự án',
+        metricLabel: 'Phải trả người lao động 2021 → 2025',
+        metricValue: '2.926.229 → 5.724.811 triệu đồng',
+        summary: 'Thiếu kỹ sư AI, dữ liệu, an ninh mạng, ngoại ngữ đẩy chi phí tuyển dụng/lương; sai sót ước lượng dự án giá cố định trực tiếp ăn mòn biên.',
         bullets: [
-          'Phân hạng tín dụng khách hàng; bắt buộc ứng trước và thanh toán theo mốc nghiệm thu cho hợp đồng lớn.',
-          'Theo dõi báo cáo tuổi nợ (1–30, 31–60, 61–90, >90 ngày); ưu tiên thu hồi công nợ trước khi vay thêm.',
-          'Xây dự báo dòng tiền 13 tuần, duy trì hạn mức tín dụng dự phòng đa ngân hàng và giới hạn tập trung tiền gửi.',
+          'Tuyển dụng bám sát backlog có khả năng thực hiện, dự báo thiếu hụt kỹ năng theo quý, đào tạo lại qua FPT Education và giữ chân chuyên gia chủ chốt.',
+          'Kiểm soát dự án bằng ngân sách giờ công, hạn mức chi phí, tiến độ nghiệm thu và phê duyệt thay đổi phạm vi; can thiệp ngay khi biên thực tế thấp hơn kế hoạch.',
+          'Gắn chính sách thưởng với lợi nhuận, chất lượng và khả năng thu tiền — tránh ký hợp đồng giá thấp hoặc điều khoản thanh toán bất lợi để chạy doanh số.',
         ],
         accent: 'green',
-      },
-      {
-        id: 'r-fx',
-        label: '4. Tỷ giá & Lãi suất',
-        metricValue: '2.667 tỷ đ',
-        metricLabel: 'Dự phòng tổn thất đầu tư dài hạn năm 2025',
-        summary: 'Chênh lệch tỷ giá JPY/USD/EUR so với chi phí nhân sự VND; dư nợ vay tăng +41% làm tăng độ nhạy lãi suất.',
-        bullets: [
-          'Đo lường rủi ro theo vị thế ngoại tệ ròng (bù trừ thu – chi cùng đồng tiền), dùng hợp đồng kỳ hạn & hoán đổi.',
-          'Cơ cấu lại tỷ lệ vay cố định/thả nổi; hạn chế tuyệt đối dùng vay ngắn hạn tài trợ tài sản dài hạn.',
-          'Rà soát, tái cơ cấu hoặc thoái vốn các khoản đầu tư dài hạn có dự phòng tổn thất lớn (2.667 tỷ).',
-        ],
-        accent: 'blue',
-      },
-      {
-        id: 'r-capex',
-        label: '5. Đầu tư & An ninh mạng',
-        metricValue: '5.098 tỷ đ',
-        metricLabel: 'Chi đầu tư TSCĐ & TS dài hạn 2025 (+55,6%)',
-        summary: 'Rủi ro công nghệ AI/IDC nhanh lỗi thời, thời gian hoàn vốn dài và sự cố rò rỉ dữ liệu khách hàng toàn cầu.',
-        bullets: [
-          'Thẩm định dự án bằng NPV & IRR trên dòng tiền tăng thêm sau thuế (không tính chi phí chìm); giải ngân theo 3 kịch bản.',
-          'Áp dụng phân quyền tối thiểu, tách môi trường Dev/Test/Prod, kiểm thử bảo mật trước bàn giao.',
-          'Đưa chi phí an ninh mạng & tuân thủ pháp lý dữ liệu quốc tế vào thẳng ngân sách dự án từ đầu.',
-        ],
-        accent: 'orange',
+        imageKey: 'digitalTransform',
       },
     ],
     speakerNotes: [
-      'Tương tác lần lượt qua 5 tab rủi ro, dừng kỹ hơn ở nhóm 3 (Tín dụng & Thanh khoản) và nhóm 4 (Dự phòng đầu tư 2.667 tỷ).',
-      'Cho thấy toàn bộ 5 nhóm rủi ro đều bám sát chứng cứ định lượng trực tiếp từ BCTC FPT 2025.',
+      'Tổng hợp trọn vẹn hai mục 5.1 và 5.2 với đầy đủ con số định lượng (35.382.000 triệu đồng; phải trả NLĐ 2.926.229 → 5.724.811 triệu đồng; kịch bản giảm ngân sách 5–10%).',
+      'Nhấn mạnh điểm quản trị thực tiễn: chính sách thưởng bán hàng phải gắn với thu tiền và biên lợi nhuận thay vì chỉ doanh số.',
     ],
   },
 
-  // SLIDE 43: HR, PROJECT & CREDIT RISK DEEP DIVE (SPLIT IMAGE - EDUCATION)
+  // SLIDE 49: 5.3 RỦI RO TÍN DỤNG THƯƠNG MẠI VÀ THANH KHOẢN (MUTED)
   {
-    id: 43,
+    id: 49,
     chapterNumber: 5,
-    chapterTitle: 'Quản trị rủi ro & giải pháp',
+    chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'split-image',
     theme: 'muted',
-    durationMinutes: 1.5,
-    kicker: '5.2 & 5.3 Kiểm soát Nhân lực, Dự án & Công nợ',
-    title: 'Quản trị Chuỗi "Nhân sự – Nghiệm thu – Thu tiền" để khơi thông Dòng tiền',
-    subtitle: 'Phải thu khách hàng tăng 105% sau 4 năm trong khi nghĩa vụ với người lao động gần gấp đôi lên 5.725 tỷ đồng.',
+    kicker: '5.3. Rủi ro tín dụng thương mại và thanh khoản',
+    title: 'Kiểm soát Tuổi nợ Phải thu & Dự báo Dòng tiền 13 Tuần',
+    subtitle: 'Phải thu khách hàng tăng +105,0% (2021–2025) vượt doanh thu (+96,6%); dự phòng khó đòi đạt 586.167 triệu đồng và vay ngắn hạn chiếm 91,0%.',
     splitMedia: {
-      imageKey: 'education',
-      imageCaption: 'Đào tạo lại & cung ứng nhân lực AI, bán dẫn qua FPT Education — Nhấp ảnh để thay đổi',
+      imageKey: 'boardroom',
+      imageCaption: 'Quản trị công nợ theo tuổi nợ và điều phối thanh khoản tập trung tại Tập đoàn FPT',
+      imagePosition: 'right',
+      bullets: [
+        {
+          heading: 'Thực trạng tín dụng & kỳ hạn nợ 2025',
+          text: 'DSO tăng lên 60,57 ngày; dự phòng phải thu ngắn hạn khó đòi 586.167 triệu đồng; thanh toán tức thời chỉ 0,25 lần trong khi tổng vay 21.073.488 triệu đồng (91,0% vay NH) tạo rủi ro lệch kỳ hạn tái tài trợ.',
+        },
+        {
+          heading: 'Giải pháp tín dụng thương mại',
+          text: 'Thẩm định năng lực tài chính & phân hạng khách hàng; yêu cầu tạm ứng và thanh toán theo mốc nghiệm thu; lập báo cáo tuổi nợ (chưa đến hạn, 1–30, 31–60, 61–90, >90 ngày) với sự phối hợp giữa dự án và tài chính.',
+        },
+        {
+          heading: 'Giải pháp thanh khoản chủ động',
+          text: 'Xây dựng dự báo dòng tiền 13 tuần, đối chiếu lịch đáo hạn vay – tiền gửi, duy trì hạn mức dự phòng đa ngân hàng và giới hạn tập trung tiền gửi; ưu tiên thu hồi công nợ trước khi tăng vay khi DSO vượt kế hoạch.',
+        },
+      ],
+      callout: {
+        label: 'Dự phòng phải thu NH khó đòi 2025',
+        value: '586.167 triệu đồng · DSO 60,57 ngày',
+        accent: 'orange',
+      },
+    },
+    speakerNotes: [
+      'Đầy đủ tất cả con số và giải pháp chi tiết của mục 5.3: 5 nhóm tuổi nợ, dự báo tiền 13 tuần, hạn mức tín dụng đa ngân hàng và giám sát DSO/CFO hàng tháng.',
+    ],
+  },
+
+  // SLIDE 50: 5.4 RỦI RO TỶ GIÁ, LÃI SUẤT VÀ ĐẦU TƯ TÀI CHÍNH (LIGHT)
+  {
+    id: 50,
+    chapterNumber: 5,
+    chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
+    layout: 'comparison-grid',
+    theme: 'light',
+    kicker: '5.4. Rủi ro tỷ giá, lãi suất và đầu tư tài chính',
+    title: 'Phòng ngừa Vị thế Ngoại tệ Ròng, Lãi suất & Danh mục Dự phòng 2.667.028 triệu đồng',
+    subtitle: 'Dư nợ vay 2025 tăng +41,0% đẩy chi phí lãi vay lên 809.760 triệu đồng; dự phòng tổn thất đầu tư dài hạn 2025 đạt 2.667.028 triệu đồng.',
+    comparison: {
+      columns: [
+        {
+          heading: 'Rủi ro Tỷ giá (JPY, USD, EUR) & Lãi suất',
+          subheading: 'Đo theo vị thế ròng & cơ cấu kỳ hạn tái định giá',
+          accent: 'blue',
+          rows: [
+            {
+              label: 'Vị thế ngoại tệ ròng',
+              value: 'Bù trừ tự nhiên',
+              note: 'Không lấy tổng DT nước ngoài làm lỗ dự kiến; lập báo cáo trạng thái theo đồng tiền & thời điểm thanh toán.',
+            },
+            {
+              label: 'Công cụ phòng ngừa phái sinh',
+              value: 'Kỳ hạn & Hoán đổi',
+              note: 'Dùng hợp đồng kỳ hạn/hoán đổi khi có giao dịch cơ sở (FPT đã áp dụng hoán đổi tiền tệ cho một số khoản vay ngoại tệ).',
+            },
+            {
+              label: 'Chi phí lãi vay 5 năm (triệu đồng)',
+              value: '483.996 → 809.760',
+              note: 'Chuỗi 5 năm: 483.996 · 645.726 · 832.649 (2023) · 551.639 (2024) · 809.760 (2025).',
+            },
+            {
+              label: 'Cân đối lãi suất & kỳ hạn vay',
+              value: 'Vay 2025 +41,0%',
+              note: 'Thiết kế tỷ lệ cố định/thả nổi phù hợp; hạn chế dùng vay ngắn hạn tài trợ tài sản dài hạn.',
+            },
+          ],
+        },
+        {
+          heading: 'Rủi ro Danh mục Đầu tư Tài chính',
+          subheading: 'Tiền gửi ngắn hạn lớn & khoản góp vốn dài hạn',
+          accent: 'orange',
+          rows: [
+            {
+              label: 'Dự phòng tổn thất ĐT dài hạn 2025',
+              value: '2.667.028 triệu đồng',
+              note: 'Cho thấy cần rà soát chặt khả năng thu hồi các khoản góp vốn ngoài cốt lõi.',
+            },
+            {
+              label: 'Tác động hai chiều của lãi suất',
+              value: 'Tiền gửi vs Vay',
+              note: 'Lãi suất tăng vừa tăng chi phí vay vừa tăng thu lãi tiền gửi tái đầu tư; tác động ròng tùy kỳ hạn.',
+            },
+            {
+              label: 'Hạn mức đối tác & nhóm tài sản',
+              value: 'Thẩm định độc lập',
+              note: 'Giới hạn tỷ trọng đầu tư theo tổ chức và loại công cụ nợ, đo hiệu quả sau chi phí vốn.',
+            },
+            {
+              label: 'Tái cơ cấu & thoái vốn',
+              value: 'Tiêu chí kinh tế rõ',
+              note: 'Xây dựng kế hoạch tái cơ cấu hoặc thoái vốn dứt khoát đối với khoản đầu tư không đạt ngưỡng hiệu quả.',
+            },
+          ],
+        },
+      ],
+      keyTakeaway:
+        'Kết hợp phòng ngừa tự nhiên (khớp chi phí và doanh thu cùng ngoại tệ), hoán đổi tiền tệ có kiểm soát và kỷ luật thoái vốn các khoản đầu tư kém hiệu quả là chìa khóa bảo vệ lợi nhuận tài chính.',
+    },
+    speakerNotes: [
+      'Đầy đủ chuỗi chi phí lãi vay 5 năm chính xác từng triệu đồng và con số dự phòng tổn thất đầu tư dài hạn 2.667.028 triệu đồng năm 2025.',
+      'Nhấn mạnh nguyên tắc đo lường rủi ro tỷ giá theo vị thế ngoại tệ ròng (net exposure) chứ không dùng tổng doanh thu nước ngoài.',
+    ],
+  },
+
+  // SLIDE 51: 5.5 RỦI RO ĐẦU TƯ DÀI HẠN, AN NINH MẠNG VÀ TUÂN THỦ (MUTED)
+  {
+    id: 51,
+    chapterNumber: 5,
+    chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
+    layout: 'split-image',
+    theme: 'muted',
+    kicker: '5.5. Rủi ro đầu tư dài hạn, an ninh mạng và tuân thủ',
+    title: 'Kỷ luật Thẩm định NPV/IRR cho Hạ tầng AI–IDC & An toàn Thông tin',
+    subtitle: 'Chi đầu tư tài sản dài hạn năm 2025 tăng +55,6% lên 5.097.919 triệu đồng trong khi hiệu suất tài sản giảm — đòi hỏi kiểm soát tốc độ giải ngân và bảo mật.',
+    splitMedia: {
+      imageKey: 'semiconductorCloud',
+      imageCaption: 'Hạ tầng AI Factory, trung tâm dữ liệu IDC và tiêu chuẩn bảo mật dữ liệu quốc tế FPT',
       imagePosition: 'left',
       bullets: [
         {
-          heading: 'Kiểm soát biên dự án ngay khi phát sinh lệch',
-          text: 'Theo dõi tỷ lệ nghỉ việc chủ chốt, tỷ lệ sử dụng nhân sự (utilization), chi phí/giờ tính phí và chi phí làm lại (rework).',
+          heading: 'Kỷ luật thẩm định NPV / IRR chuẩn tài chính',
+          text: 'Tính trên dòng tiền tăng thêm sau thuế (vốn ban đầu, VLĐ bổ sung, chi phí vận hành, lá chắn thuế khấu hao, giá trị thu hồi); KHÔNG tính chi phí chìm và KHÔNG trừ lãi vay nếu đã phản ánh trong suất chiết khấu.',
         },
         {
-          heading: 'Xử lý điểm nghẽn nghiệm thu & nợ quá hạn',
-          text: 'Dự phòng phải thu khó đòi năm 2025 ở mức 586.167 triệu đồng; tranh chấp phạm vi hợp đồng làm kéo dài DSO lên 60,57 ngày.',
+          heading: 'Giải ngân theo mốc hợp đồng & 3 kịch bản',
+          text: 'Đánh giá 3 kịch bản nhu cầu, giá dịch vụ và chi phí; giải ngân hạ tầng AI, IDC, cơ sở giáo dục theo mốc hợp đồng & công suất thực tế, kèm tiêu chí dừng hoặc điều chỉnh dự án.',
         },
         {
-          heading: 'Đưa chỉ tiêu thu tiền vào KPI kinh doanh',
-          text: 'Bộ phận dự án phối hợp trực tiếp tài chính theo dõi bảng tuổi nợ và gắn thưởng với tiền thực thu thay vì chỉ doanh số ký.',
+          heading: 'An ninh mạng, dữ liệu & tuân thủ (FPT, 2026c)',
+          text: 'Phân quyền tối thiểu, tách biệt môi trường dev/test/prod, kiểm thử bảo mật trước bàn giao, sao lưu & diễn tập khôi phục định kỳ; đưa chi phí bảo mật vào ngân sách dự án và rà soát luật dữ liệu, thuế, bản quyền đa quốc gia.',
         },
       ],
       callout: {
-        label: 'Dự phòng phải thu khó đòi 2025',
-        value: '586,2 tỷ đồng · DSO 60,57 ngày',
-        accent: 'orange',
-      },
-    },
-    speakerNotes: [
-      'Nhấn mạnh mối liên kết nhân quả: kiểm soát tốt phạm vi dự án → nghiệm thu đúng hạn → rút ngắn kỳ thu tiền → cải thiện CFO/LNST.',
-    ],
-  },
-
-  // SLIDE 44: LONG-TERM CAPEX, FX & CYBERSECURITY (SPLIT IMAGE - TELECOM/IDC)
-  {
-    id: 44,
-    chapterNumber: 5,
-    chapterTitle: 'Quản trị rủi ro & giải pháp',
-    layout: 'split-image',
-    theme: 'light',
-    durationMinutes: 1.5,
-    kicker: '5.4 & 5.5 Kỷ luật Đầu tư Dài hạn, Tỷ giá & An toàn thông tin',
-    title: 'Kỷ luật NPV/IRR cho Hạ tầng AI–IDC và Bảo mật Dữ liệu Toàn cầu',
-    subtitle: 'Tốc độ đầu tư tài sản dài hạn (+55,6%) cần đi đôi với công suất khai thác thực tế và phòng vệ tỷ giá ròng.',
-    splitMedia: {
-      imageKey: 'telecomDataCenter',
-      imageCaption: 'Hạ tầng Trung tâm dữ liệu & An ninh mạng tiêu chuẩn quốc tế — Nhấp ảnh để thay đổi',
-      imagePosition: 'right',
-      bullets: [
-        {
-          heading: 'Thẩm định đầu tư chuẩn tài chính doanh nghiệp',
-          text: 'Tính NPV và IRR trên dòng tiền tăng thêm sau thuế (gồm VLĐ bổ sung, lá chắn thuế khấu hao, giá trị thu hồi); loại bỏ chi phí chìm và không trừ trùng lãi vay.',
-        },
-        {
-          heading: 'Phòng ngừa tỷ giá theo vị thế ròng & Rà soát đầu tư',
-          text: 'Khớp chi phí và doanh thu theo từng đồng tiền (JPY, USD, EUR); áp dụng hoán đổi tiền tệ và rà soát khoản dự phòng đầu tư dài hạn 2.667 tỷ đồng.',
-        },
-        {
-          heading: 'An ninh mạng là điều kiện sống còn',
-          text: 'FPT vận hành hệ thống trọng yếu của khách hàng quốc tế — cần sao lưu, diễn tập khôi phục định kỳ và giới hạn trách nhiệm rõ trong hợp đồng.',
-        },
-      ],
-      callout: {
-        label: 'Dự phòng tổn thất đầu tư dài hạn 2025',
-        value: '2.667 tỷ đồng (cần rà soát tái cơ cấu)',
+        label: 'Chi đầu tư tài sản dài hạn 2025',
+        value: '5.097.919 triệu đồng (+55,6% YoY)',
         accent: 'blue',
       },
     },
     speakerNotes: [
-      'Nhắc lại chuẩn mực học phần Kế toán & Tài chính cho Nhà quản lý trong đánh giá dự án: không tính chi phí chìm (sunk cost) và không trừ lãi vay trong dòng tiền nếu WACC đã phản ánh chi phí vốn.',
+      'Nêu rõ các nguyên tắc thẩm định dự án đầu tư chuẩn mực trong tài chính doanh nghiệp (mục 5.5): dòng tiền tăng thêm sau thuế, loại trừ chi phí chìm và tránh tính trùng chi phí lãi vay.',
+      'Nhấn mạnh an ninh mạng là rủi ro sống còn với nhà cung cấp dịch vụ CNTT toàn cầu: chi phí bảo mật phải được hạch toán sẵn trong ngân sách dự án.',
     ],
   },
 
-  // SLIDE 45: FINANCIAL SENSITIVITY ANALYSIS (TABLE 5.1)
+  // SLIDE 52: 5.6 BẢNG 5.1 — KIỂM TRA ĐỘ NHẠY TÀI CHÍNH 2025 (LIGHT)
   {
-    id: 45,
+    id: 52,
     chapterNumber: 5,
-    chapterTitle: 'Quản trị rủi ro & giải pháp',
+    chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'data-chart',
-    theme: 'muted',
-    durationMinutes: 2,
-    kicker: '5.6 Bảng 5.1 · Lượng hóa tình huống rủi ro tài chính (Số liệu 2025)',
-    title: 'Kiểm tra Độ nhạy: Biên gộp (−1 đ.%) nhạy gấp 3,3 lần Chi phí lãi vay (+1 đ.%)',
-    subtitle: 'Tác động độc lập trước thuế trên cơ sở BCTC 2025 (tỷ đồng) — nhấn mạnh vai trò tối thượng của bảo vệ biên lợi nhuận và thu hồi công nợ.',
+    theme: 'light',
+    kicker: '5.6. Lượng hóa tình huống rủi ro tài chính · Bảng 5.1',
+    title: 'Kiểm tra Độ nhạy 2025: Biên Gộp (−1 đ.%) Tác động Gấp 3,3 lần Lãi suất (+1 đ.%)',
+    subtitle: 'Các cú sốc độc lập tính trước thuế trên BCTC 2025 (không cộng cơ học); nhờ vị thế tiền ròng, lãi suất tăng +1 đ.% lại tạo tác động ròng +109.949 triệu đồng.',
     chart: {
       config: {
         kind: 'horizontal-bar',
         labels: [
-          'CFO giảm 10% (Tác động CFO)',
-          'Kỳ thu tiền tăng +5 ngày (Tăng VLĐ)',
-          'Biên gộp giảm −1 đ.% (Tác động LNTT)',
-          'Capex vượt kế hoạch +10% (Giảm FCF)',
-          'Lãi suất +1 đ.% (Chi phí lãi vay)',
-          'Lãi suất +1 đ.% (Tác động RÒNG LNTT)',
+          'CFO giảm 10% (FCF còn 4.024.521)',
+          'Kỳ thu tiền tăng 5 ngày (VLĐ tăng)',
+          'Biên gộp giảm 1 đ.% (−5,38% LNTT)',
+          'Capex vượt kế hoạch 10% (FCF giảm)',
+          'Lãi suất tăng 1 đ.% (riêng chi phí vay)',
+          'Lãi suất tăng 1 đ.% (tác động ròng)',
         ],
-        yAxisUnit: 'Tỷ đồng',
+        yAxisUnit: 'triệu đồng',
         decimals: 0,
         series: [
           {
-            name: 'Tác động ước tính (tỷ đồng)',
-            color: '#0066B3',
-            values: [-1014, -960, -701, -510, -211, 110],
-            unit: 'tỷ đ',
+            name: 'Tác động ước tính (triệu đồng)',
+            color: '#F37021',
+            values: [-1013604, -960450, -701128, -509792, -210735, 109949],
+            unit: 'triệu đồng',
           },
         ],
-        footnote: 'Nguồn: Bảng 5.1 — Độ nhạy độc lập trước thuế trên BCTC 2025: Capex +10% giảm FCF 509,8 tỷ; CFO −10% giảm 1.013,6 tỷ (FCF còn 4.024,5 tỷ); Lãi suất +1đ% tăng chi phí lãi 210,7 tỷ nhưng thu lãi tiền gửi tăng 320,7 tỷ.',
+        footnote:
+          'Nguồn: Bảng 5.1 — Tính toán từ BCTC hợp nhất FPT 2025 (cơ sở tính: DT 70.112.825; Vay 21.073.488; Capex 5.097.919; CFO 10.136.044 triệu đồng).',
       },
       insights: [
         {
-          label: 'Biên gộp giảm 1 điểm % (DT × 1%)',
-          value: '−701,1 tỷ LNTT (−5,38%)',
-          text: 'Chỉ 1 điểm % giá bán/chi phí dự án đã xóa hơn 5,38% LNTT toàn tập đoàn — độ nhạy cao nhất về lợi nhuận.',
+          label: 'Nhạy nhất với LNTT: Biên gộp −1 đ.%',
+          value: '−701.128 triệu đồng',
+          text: 'Tương đương −5,38% LNTT (DT × 1%), lớn gấp 3,3 lần cú sốc chi phí lãi vay tăng +1 đ.% (−210.735; −1,62% LNTT).',
           accent: 'orange',
         },
         {
-          label: 'DSO chậm +5 ngày (DT/365 × 5)',
-          value: 'Cần +960,5 tỷ VLĐ',
-          text: 'Hút gần 1.000 tỷ dòng tiền bổ sung ngay lập tức dù chưa làm giảm lợi nhuận kế toán trên KQKD.',
-          accent: 'blue',
-        },
-        {
-          label: 'Lãi suất +1 điểm % (Tác động ròng)',
-          value: '+109,9 tỷ LNTT (+0,84%)',
-          text: 'Thu nhập lãi (+320,7 tỷ) vượt chi phí lãi vay (+210,7 tỷ) nhờ vị thế tiền ròng dương (phụ thuộc tỷ lệ thả nổi & kỳ hạn).',
+          label: 'Tác động ròng Lãi suất +1 đ.%',
+          value: '+109.949 triệu đồng',
+          text: 'Thu nhập lãi tiền gửi + TĐT tăng +320.683 trừ chi phí lãi vay tăng 210.735 ⇒ LNTT tăng ròng +0,84% nhờ vị thế tiền ròng.',
           accent: 'green',
         },
-      ],
-    },
-    speakerNotes: [
-      'Giải thích biểu đồ thanh ngang: thanh màu xanh lá duy nhất đi sang phải (+110 tỷ) là tác động ròng của lãi suất tăng +1 điểm % — một đặc điểm cực kỳ thú vị của doanh nghiệp giàu tiền mặt.',
-      'Hai thanh gây áp lực dòng tiền mạnh nhất là CFO giảm 10% (−1.014 tỷ) và DSO kéo dài thêm 5 ngày (−960 tỷ).',
-    ],
-  },
-
-  // SLIDE 46: AUDIENCE QUIZ #3 (~MINUTE 80)
-  {
-    id: 46,
-    chapterNumber: 5,
-    chapterTitle: 'Quản trị rủi ro & giải pháp',
-    layout: 'audience-quiz',
-    theme: 'light',
-    durationMinutes: 2,
-    kicker: 'Tương tác khán giả #3 · Mốc phút 80',
-    title: 'Tình huống Quản trị Tài chính: Ưu tiên số 1 nếu Dự báo Dòng tiền chạm ngưỡng tối thiểu?',
-    subtitle: 'Vận dụng kết quả kiểm tra độ nhạy (Bảng 5.1) và mục tiêu quản trị (Bảng 5.2) để đưa ra quyết định CFO.',
-    quiz: {
-      prompt:
-        'Giả sử quý tới FPT dự báo dòng tiền xuống sát ngưỡng dự trữ tối thiểu trong khi DSO đang ở 60,57 ngày. Nếu rút ngắn DSO về dưới 55 ngày, FPT giải phóng được khoảng bao nhiêu vốn lưu động?',
-      context: 'Cơ sở tính từ Bảng 5.2 (Mục tiêu quản trị rủi ro đề xuất) trên nền doanh thu 70.113 tỷ đồng năm 2025.',
-      options: [
         {
-          id: 'a',
-          label: 'A. Khoảng 250 tỷ đồng — không đáng kể so với nhu cầu vay ngắn hạn',
-          detail: 'Đánh giá thấp quy mô doanh thu 192,1 tỷ đồng mỗi ngày.',
-          isCorrect: false,
-          simulatedVotes: 9,
-        },
-        {
-          id: 'b',
-          label: 'B. Khoảng 510 tỷ đồng — tương đương 10% chi đầu tư TSCĐ',
-          detail: 'Nhầm với độ nhạy Capex +10% (509,8 tỷ).',
-          isCorrect: false,
-          simulatedVotes: 21,
-        },
-        {
-          id: 'c',
-          label: 'C. Khoảng 1.070 tỷ đồng (1.069.941 triệu đồng) — nguồn tự tài trợ tức thì không tốn lãi vay',
-          detail: 'Rút ngắn ~5,57 ngày × 192,09 tỷ đồng/ngày ≈ 1.070 tỷ đồng.',
-          isCorrect: true,
-          simulatedVotes: 58,
-        },
-        {
-          id: 'd',
-          label: 'D. Khoảng 3.500 tỷ đồng — đủ trả hết toàn bộ cổ tức tiền mặt',
-          detail: 'Vượt quá mức quy đổi thực tế từ 5,57 ngày doanh thu.',
-          isCorrect: false,
-          simulatedVotes: 12,
-        },
-      ],
-      explanation:
-        'Đáp án đúng là C! Rút ngắn DSO từ 60,57 ngày xuống 55 ngày (giảm 5,57 ngày) giúp giải phóng ngay ~1.069.941 triệu đồng vốn lưu động mà không cần vay thêm nợ hay cắt giảm cổ tức. Do đó, ưu tiên thu hồi công nợ và tăng tốc nghiệm thu luôn là đòn bẩy thanh khoản hiệu quả nhất.',
-    },
-    speakerNotes: [
-      'Phiên tương tác cuối cùng trước khi chốt mục tiêu hành động và kết thúc bài thuyết trình.',
-      'Nhấn mạnh phép tính nhẩm siêu nhanh cho nhà quản lý: 5,57 ngày × 192,1 tỷ/ngày ≈ 1.070 tỷ đồng tiền mặt!',
-    ],
-  },
-
-  // SLIDE 47: 5 QUANTIFIED RISK TARGETS (TABLE 5.2)
-  {
-    id: 47,
-    chapterNumber: 5,
-    chapterTitle: 'Quản trị rủi ro & giải pháp',
-    layout: 'comparison-grid',
-    theme: 'muted',
-    durationMinutes: 2,
-    kicker: '5.7 Bảng 5.2 · Mục tiêu quản trị định lượng & Hành động ưu tiên',
-    title: '5 Mục tiêu Quản trị Rủi ro Cụ thể có thể Đo lường cho Giai đoạn tới',
-    subtitle: 'Mỗi rủi ro trọng yếu gắn liền với ngưỡng KPI mục tiêu rõ ràng và hành động thực thi cụ thể.',
-    comparison: {
-      columns: [
-        {
-          heading: 'Mục tiêu Lợi nhuận & Dòng tiền',
-          subheading: 'Bảo vệ biên lõi và chất lượng tạo tiền',
+          label: 'Cú sốc Dòng tiền & Vốn lưu động',
+          value: '−1.013.604 & −960.450',
+          text: 'CFO −10% giảm −1.013.604 (FCF còn 4.024.521); DSO +5 ngày hút thêm 960.450; Capex +10% giảm FCF −509.792 triệu đồng.',
           accent: 'blue',
-          rows: [
-            {
-              label: '1. Khôi phục Biên lợi nhuận gộp',
-              value: '37% – 38%',
-              note: 'Từ 36,92% (2025) · Tăng tỷ trọng AI/Cloud, ứng dụng AI lập trình & mở trung tâm chi phí thấp',
-            },
-            {
-              label: '2. Rút ngắn Kỳ thu tiền KH (DSO)',
-              value: '< 55 ngày',
-              note: 'Từ 60,57 ngày · Giải phóng ~1.070 tỷ VLĐ · Tạm ứng dự án lớn, gắn KPI thu tiền cho Sales & PM',
-            },
-            {
-              label: '3. Khôi phục chất lượng CFO/LNST',
-              value: '≥ 100%',
-              note: 'Từ 90,24% (2025) · Giải ngân IDC/AI theo hợp đồng cam kết; cân đối cổ tức tiền mặt & cổ phiếu',
-            },
-          ],
-        },
-        {
-          heading: 'Mục tiêu Cấu trúc Vốn & Danh mục',
-          subheading: 'Giảm rủi ro kỳ hạn và tài sản kém hiệu quả',
-          accent: 'green',
-          rows: [
-            {
-              label: '4. Giảm tỷ trọng Vay ngắn hạn',
-              value: '< 90,97%',
-              note: 'Chuyển dần sang vay trung–dài hạn lãi suất cố định; dùng tiền gửi đáo hạn giảm nợ khi lãi vay cao hơn',
-            },
-            {
-              label: '5. Tỷ giá & Đầu tư dài hạn',
-              value: 'Xử lý 2.667 tỷ DP',
-              note: 'Khớp chi phí–doanh thu cùng đồng tiền (JPY, USD), dùng hợp đồng kỳ hạn; tái cơ cấu/thoái vốn khoản dự phòng lớn',
-            },
-            {
-              label: 'Thứ tự ưu tiên giai đoạn đầu',
-              value: 'Công nợ → Đầu tư',
-              note: 'Ưu tiên công nợ, nghiệm thu & thanh khoản trước; quản trị song song AI & nhân lực để giữ biên dài hạn',
-            },
-          ],
         },
       ],
-      keyTakeaway:
-        'Bộ 5 mục tiêu định lượng tạo thành khung điều hành thực tế cho Ban Tài chính và các công ty thành viên FPT trong chu kỳ đầu tư 2026–2028.',
     },
     speakerNotes: [
-      'Đọc rõ từng con số mục tiêu trong Bảng 5.2: Biên gộp 37–38%, DSO < 55 ngày, CFO/LNST ≥ 100%, hạ tỷ trọng vay ngắn hạn, rà soát khoản dự phòng 2.667 tỷ.',
+      'Toàn bộ 6 kịch bản Bảng 5.1 hiển thị chính xác đến từng triệu đồng với biểu đồ cột ngang âm–dương sắc nét.',
+      'Khuyến nghị Ban tài chính kiểm tra độ nhạy kết hợp định kỳ; nếu dự báo tiền xuống dưới ngưỡng dự trữ tối thiểu thì ưu tiên giải ngân theo tiến độ, đàm phán kỳ hạn tín dụng và tăng tốc nghiệm thu.',
     ],
   },
 
-  // SLIDE 48: RISK GOVERNANCE MATRIX (TABLE 5.3)
+  // SLIDE 53: 5.7 BẢNG 5.2 — MỤC TIÊU QUẢN TRỊ RỦI RO ĐỀ XUẤT (MUTED)
   {
-    id: 48,
+    id: 53,
     chapterNumber: 5,
-    chapterTitle: 'Quản trị rủi ro & giải pháp',
+    chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'ecosystem-matrix',
-    theme: 'light',
-    durationMinutes: 1.5,
-    kicker: '5.8 Bảng 5.3 · Tổ chức thực hiện và Giám sát rủi ro',
-    title: 'Cơ chế Giám sát Rủi ro theo Mô hình Ba Tuyến Phòng thủ',
-    subtitle: 'Phân định rõ chỉ tiêu cảnh báo sớm, đơn vị chủ trì và quyền phê duyệt khẩu vị rủi ro của Hội đồng quản trị.',
+    theme: 'muted',
+    kicker: '5.7. Mục tiêu quản trị và hành động ưu tiên · Bảng 5.2',
+    title: '5 Mục tiêu Quản trị Rủi ro Đo lường được cho Giai đoạn Tới',
+    subtitle: 'Chuyển hóa kết quả kiểm tra độ nhạy thành ngưỡng mục tiêu định lượng rõ ràng, trong đó rút DSO dưới 55 ngày giải phóng ~1.069.941 triệu đồng VLĐ.',
     matrix: {
       table: {
-        headers: ['Nhóm rủi ro', 'Chỉ tiêu giám sát & Cơ chế xử lý', 'Đơn vị chủ trì'],
+        headers: ['Nhóm rủi ro trọng yếu', 'Mục tiêu đề xuất (So với nền 2025)', 'Hành động quản trị ưu tiên'],
         rows: [
-          ['Cạnh tranh & AI', 'Giá trị ký mới, tỷ lệ gia hạn, biên gộp, doanh thu/nhân viên; rà soát ngay khi thấp hơn kế hoạch', 'Ban chiến lược, Đơn vị kinh doanh'],
-          ['Nhân lực & Dự án', 'Tỷ lệ nghỉ việc chủ chốt, mức sử dụng nhân sự, tiến độ nghiệm thu, mức vượt ngân sách giờ công', 'Nhân sự, Giám đốc dự án'],
-          ['Công nợ & Thanh khoản', 'DSO, bảng tuổi nợ, CFO/LNST, lịch đáo hạn nợ–tiền gửi; dự báo dòng tiền 13 tuần', 'Ban tài chính, Đơn vị dự án'],
-          ['Tỷ giá & Lãi suất', 'Vị thế ngoại tệ ròng, tỷ lệ vay thả nổi, kỳ hạn vay và tiền gửi; kiểm tra độ nhạy định kỳ', 'Kho quỹ, Ban tài chính'],
-          ['Đầu tư dài hạn', 'NPV, IRR, tỷ lệ giải ngân theo mốc, công suất khai thác thực tế và dòng tiền sau đầu tư', 'Ban đầu tư, Đơn vị sử dụng vốn'],
-          ['An ninh & Pháp lý', 'Số sự cố, thời gian khôi phục (RTO), tỷ lệ khắc phục lỗ hổng, kết quả kiểm tra tuân thủ', 'An toàn thông tin, Pháp chế'],
+          ['Biên lợi nhuận gộp giảm', 'Khôi phục biên gộp về vùng 37%–38% (2025: 36,92%)', 'Tăng tỷ trọng AI, Cloud, CĐS & sản phẩm tự phát triển; ứng dụng AI lập trình/kiểm thử; mở rộng trung tâm phát triển tại địa phương chi phí thấp hơn.'],
+          ['Vay ngắn hạn và lãi suất', 'Giảm tỷ trọng vay ngắn hạn trong tổng vay (2025: 90,97%)', 'Chuyển một phần sang vay trung–dài hạn lãi suất cố định; dùng tiền gửi đáo hạn giảm nợ khi lãi vay > lãi gửi; quản lý tiền tập trung toàn tập đoàn.'],
+          ['Thu hồi công nợ chậm', 'Kỳ thu tiền khách hàng < 55 ngày (2025: 60,57 ngày) → giải phóng ~1.069.941 triệu đồng VLĐ', 'Thanh toán theo mốc nghiệm thu, tạm ứng dự án lớn; đưa chỉ tiêu thu hồi tiền vào KPI của bộ phận kinh doanh và quản lý dự án.'],
+          ['Đầu tư lớn, dòng tiền giảm', 'CFO / LNST đạt tối thiểu 100% (2025: 90,24%)', 'Giải ngân trung tâm dữ liệu, hạ tầng AI bám sát hợp đồng khách hàng đã cam kết; cân đối hợp lý giữa cổ tức tiền mặt và cổ phiếu.'],
+          ['Tỷ giá và đầu tư dài hạn', 'Hạn chế biến động LN do JPY, USD; thu hẹp khoản đầu tư kém hiệu quả (dự phòng 2025: 2.667.028 triệu đồng)', 'Khớp chi phí ngoại tệ với doanh thu cùng đồng tiền, dùng hợp đồng kỳ hạn; rà soát, tái cơ cấu hoặc thoái vốn khoản đầu tư có dự phòng lớn.'],
         ],
+        highlightCol: 1,
+        compact: true,
+        footnote: 'Nguồn: Bảng 5.2 — Nhóm 5 đề xuất trên cơ sở kết quả phân tích và kiểm tra độ nhạy BCTC FPT 2025.',
       },
       summaryPoints: [
-        'Tuyến 1 (Đơn vị kinh doanh): Chịu trách nhiệm trực tiếp quản trị rủi ro trong vận hành và hợp đồng.',
-        'Tuyến 2 (Tài chính, Pháp chế, ATTT): Thiết lập khung đo lường, ngưỡng cảnh báo và giám sát tuân thủ.',
-        'Tuyến 3 (Kiểm toán nội bộ): Đánh giá độc lập hiệu quả kiểm soát; mọi vi phạm vượt ngưỡng phải có người chịu trách nhiệm và thời hạn xử lý rõ.',
+        'Tác động tiền mặt nhanh nhất: Đưa DSO từ 60,57 ngày về dưới 55 ngày giúp giải phóng ngay ~1.069.941 triệu đồng vốn lưu động.',
+        'Đích chất lượng lợi nhuận: Khôi phục tỷ lệ CFO/LNST ≥ 100% và kéo biên gộp trở lại vùng 37%–38% bằng dịch vụ công nghệ giá trị cao.',
+        'Kỷ luật vốn & bảng cân đối: Hạ tỷ trọng vay ngắn hạn (90,97%) và xử lý dứt điểm danh mục đầu tư dài hạn có dự phòng 2.667.028 triệu đồng.',
       ],
     },
     speakerNotes: [
-      'Nhấn mạnh rằng kế hoạch rủi ro chỉ hiệu quả khi có người chịu trách nhiệm (owner) và chỉ số đo lường hàng tháng/quý như Bảng 5.3.',
+      'Đầy đủ 5 mục tiêu đo lường được từ Bảng 5.2, bám sát từng con số nền 2025 và giá trị giải phóng vốn lưu động 1.069.941 triệu đồng.',
     ],
   },
 
-  // SLIDE 49: FINAL EXECUTIVE CONCLUSION (QUOTE)
+  // SLIDE 54: 5.8 BẢNG 5.3 — TỔ CHỨC THỰC HIỆN & CƠ CHẾ GIÁM SÁT RỦI RO (LIGHT)
   {
-    id: 49,
+    id: 54,
     chapterNumber: 5,
-    chapterTitle: 'Quản trị rủi ro & giải pháp',
+    chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
+    layout: 'ecosystem-matrix',
+    theme: 'light',
+    kicker: '5.8. Tổ chức thực hiện và giám sát rủi ro · Bảng 5.3',
+    title: 'Cơ chế Giám sát Rủi ro Theo Chỉ tiêu (KRI) & Mô hình 3 Tuyến Phòng thủ',
+    subtitle: 'Xác định ngưỡng cảnh báo theo mức chịu đựng rủi ro do HĐQT phê duyệt, gắn trách nhiệm rõ từng đơn vị chủ trì và thời hạn xử lý.',
+    matrix: {
+      table: {
+        headers: ['Nhóm rủi ro', 'Chỉ tiêu giám sát và cơ chế xử lý', 'Đơn vị chủ trì'],
+        rows: [
+          ['Cạnh tranh và AI', 'Giá trị ký mới, tỷ lệ gia hạn, biên gộp, doanh thu/nhân viên; rà soát ngay khi thấp hơn kế hoạch.', 'Ban chiến lược, đơn vị kinh doanh'],
+          ['Nhân lực và dự án', 'Tỷ lệ nghỉ việc nhân sự chủ chốt, mức sử dụng nhân sự, tiến độ nghiệm thu, vượt ngân sách dự án.', 'Nhân sự, giám đốc dự án'],
+          ['Công nợ và thanh khoản', 'DSO, báo cáo tuổi nợ, CFO/LNST, lịch đáo hạn vay & tiền gửi; dự báo tiền 13 tuần.', 'Ban tài chính, đơn vị dự án'],
+          ['Tỷ giá, lãi suất', 'Vị thế ngoại tệ ròng, tỷ lệ vay thả nổi, kỳ hạn vay và tiền gửi; kiểm tra độ nhạy định kỳ.', 'Kho quỹ, ban tài chính'],
+          ['Đầu tư dài hạn', 'NPV, IRR, tỷ lệ giải ngân theo mốc, công suất khai thác thực tế và dòng tiền sau đầu tư.', 'Ban đầu tư, đơn vị sử dụng vốn'],
+          ['An ninh và pháp lý', 'Số sự cố an ninh, thời gian khôi phục, tỷ lệ khắc phục lỗ hổng, kết quả kiểm tra tuân thủ.', 'An toàn thông tin, pháp chế'],
+        ],
+        highlightCol: 2,
+        compact: true,
+        footnote: 'Nguồn: Bảng 5.3 — Đề xuất của Nhóm 5 trên cơ sở kết quả phân tích và Báo cáo ESG FPT (2026c).',
+      },
+      summaryPoints: [
+        'Tuyến 1 (Đơn vị kinh doanh): Chịu trách nhiệm trực tiếp quản trị rủi ro dự án, khách hàng, nghiệm thu và công nợ phát sinh hằng ngày.',
+        'Tuyến 2 (Tài chính, Pháp chế, ATTT): Thiết lập khung phương pháp kiểm soát, ngưỡng cảnh báo và giám sát tuân thủ trên toàn tập đoàn.',
+        'Tuyến 3 (Kiểm toán nội bộ) & Ưu tiên đầu kỳ: Đánh giá độc lập; giai đoạn đầu ưu tiên công nợ, nghiệm thu và thanh khoản song song công nghệ – nhân lực.',
+      ],
+    },
+    speakerNotes: [
+      'Đầy đủ 6 dòng Bảng 5.3 và cấu trúc quản trị rủi ro 3 tuyến phòng thủ theo đúng đoạn phân tích Mục 5.8.',
+      'Nhấn mạnh thứ tự ưu tiên triển khai: giai đoạn đầu tập trung giải quyết công nợ, tiến độ nghiệm thu và cân đối thanh khoản do CFO/LNST 2025 giảm.',
+    ],
+  },
+
+  // SLIDE 55: KẾT LUẬN CHUNG (LIGHT)
+  {
+    id: 55,
+    chapterNumber: 5,
+    chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'quote',
-    theme: 'muted',
-    durationMinutes: 1.5,
-    kicker: 'Kết luận tổng thể · Thông điệp dành cho Nhà quản lý',
+    theme: 'light',
+    kicker: 'KẾT LUẬN CHUNG · TỔNG HỢP BÁO CÁO NHÓM 5',
     title: 'Từ Tăng trưởng Quy mô sang Tăng trưởng Đi kèm Chất lượng Dòng tiền',
     quote: {
       statement:
-        'Giai đoạn 2021–2025 khẳng định bản lĩnh tăng trưởng bền bỉ của FPT với ROE trên 26% và nền tảng vốn tự chủ — trọng tâm giai đoạn mới là bảo vệ biên dự án, kiểm soát công nợ và giải ngân đầu tư AI theo nhu cầu thực tế.',
-      attribution: 'Kết luận Báo cáo Phân tích BCTC FPT · Nhóm 5, Đại học Văn Lang',
+        'Giai đoạn 2021–2025, FPT tăng trưởng nhanh và ổn định: doanh thu thuần gần gấp đôi (70.112.825 triệu đồng), LNST tăng hơn hai lần (11.232.339 triệu đồng), hệ số nợ giảm về ~50% và ROE duy trì trên 26% nhờ CNTT quốc tế, hạ tầng viễn thông và hệ sinh thái đào tạo.',
+      attribution: 'Kết luận Báo cáo Phân tích BCTC Công ty Cổ phần FPT (2021–2025) · Nhóm 5, Đại học Văn Lang',
       pillars: [
         {
-          title: 'Bảo vệ Biên lợi nhuận lõi',
-          detail: 'Chặn đà giảm biên gộp (36,92%) bằng dịch vụ AI/Cloud giá trị cao và kỷ luật quản trị dự án.',
+          title: '01. Bảo vệ Biên Lợi nhuận Dự án',
+          detail: 'Biên gộp giảm 3 năm liên tiếp (39,01% → 36,92%) và cải thiện biên 2025 phụ thuộc lớn vào thu nhập tài chính; cần nâng giá trị dịch vụ trước áp lực giá, nhân lực và AI hai chiều.',
           accent: 'blue',
         },
         {
-          title: 'Tối ưu Công nợ & Thanh khoản',
-          detail: 'Đưa DSO về dưới 55 ngày, CFO/LNST ≥ 100% và kéo giãn kỳ hạn nợ vay hợp lý.',
+          title: '02. Kiểm soát Công nợ & Thanh khoản',
+          detail: 'Kỳ thu tiền kéo dài (60,57 ngày) và CFO (10.136.044) thấp hơn LNST (11.232.339 triệu đồng); cần quản trị tuổi nợ, tiến độ nghiệm thu và cấu trúc vay ngắn hạn (90,97%).',
           accent: 'orange',
         },
         {
-          title: 'Kỷ luật Đầu tư AI & Hạ tầng',
-          detail: 'Giải ngân AI Factory, IDC theo mốc hợp đồng và công suất thực tế để tăng trưởng đi cùng dòng tiền.',
+          title: '03. Giải ngân Đầu tư theo Nhu cầu Thực',
+          detail: 'Chi đầu tư tài sản dài hạn tăng mạnh (+55,65% lên 5.097.919 triệu đồng); cần kỷ luật thẩm định NPV/IRR và gắn tiến độ giải ngân với hợp đồng đầu ra để tăng trưởng đi kèm dòng tiền.',
           accent: 'green',
         },
       ],
     },
     speakerNotes: [
-      'Đọc chậm lời kết nối trọn vẹn 90 phút thuyết trình, chốt lại đúng 3 trụ cột hành động chiến lược cho FPT.',
+      'Truyền tải trọn vẹn thông điệp mục KẾT LUẬN trong báo cáo gốc: ghi nhận nền tảng tăng trưởng xuất sắc 2021–2025 nhưng không chủ quan trước 4 tín hiệu chất lượng năm 2025.',
+      'Chốt 3 trọng tâm hành động ngắn gọn, dễ nhớ cho nhà quản trị FPT.',
     ],
   },
 
-  // SLIDE 50: CLOSING Q&A & REFERENCES (DARK)
+  // SLIDE 56: TÀI LIỆU THAM KHẢO & CẢM ƠN (DARK)
   {
-    id: 50,
+    id: 56,
     chapterNumber: 5,
-    chapterTitle: 'Quản trị rủi ro & giải pháp',
+    chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'closing-qa',
     theme: 'dark',
-    durationMinutes: 1.5,
-    kicker: 'Kết thúc bài thuyết trình · Phiên Thảo luận & Hỏi đáp (Q&A)',
+    kicker: 'TÀI LIỆU THAM KHẢO (17 NGUỒN) & TRÂN TRỌNG CẢM ƠN',
     title: 'Trân trọng Cảm ơn & Kính mời Trao đổi, Phản biện',
-    subtitle: 'Nhóm 5 — Học phần Kế toán và Tài chính cho Nhà quản lý · GVHD: TS. Lê Phan Thanh Hòa',
+    subtitle: 'Toàn bộ số liệu, bảng biểu và lập luận được tổng hợp trung thực từ BCTC hợp nhất Tập đoàn FPT (2021–2025) và 17 nguồn tham khảo chính thức.',
     closing: {
       actionPillars: [
         {
-          title: 'Hiệu quả 5 năm',
-          detail: 'Doanh thu 70.113 tỷ (+18,4% CAGR) · LNST 11.232 tỷ (+20,4%) · ROE 28,27%',
+          title: 'Khôi phục Biên Gộp 37%–38%',
+          detail: 'Đẩy mạnh AI, Cloud, CĐS & sản phẩm tự phát triển; đo lường tiết kiệm ròng sau chi phí công nghệ.',
           accent: 'blue',
         },
         {
-          title: 'Cập nhật 10T/2026',
-          detail: 'Khối Công nghệ chiếm 89% DT sau tách FPT Telecom · LNTT +16,8% · AI/Data +50,4%',
+          title: 'Đưa DSO < 55 Ngày & CFO/LNST ≥ 100%',
+          detail: 'Giải phóng ~1.069.941 triệu đồng VLĐ, kiểm soát tuổi nợ và dự báo dòng tiền 13 tuần.',
           accent: 'orange',
         },
         {
-          title: 'Trọng tâm 2026–2028',
-          detail: 'Biên gộp 37–38% · DSO < 55 ngày · CFO/LNST ≥ 100% · Kỷ luật NPV/IRR',
+          title: 'Kỷ luật Đầu tư & Cơ cấu Kỳ hạn Nợ',
+          detail: 'Giải ngân AI/IDC theo hợp đồng cam kết (NPV/IRR) và hạ tỷ trọng vay ngắn hạn (90,97%).',
           accent: 'green',
         },
       ],
       references: [
-        'Công ty Cổ phần FPT (2022–2026c). BCTC hợp nhất 2021–2025, BCTN 2025, Báo cáo ESG 2025 & CBTT hợp nhất FPT Telecom (18/03/2026).',
-        'Lê Phan Thanh Hòa (2024). Kế toán và tài chính cho nhà quản lý. Trường Đại học Văn Lang.',
-        'Báo điện tử Chính phủ (06/2025), CafeF (11/2026), VnEconomy (11/2026), VCCI (01/2026), Stockbiz (2026), TelecomLead (2026).',
-        'Chứng khoán FPT – FPTS (2025), MBS Research / CBRE (12/2025), Chứng khoán BIDV – BSC, Chứng khoán Vietcap – VCSC (2026).',
+        'Báo điện tử Chính phủ. (2025, 19/6). Danh mục doanh nghiệp viễn thông có vị trí thống lĩnh thị trường.',
+        'CafeF. (2026, 10/11). Doanh thu công nghiệp công nghệ số Việt Nam đạt hơn 250 tỷ USD.',
+        'Công ty CP Chứng khoán BIDV (BSC). (n.d.). Báo cáo tài chính FPT.',
+        'Công ty CP Chứng khoán FPT (FPTS). (2025). Báo cáo ngành viễn thông Việt Nam.',
+        'Công ty Cổ phần FPT. (2022–2026). Báo cáo tài chính hợp nhất các năm 2021–2025.',
+        'Công ty Cổ phần FPT. (2023). Doanh thu và lợi nhuận trước thuế của FPT tăng trưởng trên 20%.',
+        'Công ty Cổ phần FPT. (2024). Năm 2023, doanh thu và lợi nhuận FPT tăng trưởng 19,6% và 20,1%.',
+        'Công ty Cổ phần FPT. (2025). FPT tăng trưởng lợi nhuận trên 20% năm 2024.',
+        'Công ty Cổ phần FPT. (2026a). Báo cáo thường niên 2025.',
+        'Công ty Cổ phần FPT. (2026b, 18/3). CBTT về thay đổi phương pháp hợp nhất FPT Telecom.',
+        'Công ty Cổ phần FPT. (2026c). Quản trị hướng đến phát triển bền vững (Báo cáo ESG 2025).',
+        'Lê Phan Thanh Hòa. (2024). Kế toán và tài chính cho nhà quản lý. Trường Đại học Văn Lang.',
+        'MBS Research. (2025, tháng 12). Báo cáo ngành trung tâm dữ liệu Việt Nam (dẫn số liệu CBRE).',
+        'Stockbiz. (2026). CMG: Tập đoàn Công nghệ CMC đặt mục tiêu doanh thu năm 2026 đạt 11.403 tỷ đồng.',
+        'TelecomLead. (2026). Viettel, VNPT and FPT step up fiber investments in Vietnam.',
+        'VCCI. (2026, 10/1). Tập đoàn Viettel đạt doanh thu kỷ lục hơn 220 nghìn tỷ trong năm 2025.',
+        'VnEconomy. (2026, tháng 11). 10 tháng, FPT báo lợi nhuận trước thuế tăng 16,8% (kèm đánh giá VCSC).',
       ],
       teamMembers: [
         'Đặng Anh Thư (C)',
@@ -718,11 +758,11 @@ export const slidesPart3: SlideData[] = [
         'Huỳnh Quang Thành',
         'Huỳnh Công Thành',
       ],
-      contactNote: 'Nhấn G mở 50 slides · E sửa nội dung · D tải PowerPoint/PDF · S ghi chú · F toàn màn hình',
+      contactNote: 'Trường Đại học Văn Lang · Học phần 261_81FINA7053_01 · GVHD: TS. Lê Phan Thanh Hòa',
     },
     speakerNotes: [
-      'Cảm ơn thầy TS. Lê Phan Thanh Hòa và các bạn học viên đã lắng nghe suốt 90 phút.',
-      'Mở phiên Q&A — sẵn sàng dùng phím G để nhảy nhanh về bất kỳ biểu đồ hay bảng số liệu nào khi được hỏi!',
+      'Cảm ơn TS. Lê Phan Thanh Hòa và các anh chị học viên đã lắng nghe bài trình bày của Nhóm 5.',
+      'Toàn bộ 17 tài liệu tham khảo từ trang 38–39 của báo cáo gốc được giữ nguyên đầy đủ; sẵn sàng trao đổi và giải đáp phản biện.',
     ],
   },
 ];

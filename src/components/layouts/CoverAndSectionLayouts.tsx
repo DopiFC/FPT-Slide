@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Clock, Users } from 'lucide-react';
+import { BookOpen, Layers, Users } from 'lucide-react';
 import type { ImageAssetKey, SlideData } from '../../types/presentation';
 import { DEFAULT_IMAGE_ASSETS, getSlideVisualImages } from '../../data/assets';
 import { FptLogo } from '../FptLogo';
@@ -114,18 +114,19 @@ export const CoverLayout: React.FC<LayoutBaseProps> = ({ slide, customLogoUrl, c
           <div className="lg:col-span-4">
             <p className="text-white/60 text-xs mb-1">Học phần</p>
             <p className="font-medium text-white text-base leading-snug">{meta.course}</p>
+            <p className="font-mono text-xs text-white/60 mt-0.5">{meta.courseCode}</p>
           </div>
           <div className="lg:col-span-3">
             <p className="text-white/60 text-xs mb-1">Giảng viên hướng dẫn</p>
             <p className="font-medium text-white text-base">{meta.instructor}</p>
           </div>
           <div className="lg:col-span-2">
-            <p className="text-white/60 text-xs mb-1">Đơn vị thực hiện</p>
+            <p className="text-white/60 text-xs mb-1">Nhóm thực hiện</p>
             <p className="font-medium text-white text-base">{meta.group}</p>
           </div>
           <div className="lg:col-span-3">
-            <p className="text-white/60 text-xs mb-1">Thời lượng &amp; Ngày trình bày</p>
-            <p className="font-medium text-white text-base tabular-nums">90 phút · {meta.date}</p>
+            <p className="text-white/60 text-xs mb-1">Địa điểm &amp; Ngày thực hiện</p>
+            <p className="font-medium text-white text-base tabular-nums">{meta.date}</p>
           </div>
         </div>
       )}
@@ -144,7 +145,7 @@ export const SectionDividerLayout: React.FC<LayoutBaseProps> = ({ slide, customI
       {backdropUrl && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed lg:absolute -inset-12 z-0 overflow-hidden"
+          className="pointer-events-none absolute inset-0 rounded-2xl z-0 overflow-hidden"
         >
           <img
             src={backdropUrl}
@@ -182,9 +183,9 @@ export const SectionDividerLayout: React.FC<LayoutBaseProps> = ({ slide, customI
               className="font-medium text-white"
             />
             {meta && (
-              <p className="inline-flex items-center gap-1.5 font-mono text-white/75 tabular-nums">
-                <Clock className="w-3.5 h-3.5 text-[#0DB14B]" />
-                Thời lượng dự kiến: {meta.estimatedMinutes} phút
+              <p className="inline-flex items-center gap-1.5 font-mono text-white/75 text-xs">
+                <Layers className="w-3.5 h-3.5 text-[#0DB14B]" />
+                {meta.sectionBadge || `${meta.topics.length} nội dung trọng tâm`}
               </p>
             )}
           </div>
@@ -261,7 +262,7 @@ export const ClosingQaLayout: React.FC<LayoutBaseProps> = ({ slide, customLogoUr
   return (
     <div className="relative h-full w-full flex flex-col justify-between text-white">
       {backdropUrl && (
-        <div aria-hidden="true" className="pointer-events-none absolute -inset-10 z-0 overflow-hidden">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl z-0 overflow-hidden">
           <img
             src={backdropUrl}
             alt=""
@@ -279,21 +280,21 @@ export const ClosingQaLayout: React.FC<LayoutBaseProps> = ({ slide, customLogoUr
       )}
 
       {/* Top Banner */}
-      <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6 stagger-1">
+      <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-4 stagger-1 shrink-0">
         <div className="max-w-3xl">
           <EditableText
             as="p"
             styleKey="kicker"
             value={slide.kicker}
             onCommit={(kicker) => ctx?.onUpdateSlide({ ...slide, kicker })}
-            className="text-sm font-medium text-[#FF9859] mb-2"
+            className="text-xs font-semibold text-[#FF9859] mb-1"
           />
           <EditableText
             as="h2"
             styleKey="title"
             value={slide.title}
             onCommit={(title) => ctx?.onUpdateSlide({ ...slide, title })}
-            className="font-display font-extrabold text-3xl lg:text-[42px] leading-[1.15] tracking-tight text-white"
+            className="font-display font-extrabold text-2xl lg:text-[34px] leading-[1.14] tracking-tight text-white"
           />
           {slide.subtitle && (
             <EditableText
@@ -301,7 +302,7 @@ export const ClosingQaLayout: React.FC<LayoutBaseProps> = ({ slide, customLogoUr
               styleKey="subtitle"
               value={slide.subtitle}
               onCommit={(subtitle) => ctx?.onUpdateSlide({ ...slide, subtitle })}
-              className="mt-3 text-lg text-white/85 leading-relaxed"
+              className="mt-1.5 text-sm lg:text-[15px] text-white/85 leading-snug"
             />
           )}
         </div>
@@ -310,7 +311,7 @@ export const ClosingQaLayout: React.FC<LayoutBaseProps> = ({ slide, customLogoUr
 
       {/* 3 Action Pillars */}
       {closing && (
-        <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-5 my-5 stagger-2">
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-3.5 my-2 stagger-2 shrink-0">
           {closing.actionPillars.map((pillar, idx) => (
             <DraggableResizableBox
               key={`${pillar.title}-${idx}`}
@@ -319,7 +320,7 @@ export const ClosingQaLayout: React.FC<LayoutBaseProps> = ({ slide, customLogoUr
             >
               <div className="h-full rounded-2xl bg-white/[0.07] border border-white/15 overflow-hidden flex flex-col">
                 <div className={`h-1 w-full ${ACCENT_TOP_BORDER[pillar.accent]}`} />
-                <div className="p-5">
+                <div className="px-3.5 py-2.5">
                   <EditableText
                     as="h3"
                     styleKey={`closing-title-${idx}`}
@@ -330,7 +331,7 @@ export const ClosingQaLayout: React.FC<LayoutBaseProps> = ({ slide, customLogoUr
                       );
                       ctx?.onUpdateSlide({ ...slide, closing: { ...closing, actionPillars } });
                     }}
-                    className={`font-display font-bold text-lg ${ACCENT_TEXT_ON_DARK[pillar.accent]}`}
+                    className={`font-display font-bold text-sm lg:text-[15px] ${ACCENT_TEXT_ON_DARK[pillar.accent]}`}
                   />
                   <EditableText
                     as="p"
@@ -342,7 +343,7 @@ export const ClosingQaLayout: React.FC<LayoutBaseProps> = ({ slide, customLogoUr
                       );
                       ctx?.onUpdateSlide({ ...slide, closing: { ...closing, actionPillars } });
                     }}
-                    className="mt-2 text-base text-white/85 leading-relaxed tabular-nums"
+                    className="mt-0.5 text-[12.5px] lg:text-[13px] text-white/85 leading-snug tabular-nums"
                   />
                 </div>
               </div>
@@ -353,30 +354,43 @@ export const ClosingQaLayout: React.FC<LayoutBaseProps> = ({ slide, customLogoUr
 
       {/* Bottom: References & Team */}
       {closing && (
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4 border-t border-white/15 stagger-3">
-          <div className="lg:col-span-7">
-            <div className="flex items-center gap-2 text-xs font-semibold text-white/70 mb-2">
+        <div className="relative z-10 flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 pt-2.5 border-t border-white/15 stagger-3 items-stretch">
+          <div className="lg:col-span-9 min-h-0 flex flex-col">
+            <div className="flex items-center gap-2 text-xs font-semibold text-white/75 mb-1 shrink-0">
               <BookOpen className="w-3.5 h-3.5 text-[#60B4FF]" />
-              <span>Tài liệu tham khảo chính</span>
+              <span>Tài liệu tham khảo ({closing.references.length} nguồn)</span>
             </div>
-            <ul className="space-y-1 text-sm text-white/80 leading-snug">
-              {closing.references.map((ref) => (
-                <li key={ref}>· {ref}</li>
+            <ul
+              className={`grid gap-x-4 gap-y-0.5 text-white/85 ${
+                closing.references.length > 8
+                  ? 'grid-cols-1 sm:grid-cols-2 text-[9.5px] lg:text-[10px] leading-[1.24]'
+                  : 'grid-cols-1 text-sm leading-snug'
+              }`}
+            >
+              {closing.references.map((ref, idx) => (
+                <li key={`${idx}-${ref}`} className="break-words">
+                  <span className="text-[#FF9859] font-mono mr-1">{idx + 1}.</span>
+                  {ref}
+                </li>
               ))}
             </ul>
           </div>
 
-          <div className="lg:col-span-5 flex flex-col justify-between">
+          <div className="lg:col-span-3 flex flex-col justify-between bg-white/[0.04] rounded-xl p-2.5 border border-white/10">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-white/70 mb-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-white/75 mb-1">
                 <Users className="w-3.5 h-3.5 text-[#0DB14B]" />
-                <span>Thành viên Nhóm 5</span>
+                <span>Thành viên Nhóm 5 ({closing.teamMembers.length})</span>
               </div>
-              <p className="text-sm text-white/90 leading-relaxed">
-                {closing.teamMembers.join(' · ')}
-              </p>
+              <ul className="space-y-0.5 text-[10.5px] text-white/90 leading-snug">
+                {closing.teamMembers.map((member, idx) => (
+                  <li key={idx}>• {member}</li>
+                ))}
+              </ul>
             </div>
-            <p className="mt-3 text-xs text-white/60 font-mono">{closing.contactNote}</p>
+            <p className="mt-1.5 pt-1.5 border-t border-white/10 text-[10px] text-[#60B4FF] font-mono leading-snug">
+              {closing.contactNote}
+            </p>
           </div>
         </div>
       )}

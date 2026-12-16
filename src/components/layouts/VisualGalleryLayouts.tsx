@@ -256,8 +256,30 @@ export const PhotoShowcaseLayout: React.FC<GalleryLayoutProps> = ({
           >
             <div className={`h-1 w-full ${ACCENT_TOP_BAR[h.accent]}`} />
             <div className="p-4">
-              <p className={`text-sm font-bold ${ACCENT_TEXT[h.accent]}`}>{h.label}</p>
-              <p className="mt-1 text-sm text-slate-600 leading-snug">{h.text}</p>
+              <EditableText
+                as="p"
+                styleKey={`ps-h-lbl-${idx}`}
+                value={h.label}
+                onCommit={(label) => {
+                  const highlights = showcase.highlights.map((item, i) =>
+                    i === idx ? { ...item, label } : item
+                  );
+                  ctx?.onUpdateSlide({ ...slide, photoShowcase: { ...showcase, highlights } });
+                }}
+                className={`text-sm font-bold ${ACCENT_TEXT[h.accent]}`}
+              />
+              <EditableText
+                as="p"
+                styleKey={`ps-h-txt-${idx}`}
+                value={h.text}
+                onCommit={(text) => {
+                  const highlights = showcase.highlights.map((item, i) =>
+                    i === idx ? { ...item, text } : item
+                  );
+                  ctx?.onUpdateSlide({ ...slide, photoShowcase: { ...showcase, highlights } });
+                }}
+                className="mt-1 text-sm text-slate-600 leading-snug"
+              />
             </div>
           </div>
         ))}

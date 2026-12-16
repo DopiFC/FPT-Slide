@@ -11,12 +11,12 @@ export interface ChapterMeta {
 }
 
 export const CHAPTERS: ChapterMeta[] = [
-  { number: 0, title: 'Mở đầu & Lộ trình', shortTitle: 'Mở đầu', accent: 'blue' },
-  { number: 1, title: 'Chương 1: Tổng hợp thông tin BCTC', shortTitle: 'Ch. 1 · Tổng quan', accent: 'blue' },
-  { number: 2, title: 'Chương 2: Tỷ trọng & Xu hướng', shortTitle: 'Ch. 2 · Xu hướng', accent: 'orange' },
-  { number: 3, title: 'Chương 3: Năng lực Tài chính', shortTitle: 'Ch. 3 · Tài chính', accent: 'green' },
-  { number: 4, title: 'Chương 4: Cạnh tranh & Cập nhật 2026', shortTitle: 'Ch. 4 · Cạnh tranh', accent: 'blue' },
-  { number: 5, title: 'Chương 5: Quản trị Rủi ro & Hành động', shortTitle: 'Ch. 5 · Rủi ro', accent: 'orange' },
+  { number: 0, title: 'Mở đầu & Danh sách Nhóm 5', shortTitle: 'Mở đầu', accent: 'blue' },
+  { number: 1, title: 'Tổng hợp thông tin Báo cáo Tài chính', shortTitle: 'Câu 1 · Tổng hợp BCTC', accent: 'blue' },
+  { number: 2, title: 'Phân tích Tỷ trọng & Xu hướng', shortTitle: 'Câu 2 · Tỷ trọng & Xu hướng', accent: 'orange' },
+  { number: 3, title: 'Phân tích Năng lực Tài chính', shortTitle: 'Câu 3 · Năng lực TC', accent: 'green' },
+  { number: 4, title: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026', shortTitle: 'Câu 4 · Cạnh tranh & 2026', accent: 'blue' },
+  { number: 5, title: 'Quản trị Rủi ro, Kết luận & Tài liệu', shortTitle: 'Câu 5 · Rủi ro & Kết luận', accent: 'orange' },
 ];
 
 export const slidesData: SlideData[] = [

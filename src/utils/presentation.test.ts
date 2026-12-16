@@ -4,76 +4,120 @@ import {
   clampSlideIndex,
   computeChartScale,
   formatAnimatedStep,
-  formatCountdown,
   formatViNumber,
-  getSlidePacing,
   mergeSlidesWithOverrides,
   parseAnimatedValue,
   parseDeckOverridesJson,
   validateDeckIntegrity,
 } from './presentation';
+import {
+  analyzeFinancialData,
+  analyzeMatrixTable,
+  analyzeSlideComposition,
+  autoBalanceSlideLayout,
+  parseTabularPaste,
+  parseViNumberString,
+  recommendChartKinds,
+} from './smartSlideEngine';
 import { slidesData } from '../data/slidesData';
 
-test('slidesData has exactly 50 slides, 90 minutes, 5 chapters, and all 12 layouts', () => {
+test('slidesData passes flexible integrity checks with 56 slides, 5 chapters, and >= 85% light slides', () => {
   const report = validateDeckIntegrity(slidesData);
-  assert.equal(report.totalSlides, 50, 'Deck must contain exactly 50 slides');
-  assert.equal(report.totalMinutes, 90, 'Total duration must equal 90 minutes');
+  assert.equal(report.totalSlides, 56, 'Deck should contain 56 slides tailored to FPT - Nhom 5.docx');
   assert.deepEqual(report.chaptersPresent, [1, 2, 3, 4, 5]);
   assert.deepEqual(report.missingLayouts, []);
   assert.equal(report.darkSlideCount, 7, 'Only Cover, 5 Chapter Dividers, and Closing should be dark');
   assert.ok(report.lightRatio >= 0.85, `Expected >= 85% light slides, got ${report.lightRatio}`);
   assert.equal(report.isValid, true, `Validation errors: ${report.errors.join('; ')}`);
+
+  // No dummy quiz slides should exist in the faithful report deck
+  const quizzes = slidesData.filter((s) => s.layout === 'audience-quiz');
+  assert.equal(quizzes.length, 0, 'Deck must not contain fabricated quiz slides');
 });
 
-test('slidesData follows strict PDF section sequence in Chapters 1 and 4', () => {
-  // Chapter 1: 1.1 -> 1.2 -> 1.3
-  const idx11 = slidesData.findIndex((s) => s.kicker.includes('1.1'));
-  const idx12 = slidesData.findIndex((s) => s.kicker.includes('1.2'));
-  const idx13 = slidesData.findIndex((s) => s.kicker.includes('1.3'));
-  assert.ok(idx11 >= 0 && idx12 > idx11 && idx13 > idx12, `Expected 1.1(${idx11}) < 1.2(${idx12}) < 1.3(${idx13})`);
+test('slidesData follows exact FPT - Nhom 5.docx section sequence across all 5 Câu', () => {
+  const expectSequence = (chapterNumber: number, markers: string[], label: string) => {
+    const indices = markers.map((m) =>
+      slidesData.findIndex(
+        (s) => s.chapterNumber === chapterNumber && (s.kicker.includes(m) || s.title.includes(m))
+      )
+    );
+    indices.forEach((idx, i) => {
+      assert.ok(idx >= 0, `${label}: missing section ${markers[i]}`);
+      if (i > 0) {
+        assert.ok(
+          idx >= indices[i - 1],
+          `${label}: expected ${markers[i - 1]}(${indices[i - 1]}) <= ${markers[i]}(${idx})`
+        );
+      }
+    });
+  };
 
-  // Chapter 4: 4.1 -> 4.2 -> 4.3 -> 4.4 -> 4.5
-  const idx41 = slidesData.findIndex((s) => s.kicker.includes('4.1'));
-  const idx42 = slidesData.findIndex((s) => s.kicker.includes('4.2'));
-  const idx43 = slidesData.findIndex((s) => s.kicker.includes('4.3'));
-  const idx44 = slidesData.findIndex((s) => s.kicker.includes('4.4'));
-  const idx45 = slidesData.findIndex((s) => s.kicker.includes('4.5'));
-  assert.ok(
-    idx41 >= 0 && idx42 > idx41 && idx43 > idx42 && idx44 > idx43 && idx45 > idx44,
-    `Expected 4.1(${idx41}) < 4.2(${idx42}) < 4.3(${idx43}) < 4.4(${idx44}) < 4.5(${idx45})`
-  );
+  expectSequence(1, ['1.1', '1.2', '1.3'], 'Câu 1');
+  expectSequence(2, ['2.1', '2.2', '2.3'], 'Câu 2');
+  expectSequence(3, ['3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7'], 'Câu 3');
+  expectSequence(4, ['4.1', '4.2', '4.3', '4.4', '4.5', '4.6'], 'Câu 4');
+  expectSequence(5, ['5.1', '5.2', '5.3', '5.4', '5.5', '5.6', '5.7', '5.8'], 'Câu 5');
 
-  // Slide IDs must be strictly sequential 1..50
+  // Slide IDs must be strictly sequential 1..56
   slidesData.forEach((s, i) => {
     assert.equal(s.id, i + 1, `Slide at index ${i} should have id ${i + 1}, got ${s.id}`);
   });
 });
 
-test('slidesData has 3 interactive audience quizzes paced across 90 minutes', () => {
-  const quizzes = slidesData
-    .map((s, idx) => ({ slide: s, idx }))
-    .filter((item) => item.slide.layout === 'audience-quiz');
+test('slidesData contains zero presentation duration or timer strings', () => {
+  const serialized = JSON.stringify(slidesData);
+  assert.equal(/durationMinutes|estimatedMinutes|90:00|phút\/slide|90 phút|1\.5 phút/i.test(serialized), false);
+});
 
-  assert.equal(quizzes.length, 3);
-  const startMinutes = quizzes.map((q) => getSlidePacing(slidesData, q.idx).startMinute);
-  assert.ok(startMinutes[0] >= 25 && startMinutes[0] <= 36, `Quiz 1 at ${startMinutes[0]}m`);
-  assert.ok(startMinutes[1] >= 55 && startMinutes[1] <= 72, `Quiz 2 at ${startMinutes[1]}m`);
-  assert.ok(startMinutes[2] >= 75 && startMinutes[2] <= 86, `Quiz 3 at ${startMinutes[2]}m`);
+test('slidesData preserves 100% faithful & strictly reconciled numbers from FPT - Nhom 5.docx', () => {
+  const fullJson = JSON.stringify(slidesData);
+
+  // Table 1.1 headline 2025 figures in triệu đồng
+  assert.ok(fullJson.includes('70.112.825'), 'Must include 2025 DTT 70.112.825 triệu đồng');
+  assert.ok(fullJson.includes('11.232.339'), 'Must include 2025 LNST 11.232.339 triệu đồng');
+
+  // Reconciled prose unit typos against source tables (triệu đồng)
+  assert.ok(fullJson.includes('12.032.915'), 'Must reconcile TSCĐ 2022 to 12.032.915 triệu đồng');
+  assert.ok(fullJson.includes('1.315.270'), 'Must reconcile TSDD dài hạn 2023 to 1.315.270 triệu đồng');
+  assert.ok(fullJson.includes('5.357.267'), 'Must reconcile VLĐ ròng 2021 to 5.357.267 triệu đồng');
+
+  // Reconciled Bảng 4.7 LNTT bridge 2024 -> 2025
+  assert.ok(fullJson.includes('480.197') || fullJson.includes('480197'), 'Must include reconciled +480.197');
+  assert.ok(fullJson.includes('1.180.905') || fullJson.includes('1180905'), 'Must include reconciled +1.180.905');
+  assert.ok(fullJson.includes('263.286') || fullJson.includes('263286'), 'Must include reconciled −263.286');
+  assert.ok(fullJson.includes('265.161') || fullJson.includes('265161'), 'Must include reconciled +265.161');
+  assert.ok(fullJson.includes('47.371') || fullJson.includes('47371'), 'Must include reconciled +47.371');
+
+  // Bảng 5.1 sensitivity & Bảng 5.2 liquidity & 10T/2026 actuals
+  assert.ok(fullJson.includes('701.128') || fullJson.includes('701128'), 'Must include Bảng 5.1 −701.128');
+  assert.ok(fullJson.includes('1.013.604') || fullJson.includes('1013604'), 'Must include Bảng 5.1 −1.013.604');
+  assert.ok(fullJson.includes('1.069.941') || fullJson.includes('1069941'), 'Must include Bảng 5.2 1.069.941');
+  assert.ok(fullJson.includes('44.959.000') || fullJson.includes('44959000'), 'Must include 10T/2026 DTT');
+  assert.ok(fullJson.includes('3.291.860') || fullJson.includes('3291860'), 'Must include 10T/2026 LNTT');
+
+  // Closing slide: all 17 references and all 8 Nhóm 5 members
+  const closingSlide = slidesData[slidesData.length - 1];
+  assert.equal(closingSlide.layout, 'closing-qa');
+  assert.equal(closingSlide.closing?.references.length, 17, 'Closing slide must include all 17 references');
+  assert.equal(closingSlide.closing?.teamMembers.length, 8, 'Closing slide must list all 8 Nhóm 5 members');
+  const refsText = (closingSlide.closing?.references ?? []).join(' ');
+  assert.ok(refsText.includes('Lê Phan Thanh Hòa') && refsText.includes('VCSC'), 'References must include textbook and VCSC');
 });
 
 test('parseAnimatedValue and formatAnimatedStep handle Vietnamese KPI numbers cleanly', () => {
-  const rev = parseAnimatedValue('70.113 tỷ');
+  const rev = parseAnimatedValue('70.112.825 triệu đồng');
   assert.equal(rev.canAnimate, true);
-  assert.equal(rev.target, 70113);
+  assert.equal(rev.target, 70112825);
   assert.equal(rev.useThousandsDot, true);
-  assert.equal(formatAnimatedStep(rev, 1), '70.113 tỷ');
-  assert.ok(formatAnimatedStep(rev, 0.5).includes('tỷ'));
+  assert.equal(formatAnimatedStep(rev, 1), '70.112.825 triệu đồng');
+  assert.ok(formatAnimatedStep(rev, 0.5).includes('triệu đồng'));
 
-  const neg = parseAnimatedValue('−701 tỷ LNTT');
+  const neg = parseAnimatedValue('−701.128 triệu');
   assert.equal(neg.canAnimate, true);
   assert.equal(neg.prefix, '−');
-  assert.equal(neg.target, 701);
-  assert.equal(formatAnimatedStep(neg, 1), '−701 tỷ LNTT');
+  assert.equal(neg.target, 701128);
+  assert.equal(formatAnimatedStep(neg, 1), '−701.128 triệu');
 
   const cagr = parseAnimatedValue('+18,4%/năm');
   assert.equal(cagr.canAnimate, true);
@@ -102,24 +146,17 @@ test('mergeSlidesWithOverrides and parseDeckOverridesJson persist and validate s
   assert.equal(parseDeckOverridesJson('not-json'), null);
 });
 
-test('formatCountdown formats seconds cleanly into MM:SS', () => {
-  assert.equal(formatCountdown(5400), '90:00');
-  assert.equal(formatCountdown(65), '01:05');
-  assert.equal(formatCountdown(0), '00:00');
-  assert.equal(formatCountdown(-12), '00:00');
-});
-
 test('clampSlideIndex keeps index strictly within bounds', () => {
-  assert.equal(clampSlideIndex(-5, 50), 0);
-  assert.equal(clampSlideIndex(24, 50), 24);
-  assert.equal(clampSlideIndex(99, 50), 49);
+  assert.equal(clampSlideIndex(-5, 56), 0);
+  assert.equal(clampSlideIndex(24, 56), 24);
+  assert.equal(clampSlideIndex(99, 56), 55);
   assert.equal(clampSlideIndex(0, 0), 0);
 });
 
 test('computeChartScale computes clean ticks including negative values', () => {
-  const scale = computeChartScale([-1014, -701, 110], true);
-  assert.ok(scale.min <= -1014);
-  assert.ok(scale.max >= 110);
+  const scale = computeChartScale([-1013604, -701128, 109949], true);
+  assert.ok(scale.min <= -1013604);
+  assert.ok(scale.max >= 109949);
   assert.ok(scale.ticks.includes(0));
   assert.ok(scale.ticks.length >= 3);
 });
@@ -129,43 +166,86 @@ test('formatViNumber formats decimals using Vietnamese locale', () => {
   assert.ok(formatted.includes('70') && formatted.includes('112'));
 });
 
-test('enriched slides preserve detailed PDF figures, accounting notes, and citations', () => {
-  // Slide 16: 2022 +7.674 tỷ debt recovery note
-  const slide16 = slidesData[15];
-  assert.ok(
-    JSON.stringify(slide16).includes('7.674'),
-    'Slide 16 should include 2022 debt instrument recovery figure (+7.674 tỷ)'
-  );
+test('smartSlideEngine parses Word/Excel tables, analyzes trends, recommends charts, and balances layouts', () => {
+  // Vietnamese number parsing
+  assert.equal(parseViNumberString('70.112.825'), 70112825);
+  assert.equal(parseViNumberString('16,02%'), 16.02);
+  assert.equal(parseViNumberString('−1.446.699'), -1446699);
+  assert.equal(parseViNumberString('+23,42%'), 23.42);
+  assert.equal(parseViNumberString('N/A'), null);
 
-  // Slide 24: 5-year interest expense progression (484 -> 810 tỷ)
-  const slide24 = slidesData[23];
-  assert.ok(
-    JSON.stringify(slide24).includes('484') && JSON.stringify(slide24).includes('810'),
-    'Slide 24 should include 5-year interest expense figures'
-  );
+  // Word/Excel TSV paste -> ChartConfig + MatrixTable
+  const pasted = [
+    'Chỉ tiêu (triệu đồng)\t2021\t2022\t2023\t2024\t2025',
+    'Doanh thu thuần\t35.657.263\t44.009.528\t52.617.901\t62.848.794\t70.112.825',
+    'Lợi nhuận sau thuế\t5.349.301\t6.491.343\t7.788.050\t9.427.423\t11.232.339',
+  ].join('\n');
+  const parsed = parseTabularPaste(pasted);
+  assert.ok(parsed, 'Should parse Vietnamese Word/Excel TSV table');
+  assert.equal(parsed.chartConfig.labels.length, 5);
+  assert.equal(parsed.chartConfig.series.length, 2);
+  assert.equal(parsed.chartConfig.series[0].values[4], 70112825);
+  assert.equal(parsed.chartConfig.yAxisUnit, 'triệu đồng');
+  assert.equal(parsed.matrixTable.rows.length, 2);
 
-  // Slide 39: Bảng 4.7 bridge + accounting note on financial income & associates
-  const slide39 = slidesData[38];
-  assert.ok(
-    JSON.stringify(slide39).includes('4.7'),
-    'Slide 39 should reference Bảng 4.7'
-  );
+  // Financial trend analysis (CAGR, peak/trough, insights)
+  const analysis = analyzeFinancialData(parsed.chartConfig);
+  assert.equal(analysis.isTimeSeries, true);
+  assert.ok(analysis.seriesStats[0].cagr !== null && Math.abs(analysis.seriesStats[0].cagr - 18.42) < 0.2);
+  assert.ok(analysis.insights.length >= 3, 'Should generate at least 3 trend/CAGR/extrema insights');
 
-  // Slide 45: Bảng 5.1 sensitivity exact impacts
-  const slide45 = slidesData[44];
-  assert.ok(
-    JSON.stringify(slide45).includes('509,8') && JSON.stringify(slide45).includes('1.013,6'),
-    'Slide 45 should include exact Bảng 5.1 sensitivity figures'
-  );
+  // Chart recommendations for diverse financial data patterns
+  const sensitivityRecs = recommendChartKinds({
+    kind: 'grouped-bar',
+    labels: ['Giảm 1% tăng trưởng DT', 'Tỷ giá JPY/USD +5%', 'Lãi suất vay +100 bps'],
+    yAxisUnit: 'triệu đồng',
+    series: [{ name: 'Tác động LNTT', color: '#F37021', values: [-701128, 109949, -1013604] }],
+  });
+  assert.equal(sensitivityRecs[0].kind, 'horizontal-bar', 'Should recommend horizontal-bar for sensitivity scenarios');
+  assert.equal(sensitivityRecs.length, 3);
 
-  // Slide 50: consolidated citations from PDF pages 38-39
-  const slide50 = slidesData[49];
-  const refsText = (slide50.closing?.references ?? []).join(' ');
-  assert.ok((slide50.closing?.references.length ?? 0) >= 4, 'Slide 50 should contain consolidated citations');
-  assert.ok(refsText.includes('Lê Phan Thanh Hòa') && refsText.includes('VCSC'), 'Slide 50 should cite course textbook and VCSC');
+  const stacked100Recs = recommendChartKinds({
+    kind: 'grouped-bar',
+    labels: ['2021', '2025'],
+    yAxisUnit: '%',
+    series: [
+      { name: 'Nợ phải trả', color: '#F37021', values: [60.0, 56.5] },
+      { name: 'Vốn chủ sở hữu', color: '#0066B3', values: [40.0, 43.5] },
+    ],
+  });
+  assert.equal(stacked100Recs[0].kind, 'stacked-100', 'Should recommend stacked-100 when series sum to 100%');
+
+  const waterfallRecs = recommendChartKinds({
+    kind: 'waterfall',
+    labels: ['LNTT 2024', 'LN thuần HĐKD', 'Lãi thuần TC', 'LNTT 2025'],
+    yAxisUnit: 'triệu đồng',
+    series: [{ name: 'Cầu nối LNTT', color: '#0066B3', values: [11069667, 480197, 1180905, 13043633] }],
+  });
+  assert.equal(waterfallRecs[0].kind, 'waterfall', 'Should recommend waterfall for profit bridge');
+
+  // Matrix table direct analysis
+  const tableSlide = slidesData.find((s) => s.layout === 'ecosystem-matrix' && s.matrix?.table.rows.length);
+  assert.ok(tableSlide?.matrix);
+  const mxAnalysis = analyzeMatrixTable(tableSlide.matrix.table);
+  assert.ok(mxAnalysis.chartConfig && mxAnalysis.analysis);
+
+  // Slide composition profiling & auto-balance layout
+  const chartSlide = slidesData.find((s) => s.layout === 'data-chart');
+  assert.ok(chartSlide);
+  assert.equal(analyzeSlideComposition(chartSlide).profile, 'data-visual');
+
+  const driftedSlide = {
+    ...tableSlide,
+    blockTransforms: { 'table-box': { dx: 48, dy: 36 } },
+    textStyles: { title: { fontSize: 'xl' as const, color: '#F37021' } },
+  };
+  const { balancedSlide, summary } = autoBalanceSlideLayout(driftedSlide);
+  assert.deepEqual(balancedSlide.blockTransforms, {});
+  assert.deepEqual(balancedSlide.textStyles, {});
+  assert.ok(summary.includes('căn thẳng') || summary.includes('chuẩn hóa'));
 });
 
-test('buildPptxDeck generates a valid OOXML .pptx archive for all 50 slides', async () => {
+test('buildPptxDeck generates a valid OOXML .pptx archive for all 56 slides', async () => {
   const { buildPptxDeck, formatSpeakerNotes, sanitizeHex } = await import('./exportPptx');
 
   assert.equal(sanitizeHex('#0066b3'), '0066B3');
@@ -179,16 +259,16 @@ test('buildPptxDeck generates a valid OOXML .pptx archive for all 50 slides', as
     },
   });
 
-  assert.equal(progressCalls, 50, 'Should process all 50 slides');
+  assert.equal(progressCalls, slidesData.length, `Should process all ${slidesData.length} slides`);
 
   const raw = (await pptx.write({ outputType: 'uint8array' })) as Uint8Array;
-  assert.ok(raw.byteLength > 30_000, `Expected substantial .pptx binary, got ${raw.byteLength} bytes`);
+  assert.ok(raw.byteLength > 40_000, `Expected substantial .pptx binary, got ${raw.byteLength} bytes`);
   // OOXML .pptx files are ZIP archives starting with magic bytes "PK" (0x50, 0x4B)
   assert.equal(raw[0], 0x50, 'PPTX archive must start with ZIP byte P');
   assert.equal(raw[1], 0x4b, 'PPTX archive must start with ZIP byte K');
 });
 
-test('image-rich coverage spans >= 80% of all 50 slides with 8 valid FPT image assets', async () => {
+test('curated FPT image assets exist and visual layouts have clean coverage', async () => {
   const { ALL_IMAGE_KEYS, DEFAULT_IMAGE_ASSETS, getSlideVisualImages } = await import(
     '../data/assets'
   );
@@ -198,14 +278,13 @@ test('image-rich coverage spans >= 80% of all 50 slides with 8 valid FPT image a
   }
 
   const withImages = slidesData.filter((s) => getSlideVisualImages(s).length > 0);
-  const ratio = withImages.length / slidesData.length;
   assert.ok(
-    ratio >= 0.85,
-    `Expected >= 85% slides with visual imagery, got ${(ratio * 100).toFixed(1)}% (${withImages.length}/${slidesData.length})`
+    withImages.length >= 15,
+    `Expected rich visual imagery across narrative/KPI slides, got ${withImages.length}/${slidesData.length}`
   );
 });
 
-test('editorHelpers supports lossless 10-layout switching, slide CRUD, grid snap, and JSON round-trip', async () => {
+test('editorHelpers supports lossless 10-layout switching, matrix<->chart conversion, slide CRUD, and JSON round-trip', async () => {
   const {
     convertSlideToLayout,
     createFreeformBlock,
@@ -224,8 +303,8 @@ test('editorHelpers supports lossless 10-layout switching, slide CRUD, grid snap
   assert.equal(snapToGrid(19, 12), 24);
   assert.equal(snapToGrid(5, 12), 0);
 
-  // Lossless switch across all 10 presets on a real PDF slide
-  const sample = slidesData[2];
+  // Lossless switch across all 10 presets + ecosystem-matrix
+  const sample = slidesData[3];
   for (const preset of LAYOUT_PRESETS) {
     const converted = convertSlideToLayout(sample, preset.layout, preset.imagePosition);
     assert.equal(converted.layout, preset.layout);
@@ -233,19 +312,31 @@ test('editorHelpers supports lossless 10-layout switching, slide CRUD, grid snap
     assert.deepEqual(converted.speakerNotes, sample.speakerNotes);
   }
 
+  // Lossless chart -> ecosystem-matrix and ecosystem-matrix -> data-chart
+  const chartSample = slidesData.find((s) => s.layout === 'data-chart')!;
+  const asMatrix = convertSlideToLayout(chartSample, 'ecosystem-matrix', undefined, true);
+  assert.equal(asMatrix.layout, 'ecosystem-matrix');
+  assert.equal(asMatrix.hideMediaStrip, true);
+  assert.ok((asMatrix.matrix?.table.rows.length ?? 0) >= 1);
+
+  const matrixSample = slidesData.find((s) => s.layout === 'ecosystem-matrix')!;
+  const asChart = convertSlideToLayout({ ...matrixSample, chart: undefined }, 'data-chart');
+  assert.equal(asChart.layout, 'data-chart');
+  assert.ok((asChart.chart?.config.series.length ?? 0) >= 1);
+
   // Reorder, duplicate, create, delete
   const reordered = reorderSlides(slidesData, 0, 2);
   assert.equal(reordered[2].id, slidesData[0].id);
 
   const duped = duplicateSlideAt(slidesData, 1);
-  assert.equal(duped.length, 51);
+  assert.equal(duped.length, slidesData.length + 1);
   assert.ok(duped[2].title.includes('(Bản sao)'));
 
   const added = createNewSlideAfter(duped, 0);
-  assert.equal(added.length, 52);
+  assert.equal(added.length, slidesData.length + 2);
 
   const deleted = deleteSlideAt(added, 1);
-  assert.equal(deleted.length, 51);
+  assert.equal(deleted.length, slidesData.length + 1);
 
   // Freeform blocks + JSON serialization round-trip
   const blockText = createFreeformBlock('text');
@@ -258,18 +349,18 @@ test('editorHelpers supports lossless 10-layout switching, slide CRUD, grid snap
     freeBlocks: [blockText, blockImg, blockChart],
   };
   const photoSlide = convertSlideToLayout(slidesData[6], 'photo-showcase');
-  const donutSlide = {
-    ...slidesData[6],
-    chart: slidesData[6].chart
+  const stacked100Slide = {
+    ...chartSample,
+    chart: chartSample.chart
       ? {
-          ...slidesData[6].chart,
-          config: { ...slidesData[6].chart.config, kind: 'donut' as const },
+          ...chartSample.chart,
+          config: { ...chartSample.chart.config, kind: 'stacked-100' as const },
         }
       : undefined,
   };
 
   const json = serializeProjectState({
-    slides: [slideWithBlocks, photoSlide, donutSlide],
+    slides: [slideWithBlocks, photoSlide, stacked100Slide],
     customLogoUrl: 'data:image/png;base64,iVBORw0KGgo=',
     customImages: { campus: 'https://example.com/fpt.jpg' },
   });
@@ -279,8 +370,8 @@ test('editorHelpers supports lossless 10-layout switching, slide CRUD, grid snap
   assert.equal(parsed.slides[0].freeBlocks?.length, 3);
   assert.equal(parsed.customImages.campus, 'https://example.com/fpt.jpg');
 
-  // Verify PPTX builds cleanly for bento-gallery, photo-showcase, and donut charts
-  const pptx = buildPptxDeck([slideWithBlocks, photoSlide, donutSlide]);
+  // Verify PPTX builds cleanly for bento-gallery, photo-showcase, and stacked-100 charts
+  const pptx = buildPptxDeck([slideWithBlocks, photoSlide, stacked100Slide]);
   const bin = (await pptx.write({ outputType: 'uint8array' })) as Uint8Array;
   assert.equal(bin[0], 0x50);
   assert.equal(bin[1], 0x4b);

@@ -117,7 +117,7 @@ export const BigKpiLayout: React.FC<MediaCapableProps> = ({
                     className="text-xs font-semibold text-slate-500"
                   />
                   <div
-                    className={`mt-2.5 font-display font-extrabold text-3xl xl:text-[36px] leading-none tracking-tight tabular-nums ${ACCENT_TEXT[kpi.accent]}`}
+                    className={`mt-2 font-display font-extrabold text-2xl xl:text-[28px] leading-tight tracking-tight tabular-nums ${ACCENT_TEXT[kpi.accent]}`}
                   >
                     {ctx?.isEditMode ? (
                       <EditableText
@@ -134,9 +134,21 @@ export const BigKpiLayout: React.FC<MediaCapableProps> = ({
                     )}
                   </div>
                   {kpi.delta && (
-                    <p className="mt-2 text-xs font-mono font-semibold text-slate-700 tabular-nums">
-                      <AnimatedNumber value={kpi.delta} delayMs={idx * 90 + 120} durationMs={520} />
-                    </p>
+                    <div className="mt-1.5 text-xs font-mono font-semibold text-slate-700 tabular-nums">
+                      {ctx?.isEditMode ? (
+                        <EditableText
+                          as="span"
+                          styleKey={`kpi-delta-${idx}`}
+                          value={kpi.delta}
+                          onCommit={(delta) => {
+                            const nextKpis = kpis.map((k, i) => (i === idx ? { ...k, delta } : k));
+                            ctx?.onUpdateSlide({ ...slide, kpis: nextKpis });
+                          }}
+                        />
+                      ) : (
+                        <AnimatedNumber value={kpi.delta} delayMs={idx * 90 + 120} durationMs={520} />
+                      )}
+                    </div>
                   )}
                 </div>
                 <EditableText
@@ -464,16 +476,24 @@ export const ProcessTimelineLayout: React.FC<MediaCapableProps> = ({
       {/* Team Roster OR Compact FPT Visual Strip + Footer Note */}
       {tl.teamList ? (
         <div className="rounded-2xl bg-white border border-[#E2E8F0] shadow-xs px-5 py-3.5 stagger-3">
-          <p className="text-xs font-semibold text-[#0066B3] mb-2">
-            Danh sách 8 thành viên Nhóm 5 · Đại học Văn Lang
-          </p>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-1.5 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <p className="text-xs font-bold text-[#0066B3]">
+              Danh sách {tl.teamList.length} thành viên Nhóm 5 · Trường Đại học Văn Lang
+            </p>
+            <p className="text-[11px] text-slate-500">
+              Nhóm trưởng (C): Đặng Anh Thư — Lên kế hoạch, triển khai nhiệm vụ nhóm
+            </p>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-2 text-sm">
             {tl.teamList.map((member, i) => (
-              <div key={member.mssv} className="flex items-center justify-between gap-2">
-                <span className="font-medium text-slate-800 truncate">
+              <div
+                key={member.mssv}
+                className="flex items-center justify-between gap-2 rounded-lg bg-[#F4F6F9]/80 px-2.5 py-1.5"
+              >
+                <span className="font-medium text-slate-800 truncate text-[13px]">
                   {i + 1}. {member.name}
                 </span>
-                <span className="font-mono text-xs text-slate-500 tabular-nums shrink-0">
+                <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0">
                   {member.mssv}
                 </span>
               </div>
@@ -521,7 +541,14 @@ export const ProcessTimelineLayout: React.FC<MediaCapableProps> = ({
             >
               <div>
                 <span className="font-semibold text-[#0066B3] mr-2">Điểm nhấn phân tích:</span>
-                {tl.footerNote}
+                <EditableText
+                  as="span"
+                  styleKey="tl-footer"
+                  value={tl.footerNote}
+                  onCommit={(footerNote) =>
+                    ctx?.onUpdateSlide({ ...slide, timeline: { ...tl, footerNote } })
+                  }
+                />
               </div>
             </div>
           )}

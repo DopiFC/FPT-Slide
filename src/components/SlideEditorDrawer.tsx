@@ -1,15 +1,34 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BarChart3,
+  ClipboardPaste,
   Download,
+  LayoutTemplate,
   Pencil,
   Plus,
   RotateCcw,
+  Sparkles,
+  Table2,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import type { ChartKind, SlideData, SlideTheme } from '../types/presentation';
+import type {
+  ChartKind,
+  SlideData,
+  SlideLayout,
+  SlideTheme,
+} from '../types/presentation';
 import { parseDeckOverridesJson } from '../utils/presentation';
+import {
+  analyzeFinancialData,
+  analyzeMatrixTable,
+  analyzeSlideComposition,
+  FPT_SERIES_PALETTE,
+  parseTabularPaste,
+  recommendChartKinds,
+  type GeneratedInsight,
+} from '../utils/smartSlideEngine';
 
 interface SlideEditorDrawerProps {
   isOpen: boolean;
@@ -23,6 +42,12 @@ interface SlideEditorDrawerProps {
   onResetSlide: (slideId: number) => void;
   onResetAll: () => void;
   onImportOverrides: (overrides: Record<number, SlideData>) => void;
+  onSwitchLayout?: (
+    layout: SlideLayout,
+    imagePosition?: 'left' | 'right',
+    hideMediaStrip?: boolean
+  ) => void;
+  onAutoBalanceSlide?: () => void;
   onReportActivity?: (fieldKey: string | null, customLabel?: string) => void;
   onClose: () => void;
 }
@@ -38,7 +63,7 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
   isOpen,
   slide,
   slideIndex,
-  totalSlides = 50,
+  totalSlides = 56,
   isCustomized,
   editedCount,
   allOverrides,
@@ -46,6 +71,8 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
   onResetSlide,
   onResetAll,
   onImportOverrides,
+  onSwitchLayout,
+  onAutoBalanceSlide,
   onReportActivity,
   onClose,
 }) => {
@@ -53,13 +80,45 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
   const [selectedTabItemIdx, setSelectedTabItemIdx] = useState<number>(0);
   const [confirmResetAll, setConfirmResetAll] = useState<boolean>(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
+  const [pasteBoxOpen, setPasteBoxOpen] = useState<boolean>(false);
+  const [pasteText, setPasteText] = useState<string>('');
+  const [pasteFeedback, setPasteFeedback] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setSelectedTabItemIdx(0);
     setConfirmResetAll(false);
     setImportMessage(null);
+    setPasteFeedback(null);
+    setPasteText('');
+    setPasteBoxOpen(false);
   }, [slide.id]);
+
+  const composition = useMemo(() => analyzeSlideComposition(slide), [slide]);
+
+  const smartDataContext = useMemo(() => {
+    if (slide.layout === 'data-chart' && slide.chart) {
+      const analysis = analyzeFinancialData(slide.chart.config);
+      const recs = recommendChartKinds(slide.chart.config);
+      return {
+        source: 'chart' as const,
+        chartConfig: slide.chart.config,
+        analysis,
+        recommendations: recs,
+      };
+    }
+    if (slide.layout === 'ecosystem-matrix' && slide.matrix?.table) {
+      const { chartConfig, analysis } = analyzeMatrixTable(slide.matrix.table);
+      const recs = chartConfig ? recommendChartKinds(chartConfig) : [];
+      return {
+        source: 'matrix' as const,
+        chartConfig,
+        analysis,
+        recommendations: recs,
+      };
+    }
+    return null;
+  }, [slide]);
 
   useEffect(() => {
     if (!onReportActivity) return;
@@ -84,6 +143,184 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
 
   const updateField = <K extends keyof SlideData>(key: K, value: SlideData[K]) => {
     onUpdateSlide({ ...slide, [key]: value });
+  };
+
+  const handleInsertInsight = (ins: GeneratedInsight) => {
+    if (slide.layout === 'data-chart' && slide.chart) {
+      const existing = slide.chart.insights;
+      const newCard = {
+        label: ins.label,
+        value: ins.value,
+        text: ins.text,
+        accent: ins.accent,
+      };
+      const alreadyExists = existing.some(
+        (item) => item.label === newCard.label && item.value === newCard.value
+      );
+      if (alreadyExists) {
+        setPasteFeedback('Nhận định này đã có trong slide.');
+        return;
+      }
+      const nextInsights =
+        existing.length < 4 ? [...existing, newCard] : [...existing.slice(0, 3), newCard];
+      updateField('chart', { ...slide.chart, insights: nextInsights });
+      setPasteFeedback(`Đã chèn nhận định "${ins.label}" vào slide.`);
+      return;
+    }
+
+    if (slide.layout === 'ecosystem-matrix' && slide.matrix) {
+      const formatted = `${ins.label} (${ins.value}): ${ins.text}`;
+      if (slide.matrix.summaryPoints.includes(formatted)) {
+        setPasteFeedback('Nhận định này đã có trong bảng tổng hợp.');
+        return;
+      }
+      const nextPoints =
+        slide.matrix.summaryPoints.length < 4
+          ? [...slide.matrix.summaryPoints, formatted]
+          : [...slide.matrix.summaryPoints.slice(0, 3), formatted];
+      updateField('matrix', { ...slide.matrix, summaryPoints: nextPoints });
+      setPasteFeedback(`Đã chèn nhận định "${ins.label}" vào chân bảng.`);
+      return;
+    }
+
+    if (slide.layout === 'split-image' && slide.splitMedia) {
+      const nextBullets = [
+        ...slide.splitMedia.bullets,
+        { heading: `${ins.label} (${ins.value})`, text: ins.text },
+      ];
+      updateField('splitMedia', { ...slide.splitMedia, bullets: nextBullets });
+      setPasteFeedback(`Đã thêm luận điểm "${ins.label}" vào slide.`);
+    }
+  };
+
+  const handleApplyAllInsights = (insights: GeneratedInsight[]) => {
+    if (insights.length === 0) return;
+    if (slide.layout === 'data-chart' && slide.chart) {
+      updateField('chart', {
+        ...slide.chart,
+        insights: insights.slice(0, 3).map((g) => ({
+          label: g.label,
+          value: g.value,
+          text: g.text,
+          accent: g.accent,
+        })),
+      });
+      setPasteFeedback(`Đã cập nhật ${Math.min(3, insights.length)} thẻ nhận định từ số liệu mới.`);
+    } else if (slide.layout === 'ecosystem-matrix' && slide.matrix) {
+      updateField('matrix', {
+        ...slide.matrix,
+        summaryPoints: insights.slice(0, 3).map((g) => `${g.label} (${g.value}): ${g.text}`),
+      });
+      setPasteFeedback(`Đã cập nhật ${Math.min(3, insights.length)} gạch đầu dòng nhận định cho bảng.`);
+    }
+  };
+
+  const handleSelectRecommendedChart = (kind: ChartKind) => {
+    if (slide.layout === 'data-chart' && slide.chart) {
+      updateField('chart', {
+        ...slide.chart,
+        config: { ...slide.chart.config, kind },
+      });
+      setPasteFeedback('Đã đổi loại biểu đồ giữ nguyên 100% số liệu.');
+      return;
+    }
+
+    if (slide.layout === 'ecosystem-matrix' && smartDataContext?.chartConfig) {
+      const autoInsights = smartDataContext.analysis?.insights ?? [];
+      onUpdateSlide({
+        ...slide,
+        layout: 'data-chart',
+        theme: slide.theme === 'dark' ? 'light' : slide.theme,
+        chart: {
+          config: {
+            ...smartDataContext.chartConfig,
+            kind,
+            footnote:
+              slide.matrix?.table.footnote ??
+              'Nguồn: Chuyển đổi trực tiếp từ bảng số liệu BCTC hợp nhất FPT.',
+          },
+          insights:
+            autoInsights.length > 0
+              ? autoInsights.slice(0, 3).map((g) => ({
+                  label: g.label,
+                  value: g.value,
+                  text: g.text,
+                  accent: g.accent,
+                }))
+              : (slide.matrix?.summaryPoints ?? []).slice(0, 3).map((pt, i) => ({
+                  label: `Nhận định 0${i + 1}`,
+                  value: `0${i + 1}`,
+                  text: pt,
+                  accent: (['blue', 'orange', 'green'] as const)[i % 3],
+                })),
+        },
+      });
+      setPasteFeedback('Đã chuyển bảng số liệu sang Biểu đồ động tương ứng.');
+    }
+  };
+
+  const handleApplyTabularPaste = (targetMode: 'chart' | 'matrix') => {
+    const parsed = parseTabularPaste(pasteText);
+    if (!parsed) {
+      setPasteFeedback(
+        'Chưa nhận diện được bảng hợp lệ. Hãy dán ít nhất 2 dòng (tiêu đề cột + số liệu) phân tách bằng Tab, dấu | hoặc dấu ;.'
+      );
+      return;
+    }
+
+    const analysis = analyzeFinancialData(parsed.chartConfig);
+    const autoInsights = analysis.insights.slice(0, 3);
+
+    if (targetMode === 'chart') {
+      onUpdateSlide({
+        ...slide,
+        layout: 'data-chart',
+        theme: slide.theme === 'dark' ? 'light' : slide.theme,
+        chart: {
+          config: {
+            ...parsed.chartConfig,
+            footnote:
+              slide.chart?.config.footnote ??
+              'Nguồn: Dữ liệu phân tích tự động từ bảng số liệu nhập mới.',
+          },
+          insights:
+            autoInsights.length > 0
+              ? autoInsights.map((g) => ({
+                  label: g.label,
+                  value: g.value,
+                  text: g.text,
+                  accent: g.accent,
+                }))
+              : slide.chart?.insights ?? [],
+        },
+      });
+      setPasteFeedback(
+        `Đã nạp ${parsed.chartConfig.series.length} chuỗi × ${parsed.chartConfig.labels.length} kỳ và tự động chọn biểu đồ phù hợp nhất.`
+      );
+      setPasteBoxOpen(false);
+    } else {
+      onUpdateSlide({
+        ...slide,
+        layout: 'ecosystem-matrix',
+        theme: slide.theme === 'dark' ? 'light' : slide.theme,
+        hideMediaStrip: parsed.matrixTable.rows.length >= 6 ? true : slide.hideMediaStrip,
+        matrix: {
+          table: {
+            ...parsed.matrixTable,
+            compact: parsed.matrixTable.rows.length >= 8,
+            footnote: slide.matrix?.table.footnote,
+          },
+          summaryPoints:
+            autoInsights.length > 0
+              ? autoInsights.map((g) => `${g.label} (${g.value}): ${g.text}`)
+              : slide.matrix?.summaryPoints ?? ['Đã cập nhật bảng dữ liệu mới.'],
+        },
+      });
+      setPasteFeedback(
+        `Đã nạp bảng ${parsed.matrixTable.rows.length} dòng × ${parsed.matrixTable.headers.length} cột và sinh sẵn nhận định.`
+      );
+      setPasteBoxOpen(false);
+    }
   };
 
   const handleExportJson = () => {
@@ -223,27 +460,6 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="editor-duration" className={LABEL_CLASS}>
-                  Thời lượng (phút)
-                </label>
-                <input
-                  id="editor-duration"
-                  type="number"
-                  min={0.5}
-                  max={15}
-                  step={0.5}
-                  value={slide.durationMinutes}
-                  onChange={(e) => {
-                    const parsed = Number.parseFloat(e.target.value);
-                    if (Number.isFinite(parsed) && parsed > 0) {
-                      updateField('durationMinutes', parsed);
-                    }
-                  }}
-                  className={`${INPUT_CLASS} font-mono tabular-nums`}
-                />
-              </div>
-
-              <div>
                 <label htmlFor="editor-theme" className={LABEL_CLASS}>
                   Nền Slide
                 </label>
@@ -254,10 +470,80 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
                   className={INPUT_CLASS}
                 >
                   <option value="light">Trắng (#FFFFFF)</option>
-                  <option value="muted">Xám sáng (#F1F2F2)</option>
+                  <option value="muted">Xám sáng (#F4F6F9)</option>
                   <option value="dark">Xanh đậm (#061B3A)</option>
                 </select>
               </div>
+
+              <div>
+                <label htmlFor="editor-density" className={LABEL_CLASS}>
+                  Mật độ bố cục
+                </label>
+                <select
+                  id="editor-density"
+                  value={slide.layoutDensity ?? 'comfortable'}
+                  onChange={(e) =>
+                    updateField(
+                      'layoutDensity',
+                      e.target.value as 'comfortable' | 'compact'
+                    )
+                  }
+                  className={INPUT_CLASS}
+                >
+                  <option value="comfortable">Thoáng chuẩn (Mẫu 1)</option>
+                  <option value="compact">Cô đọng (nhiều số liệu)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Smart Layout Composition & Auto-Balance */}
+            <div className="rounded-xl border border-[#0066B3]/25 bg-[#F4F6F9] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0066B3]">
+                  <LayoutTemplate className="w-3.5 h-3.5 text-[#F37021]" />
+                  Gợi ý bố cục cân đối (Mẫu 1)
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-semibold text-[#061B3A]">
+                  {composition.profileLabel}
+                </span>
+              </div>
+
+              {onSwitchLayout && (
+                <div className="grid grid-cols-1 gap-1.5">
+                  {composition.recommendations.map((rec) => (
+                    <button
+                      key={rec.id}
+                      type="button"
+                      onClick={() =>
+                        onSwitchLayout(rec.layout, rec.imagePosition, rec.hideMediaStrip)
+                      }
+                      className="text-left p-2 rounded-lg bg-white border border-slate-200 hover:border-[#0066B3] transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-bold text-[#061B3A]">{rec.label}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#F37021]/15 text-[#D95B10] text-[10px] font-bold shrink-0">
+                          {rec.badge}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                        {rec.reason}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {onAutoBalanceSlide && (
+                <button
+                  type="button"
+                  data-testid="drawer-auto-balance-btn"
+                  onClick={onAutoBalanceSlide}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#0DB14B] hover:bg-[#09913d] text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Cân bằng bố cục tự động (cỡ chữ, lề & tỷ lệ ảnh)
+                </button>
+              )}
             </div>
           </>
         )}
@@ -277,6 +563,196 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
                 className={INPUT_CLASS}
               />
             </div>
+
+            {/* SMART DATA & CHART ASSISTANT (Active for Data-Chart, Matrix Tables, or on-demand Paste) */}
+            {(smartDataContext || slide.layout === 'split-image' || slide.layout === 'big-kpi' || slide.layout === 'comparison-grid') && (
+              <div
+                data-testid="smart-data-assistant"
+                className="rounded-xl border border-[#0066B3]/25 bg-[#F4F6F9] p-3 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0066B3]">
+                    <Sparkles className="w-3.5 h-3.5 text-[#F37021]" />
+                    Phân tích số liệu & Đề xuất biểu đồ
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="toggle-paste-table-btn"
+                    onClick={() => setPasteBoxOpen((v) => !v)}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      pasteBoxOpen
+                        ? 'bg-[#0066B3] text-white border-[#0066B3]'
+                        : 'bg-white text-[#061B3A] border-slate-200 hover:border-[#0066B3]'
+                    }`}
+                  >
+                    <ClipboardPaste className="w-3 h-3" />
+                    <span>Dán từ Word/Excel</span>
+                  </button>
+                </div>
+
+                {/* Word / Excel Tabular Paste Area */}
+                {pasteBoxOpen && (
+                  <div className="rounded-lg bg-white border border-slate-200 p-2.5 space-y-2">
+                    <p className="text-[11px] text-slate-600 leading-snug">
+                      Dán trực tiếp bảng số liệu từ Word hoặc Excel (dòng đầu là tiêu đề năm/chỉ tiêu, các cột phân tách bằng Tab, <code>|</code> hoặc <code>;</code>):
+                    </p>
+                    <textarea
+                      data-testid="tabular-paste-textarea"
+                      rows={5}
+                      value={pasteText}
+                      onChange={(e) => setPasteText(e.target.value)}
+                      placeholder={'Chỉ tiêu\t2021\t2022\t2023\t2024\t2025\nDoanh thu thuần\t35.657.263\t44.009.528\t52.617.901\t62.848.794\t70.112.825\nLợi nhuận sau thuế\t5.349.301\t6.491.343\t7.788.050\t9.427.423\t11.232.339'}
+                      className={`${INPUT_CLASS} font-mono text-[11px] leading-relaxed`}
+                    />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="parse-tabular-chart-btn"
+                        onClick={() => handleApplyTabularPaste('chart')}
+                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0066B3] hover:bg-[#005291] text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        <BarChart3 className="w-3.5 h-3.5" />
+                        Tạo Biểu đồ & Nhận định
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="parse-tabular-matrix-btn"
+                        onClick={() => handleApplyTabularPaste('matrix')}
+                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#061B3A] hover:bg-[#0c2b59] text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        <Table2 className="w-3.5 h-3.5" />
+                        Nạp Bảng số liệu
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {pasteFeedback && (
+                  <p
+                    data-testid="smart-assistant-feedback"
+                    className="text-[11px] font-medium text-[#0066B3] bg-white border border-[#0066B3]/20 rounded-lg px-2.5 py-1.5"
+                  >
+                    {pasteFeedback}
+                  </p>
+                )}
+
+                {/* Recommended Chart Types (2-3 suggestions) */}
+                {smartDataContext && smartDataContext.recommendations.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold text-[#061B3A]">
+                        {smartDataContext.source === 'chart'
+                          ? 'Đổi nhanh loại biểu đồ đề xuất (không mất số liệu):'
+                          : 'Chuyển bảng số liệu sang Biểu đồ đề xuất:'}
+                      </p>
+                      {smartDataContext.source === 'chart' && onSwitchLayout && (
+                        <button
+                          type="button"
+                          onClick={() => onSwitchLayout('ecosystem-matrix', undefined, true)}
+                          className="text-[10px] font-semibold text-[#0066B3] hover:underline cursor-pointer"
+                        >
+                          Xem dạng Bảng
+                        </button>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      {smartDataContext.recommendations.map((rec) => {
+                        const isActive =
+                          smartDataContext.source === 'chart' &&
+                          slide.chart?.config.kind === rec.kind;
+                        return (
+                          <button
+                            key={rec.kind}
+                            type="button"
+                            data-testid={`drawer-chart-rec-${rec.kind}`}
+                            onClick={() => handleSelectRecommendedChart(rec.kind)}
+                            className={`w-full text-left p-2 rounded-lg border transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-[#0066B3] text-white border-[#0066B3]'
+                                : 'bg-white text-[#061B3A] border-slate-200 hover:border-[#0066B3]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-[11px] font-bold">{rec.label}</span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
+                                  isActive
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-[#F37021]/15 text-[#D95B10]'
+                                }`}
+                              >
+                                {rec.badge}
+                              </span>
+                            </div>
+                            <p
+                              className={`text-[10px] mt-0.5 leading-snug ${
+                                isActive ? 'text-white/85' : 'text-slate-500'
+                              }`}
+                            >
+                              {rec.reason}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Auto-Analyzed Trend Insights (CAGR, %, Peak/Trough, Share, +/-) */}
+                {smartDataContext?.analysis && smartDataContext.analysis.insights.length > 0 && (
+                  <div className="space-y-1.5 pt-1 border-t border-slate-200/80">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-bold text-[#061B3A]">
+                        Nhận định tự động (Δ, %, CAGR, Đỉnh/Đáy):
+                      </p>
+                      <button
+                        type="button"
+                        data-testid="apply-all-insights-btn"
+                        onClick={() =>
+                          handleApplyAllInsights(smartDataContext.analysis!.insights)
+                        }
+                        className="text-[10px] font-bold text-[#0DB14B] hover:underline cursor-pointer"
+                      >
+                        Áp dụng tất cả
+                      </button>
+                    </div>
+                    <div className="space-y-1.5">
+                      {smartDataContext.analysis.insights.map((ins) => (
+                        <div
+                          key={ins.id}
+                          data-testid="smart-insight-item"
+                          className="rounded-lg bg-white border border-slate-200 p-2 flex items-start justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="px-1.5 py-0.5 rounded bg-[#0066B3]/10 text-[#0066B3] text-[9px] font-bold">
+                                {ins.tag}
+                              </span>
+                              <span className="text-[11px] font-bold text-[#061B3A]">
+                                {ins.label}
+                              </span>
+                              <span className="text-[11px] font-mono font-bold text-[#F37021]">
+                                {ins.value}
+                              </span>
+                            </div>
+                            <p className="text-[10.5px] text-slate-600 mt-0.5 leading-snug">
+                              {ins.text}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleInsertInsight(ins)}
+                            className="px-2 py-1 rounded-md bg-[#F4F6F9] hover:bg-[#0066B3] hover:text-white text-[#0066B3] text-[10px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                          >
+                            + Chèn
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* COVER */}
             {slide.layout === 'cover' && slide.coverMeta && (
@@ -314,10 +790,10 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
             {/* SECTION DIVIDER */}
             {slide.layout === 'section-divider' && slide.sectionMeta && (
               <div className="space-y-3 pt-2 border-t border-slate-100">
-                <p className="text-xs font-bold text-[#0066B3]">Nội dung Chương</p>
+                <p className="text-xs font-bold text-[#0066B3]">Nội dung Chương / Câu hỏi</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className={LABEL_CLASS}>Số chương</label>
+                    <label className={LABEL_CLASS}>Số câu / phần</label>
                     <input
                       type="text"
                       value={slide.sectionMeta.chapterIndex}
@@ -331,26 +807,23 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
                     />
                   </div>
                   <div>
-                    <label className={LABEL_CLASS}>Dự kiến (phút)</label>
+                    <label className={LABEL_CLASS}>Nhãn phạm vi</label>
                     <input
-                      type="number"
-                      min={1}
-                      value={slide.sectionMeta.estimatedMinutes}
-                      onChange={(e) => {
-                        const v = Number.parseFloat(e.target.value);
-                        if (Number.isFinite(v) && v > 0) {
-                          updateField('sectionMeta', {
-                            ...slide.sectionMeta!,
-                            estimatedMinutes: v,
-                          });
-                        }
-                      }}
-                      className={`${INPUT_CLASS} font-mono`}
+                      type="text"
+                      value={slide.sectionMeta.sectionBadge ?? ''}
+                      placeholder="VD: 3 Mục phân tích · 2021–2025"
+                      onChange={(e) =>
+                        updateField('sectionMeta', {
+                          ...slide.sectionMeta!,
+                          sectionBadge: e.target.value,
+                        })
+                      }
+                      className={INPUT_CLASS}
                     />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className={LABEL_CLASS}>Các mục chính trong chương</label>
+                  <label className={LABEL_CLASS}>Các mục chính trong phần này</label>
                   {slide.sectionMeta.topics.map((topic, idx) => (
                     <input
                       key={idx}
@@ -687,9 +1160,57 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
             {/* DATA CHART */}
             {slide.layout === 'data-chart' && slide.chart && (
               <div className="space-y-4 pt-2 border-t border-slate-100">
-                <p className="text-xs font-bold text-[#0066B3]">
-                  Dữ liệu Biểu đồ (cập nhật trực tiếp)
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-[#0066B3]">
+                    Dữ liệu Biểu đồ (cập nhật trực tiếp)
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextLabel = `Kỳ ${slide.chart!.config.labels.length + 1}`;
+                        updateField('chart', {
+                          ...slide.chart!,
+                          config: {
+                            ...slide.chart!.config,
+                            labels: [...slide.chart!.config.labels, nextLabel],
+                            series: slide.chart!.config.series.map((s) => ({
+                              ...s,
+                              values: [...s.values, 0],
+                            })),
+                          },
+                        });
+                      }}
+                      className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-semibold text-slate-700 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" /> Kỳ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const idx = slide.chart!.config.series.length;
+                        updateField('chart', {
+                          ...slide.chart!,
+                          config: {
+                            ...slide.chart!.config,
+                            series: [
+                              ...slide.chart!.config.series,
+                              {
+                                name: `Chuỗi ${idx + 1}`,
+                                color: FPT_SERIES_PALETTE[idx % FPT_SERIES_PALETTE.length],
+                                values: slide.chart!.config.labels.map(() => 0),
+                                unit: slide.chart!.config.yAxisUnit,
+                              },
+                            ],
+                          },
+                        });
+                      }}
+                      className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-semibold text-slate-700 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" /> Chuỗi
+                    </button>
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
@@ -707,12 +1228,13 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
                       }
                       className={INPUT_CLASS}
                     >
-                      <option value="grouped-bar">Cột nhóm</option>
-                      <option value="stacked-bar">Cột chồng</option>
-                      <option value="line">Đường xu hướng</option>
+                      <option value="grouped-bar">Cột nhóm / Âm-dương</option>
+                      <option value="stacked-bar">Cột chồng tổng hợp</option>
+                      <option value="stacked-100">Cột chồng 100%</option>
+                      <option value="line">Đường đa tuyến</option>
                       <option value="donut">Tròn Donut</option>
-                      <option value="horizontal-bar">Cột ngang</option>
-                      <option value="waterfall">Thác nước</option>
+                      <option value="horizontal-bar">Cột ngang độ nhạy</option>
+                      <option value="waterfall">Thác nước (Waterfall)</option>
                     </select>
                   </div>
                   <div>
@@ -782,6 +1304,24 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
                         }}
                         className={`${INPUT_CLASS} font-semibold`}
                       />
+                      {slide.chart!.config.series.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateField('chart', {
+                              ...slide.chart!,
+                              config: {
+                                ...slide.chart!.config,
+                                series: slide.chart!.config.series.filter((_, i) => i !== sIdx),
+                              },
+                            })
+                          }
+                          aria-label={`Xóa chuỗi ${s.name}`}
+                          className="p-1.5 rounded text-slate-400 hover:text-[#F37021] cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       {s.values.map((val, vIdx) => (
@@ -835,7 +1375,9 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
 
                 {/* Right-side Insights */}
                 <div className="space-y-2.5">
-                  <p className="text-xs font-bold text-[#0066B3]">3 Thẻ nhận định bên phải</p>
+                  <p className="text-xs font-bold text-[#0066B3]">
+                    Các thẻ nhận định bên phải ({slide.chart.insights.length})
+                  </p>
                   {slide.chart.insights.map((ins, idx) => (
                     <div
                       key={idx}
@@ -958,13 +1500,80 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
             {/* ECOSYSTEM MATRIX */}
             {slide.layout === 'ecosystem-matrix' && slide.matrix && (
               <div className="space-y-3 pt-2 border-t border-slate-100">
-                <p className="text-xs font-bold text-[#0066B3]">Bảng ma trận & Điểm nhấn</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-[#0066B3]">
+                    Bảng ma trận & Số liệu ({slide.matrix.table.rows.length} dòng)
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newRow = slide.matrix!.table.headers.map((_, idx) =>
+                        idx === 0 ? 'Chỉ tiêu mới' : '0'
+                      );
+                      updateField('matrix', {
+                        ...slide.matrix!,
+                        table: {
+                          ...slide.matrix!.table,
+                          rows: [...slide.matrix!.table.rows, newRow],
+                        },
+                      });
+                    }}
+                    className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-semibold text-slate-700 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> Thêm hàng
+                  </button>
+                </div>
+
+                {/* Editable Column Headers */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-1.5">
+                  <p className="text-[11px] font-bold text-slate-500">Tiêu đề cột</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {slide.matrix.table.headers.map((h, hIdx) => (
+                      <input
+                        key={hIdx}
+                        type="text"
+                        value={h}
+                        onChange={(e) => {
+                          const headers = slide.matrix!.table.headers.map((col, i) =>
+                            i === hIdx ? e.target.value : col
+                          );
+                          updateField('matrix', {
+                            ...slide.matrix!,
+                            table: { ...slide.matrix!.table, headers },
+                          });
+                        }}
+                        className={`${INPUT_CLASS} text-xs font-semibold`}
+                      />
+                    ))}
+                  </div>
+                </div>
+
                 {slide.matrix.table.rows.map((row, rIdx) => (
                   <div
                     key={rIdx}
                     className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-1.5"
                   >
-                    <p className="text-[11px] font-bold text-slate-500">Hàng #{rIdx + 1}</p>
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold text-slate-500">Hàng #{rIdx + 1}</p>
+                      {slide.matrix!.table.rows.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateField('matrix', {
+                              ...slide.matrix!,
+                              table: {
+                                ...slide.matrix!.table,
+                                rows: slide.matrix!.table.rows.filter((_, i) => i !== rIdx),
+                              },
+                            })
+                          }
+                          aria-label={`Xóa hàng ${rIdx + 1}`}
+                          className="p-1 rounded text-slate-400 hover:text-[#F37021] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                     {row.map((cell, cIdx) => (
                       <div key={cIdx}>
                         <label className="block text-[10px] text-slate-400">
@@ -991,7 +1600,9 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
                   </div>
                 ))}
                 <div className="space-y-1.5">
-                  <label className={LABEL_CLASS}>3 Nhận định tổng hợp</label>
+                  <label className={LABEL_CLASS}>
+                    Nhận định tổng hợp ({slide.matrix.summaryPoints.length})
+                  </label>
                   {slide.matrix.summaryPoints.map((pt, idx) => (
                     <textarea
                       key={idx}
@@ -1301,7 +1912,7 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
                       className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[#F37021]/40 text-[#F37021] hover:bg-[#F37021]/10 text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      Khôi phục toàn bộ 50 slides về bản PDF gốc
+                      Khôi phục toàn bộ {totalSlides} slides về báo cáo gốc
                     </button>
                   ) : (
                     <div className="rounded-lg border border-[#F37021] bg-[#F37021]/10 p-3 space-y-2">
@@ -1339,7 +1950,7 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
       {/* Footer */}
       <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
         <span className="text-[11px] text-slate-500">
-          {isCustomized ? 'Đã lưu thay đổi cục bộ' : 'Đang dùng dữ liệu PDF gốc'}
+          {isCustomized ? 'Đã lưu thay đổi' : 'Đang dùng dữ liệu báo cáo gốc Nhóm 5'}
         </span>
         {isCustomized && (
           <button

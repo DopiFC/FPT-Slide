@@ -210,7 +210,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     Toàn bộ {slides.length} slides (Khuyên dùng)
                   </div>
                   <div className="text-xs text-slate-500 mt-0.5">
-                    Đầy đủ 5 chương, biểu đồ và ghi chú diễn giả 90 phút
+                    Đầy đủ 5 câu phân tích, bảng số liệu, biểu đồ và ghi chú diễn giả
                   </div>
                 </button>
 

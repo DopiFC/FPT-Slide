@@ -7,9 +7,10 @@ import type {
   SlideData,
   SlideLayout,
 } from '../types/presentation';
-import { parseDeckOverridesJson, mergeSlidesWithOverrides } from './presentation';
+import { formatViNumber, parseDeckOverridesJson, mergeSlidesWithOverrides } from './presentation';
+import { analyzeMatrixTable } from './smartSlideEngine';
 
-export const PROJECT_STORAGE_KEY = 'fpt_presentation_visual_project_v2';
+export const PROJECT_STORAGE_KEY = 'fpt_presentation_visual_project_v3';
 export const GRID_SNAP_PX = 12;
 
 export interface LayoutPresetOption {
@@ -137,8 +138,7 @@ export function createNewSlideAfter(slides: SlideData[], index: number): SlideDa
     chapterTitle: refSlide?.chapterTitle ?? 'Nội dung bổ sung',
     layout: 'split-image',
     theme: 'light',
-    durationMinutes: 1.5,
-    kicker: `Slide bổ sung · Chương ${refSlide?.chapterNumber ?? 1}`,
+    kicker: `Slide bổ sung · Câu ${refSlide?.chapterNumber ?? 1}`,
     title: 'Tiêu đề Slide mới — Nhấp trực tiếp để chỉnh sửa',
     subtitle: 'Tóm tắt luận điểm chính từ Báo cáo Tài chính Tập đoàn FPT.',
     splitMedia: {
@@ -153,7 +153,7 @@ export function createNewSlideAfter(slides: SlideData[], index: number): SlideDa
         },
         {
           heading: 'Luận điểm trọng tâm 02',
-          text: 'Bạn có thể đổi sang 10 bố cục mẫu, kéo thả vị trí khối hoặc chèn thêm biểu đồ/hình ảnh.',
+          text: 'Bạn có thể đổi sang các bố cục mẫu chuẩn FPT, cân bằng bố cục tự động hoặc dán bảng số liệu.',
         },
       ],
       callout: {
@@ -163,7 +163,7 @@ export function createNewSlideAfter(slides: SlideData[], index: number): SlideDa
       },
     },
     speakerNotes: [
-      'Ghi chú diễn giả cho slide mới — bạn có thể cập nhật nội dung trong bảng Sửa chi tiết.',
+      'Ghi chú diễn giả cho slide mới — bạn có thể cập nhật nội dung trong bảng Số liệu & Ghi chú.',
     ],
   };
   const next = [...slides];
@@ -267,7 +267,8 @@ function extractGenericItems(slide: SlideData): { heading: string; value: string
 export function convertSlideToLayout(
   slide: SlideData,
   targetLayout: SlideLayout,
-  imagePosition?: 'left' | 'right'
+  imagePosition?: 'left' | 'right',
+  hideMediaStrip?: boolean
 ): SlideData {
   const items = extractGenericItems(slide);
   const existingImages = getSlideVisualImages(slide);
@@ -278,6 +279,7 @@ export function convertSlideToLayout(
   const next: SlideData = {
     ...slide,
     layout: targetLayout,
+    ...(hideMediaStrip !== undefined ? { hideMediaStrip } : {}),
     theme:
       targetLayout === 'cover' || targetLayout === 'section-divider' || targetLayout === 'closing-qa'
         ? 'dark'
@@ -401,26 +403,103 @@ export function convertSlideToLayout(
 
     case 'data-chart':
       if (!next.chart) {
-        const defaultChart: ChartConfig = {
-          kind: 'grouped-bar',
-          labels: ['2021', '2022', '2023', '2024', '2025'],
-          yAxisUnit: 'Tỷ đồng',
-          decimals: 0,
-          series: [
-            { name: 'Doanh thu thuần', color: '#0066B3', values: [35657, 44010, 52618, 62849, 70113], unit: 'tỷ' },
-            { name: 'Lợi nhuận sau thuế', color: '#F37021', values: [5349, 6491, 7788, 9427, 11232], unit: 'tỷ' },
-          ],
-          footnote: 'Nguồn: BCTC hợp nhất Tập đoàn FPT giai đoạn 2021–2025.',
-        };
-        next.chart = {
-          config: defaultChart,
-          insights: items.slice(0, 3).map((it, idx) => ({
-            label: it.heading,
-            value: it.value,
-            text: it.text,
-            accent: accents[idx % 3],
-          })),
-        };
+        const extractedFromMatrix = slide.matrix?.table
+          ? analyzeMatrixTable(slide.matrix.table)
+          : { chartConfig: null, analysis: null };
+
+        if (extractedFromMatrix.chartConfig) {
+          const generatedInsights = extractedFromMatrix.analysis?.insights ?? [];
+          next.chart = {
+            config: {
+              ...extractedFromMatrix.chartConfig,
+              footnote:
+                slide.matrix?.table.footnote ??
+                'Nguồn: Dữ liệu chuyển đổi trực tiếp từ bảng số liệu BCTC hợp nhất FPT.',
+            },
+            insights:
+              generatedInsights.length > 0
+                ? generatedInsights.slice(0, 3).map((g) => ({
+                    label: g.label,
+                    value: g.value,
+                    text: g.text,
+                    accent: g.accent,
+                  }))
+                : items.slice(0, 3).map((it, idx) => ({
+                    label: it.heading,
+                    value: it.value,
+                    text: it.text,
+                    accent: accents[idx % 3],
+                  })),
+          };
+        } else {
+          const defaultChart: ChartConfig = {
+            kind: 'grouped-bar',
+            labels: ['2021', '2022', '2023', '2024', '2025'],
+            yAxisUnit: 'triệu đồng',
+            decimals: 0,
+            series: [
+              {
+                name: 'Doanh thu thuần',
+                color: '#0066B3',
+                values: [35657263, 44009528, 52617901, 62848794, 70112825],
+                unit: 'triệu đồng',
+              },
+              {
+                name: 'Lợi nhuận sau thuế',
+                color: '#F37021',
+                values: [5349301, 6491343, 7788050, 9427423, 11232339],
+                unit: 'triệu đồng',
+              },
+            ],
+            footnote: 'Nguồn: BCTC hợp nhất Tập đoàn FPT giai đoạn 2021–2025.',
+          };
+          next.chart = {
+            config: defaultChart,
+            insights: items.slice(0, 3).map((it, idx) => ({
+              label: it.heading,
+              value: it.value,
+              text: it.text,
+              accent: accents[idx % 3],
+            })),
+          };
+        }
+      }
+      break;
+
+    case 'ecosystem-matrix':
+      if (!next.matrix) {
+        if (slide.chart?.config) {
+          const cfg = slide.chart.config;
+          const dec = cfg.decimals ?? (cfg.yAxisUnit === 'triệu đồng' ? 0 : 2);
+          const headers = [`Chỉ tiêu (${cfg.yAxisUnit || 'đơn vị'})`, ...cfg.labels];
+          const rows = cfg.series.map((s) => [
+            s.name,
+            ...cfg.labels.map((_, idx) => formatViNumber(s.values[idx] ?? 0, dec)),
+          ]);
+          next.matrix = {
+            table: {
+              headers,
+              rows,
+              highlightCol: headers.length - 1,
+              numericCols: headers.slice(1).map((_, idx) => idx + 1),
+              footnote: cfg.footnote,
+            },
+            summaryPoints:
+              slide.chart.insights.length > 0
+                ? slide.chart.insights.slice(0, 3).map((ins) => `${ins.label} (${ins.value}): ${ins.text}`)
+                : items.slice(0, 3).map((it) => `${it.heading}: ${it.text}`),
+          };
+        } else {
+          next.matrix = {
+            table: {
+              headers: ['Hạng mục', 'Chỉ số / Giá trị', 'Nội dung trọng tâm'],
+              rows: items.slice(0, 5).map((it) => [it.heading, it.value, it.text]),
+              highlightCol: 1,
+              numericCols: [1],
+            },
+            summaryPoints: items.slice(0, 3).map((it) => `${it.heading}: ${it.text}`),
+          };
+        }
       }
       break;
 
@@ -554,7 +633,7 @@ export function createFreeformBlock(kind: 'text' | 'image' | 'chart'): FreeformB
         {
           name: 'Cơ cấu Doanh thu 2025',
           color: '#0066B3',
-          values: [63.4, 27.9, 8.7],
+          values: [63.4, 27.8, 8.8],
           unit: '%',
         },
       ],
