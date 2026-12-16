@@ -22353,8 +22353,8 @@ function encodeSlideMediaRels(layout) {
 	let fs;
 	let https;
 	const loadNodeDeps = isNode ? () => __awaiter(this, void 0, void 0, function* () {
-		({default: fs} = yield __vitePreload(() => import("./__vite-browser-external-D7BzxpHV.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url));
-		({default: https} = yield __vitePreload(() => import("./__vite-browser-external-D7BzxpHV.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url));
+		({default: fs} = yield __vitePreload(() => import("./__vite-browser-external-w_TmqskS.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url));
+		({default: https} = yield __vitePreload(() => import("./__vite-browser-external-w_TmqskS.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url));
 	}) : () => __awaiter(this, void 0, void 0, function* () {});
 	if (isNode) loadNodeDeps();
 	const imageProms = [];
@@ -24097,7 +24097,7 @@ var PptxGenJS = class {
 				outputType
 			});
 			if (isNode) {
-				const { promises: fs } = yield __vitePreload(() => import("./__vite-browser-external-D7BzxpHV.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url);
+				const { promises: fs } = yield __vitePreload(() => import("./__vite-browser-external-w_TmqskS.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url);
 				const { writeFile } = fs;
 				yield writeFile(fileName, data);
 				return fileName;
@@ -63935,6 +63935,47 @@ function logFirestoreError(error, operationType, path) {
 	return errInfo;
 }
 var PROVISIONED_USER_DOMAIN = "fpt-deck.app";
+var COLLABORATOR_PALETTE = [
+	"#F37021",
+	"#0DB14B",
+	"#7C3AED",
+	"#E11D48",
+	"#0891B2",
+	"#D97706"
+];
+function pickCollaboratorColor(seed, role) {
+	if (role === "admin") return "#0066B3";
+	let hash = 0;
+	for (let i = 0; i < seed.length; i += 1) hash = hash * 31 + seed.charCodeAt(i) >>> 0;
+	return COLLABORATOR_PALETTE[hash % COLLABORATOR_PALETTE.length];
+}
+function describeEditingField(fieldKey) {
+	const key = (fieldKey ?? "").trim();
+	if (!key) return "";
+	if (key === "title") return "Đang sửa Tiêu đề slide";
+	if (key === "subtitle") return "Đang sửa Phụ đề";
+	if (key === "kicker") return "Đang sửa Nhãn đầu mục";
+	if (key.startsWith("kpi")) return "Đang sửa Chỉ số KPI";
+	if (key.startsWith("tab")) return "Đang sửa Nội dung Tab";
+	if (key.startsWith("quote")) return "Đang sửa Trích dẫn";
+	if (key.startsWith("timeline")) return "Đang sửa Mốc thời gian";
+	if (key.startsWith("compare") || key.startsWith("col")) return "Đang sửa Bảng so sánh";
+	if (key.startsWith("drag:")) return "Đang kéo vị trí khối";
+	if (key.startsWith("resize:")) return "Đang đổi kích thước khối";
+	if (key.startsWith("free:") || key.startsWith("block")) return "Đang sửa Khối nội dung";
+	if (key === "drawer:chart") return "Đang chỉnh Biểu đồ & Số liệu";
+	if (key === "drawer:table") return "Đang chỉnh Bảng dữ liệu";
+	if (key === "drawer:notes") return "Đang sửa Ghi chú diễn giả";
+	if (key.startsWith("drawer:")) return "Đang chỉnh Số liệu chi tiết";
+	if (key.startsWith("image:")) return "Đang thay Hình ảnh";
+	return "Đang chỉnh nội dung";
+}
+function shouldAcceptRemoteSlideUpdate(remoteUpdatedBy, localNormalizedEmail, localDirtyUntilMs, nowMs = Date.now()) {
+	const remoteEmail = remoteUpdatedBy ? normalizeEmail(remoteUpdatedBy) : "";
+	if (remoteEmail && localNormalizedEmail && remoteEmail !== localNormalizedEmail) return true;
+	if (!localNormalizedEmail) return true;
+	return nowMs >= localDirtyUntilMs;
+}
 function normalizeEmail(raw) {
 	return raw.trim().toLowerCase();
 }
@@ -64068,8 +64109,10 @@ function isPresenceFresh(lastActiveMs, nowMs = Date.now(), ttlMs = 12e4) {
 	return nowMs - lastActiveMs <= ttlMs;
 }
 // src/firebase/useCollaborativeDeck.ts
-var SLIDE_DEBOUNCE_MS = 550;
-var PRESENCE_HEARTBEAT_MS = 35e3;
+var SLIDE_DEBOUNCE_MS = 350;
+var PRESENCE_HEARTBEAT_MS = 25e3;
+var PRESENCE_TTL_MS = 75e3;
+var CURSOR_THROTTLE_MS = 240;
 function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onCloudStateApplied, onStatusFlash }) {
 	const [firebaseUser, setFirebaseUser] = (0, import_react.useState)(null);
 	const [authReady, setAuthReady] = (0, import_react.useState)(!isFirebaseConfigured);
@@ -64088,6 +64131,7 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 	}]);
 	const [isEmailAllowed, setIsEmailAllowed] = (0, import_react.useState)(false);
 	const [allowedEditors, setAllowedEditors] = (0, import_react.useState)([]);
+	const [deckDocChecked, setDeckDocChecked] = (0, import_react.useState)(!isFirebaseConfigured);
 	const [isCloudSeeded, setIsCloudSeeded] = (0, import_react.useState)(false);
 	const [syncState, setSyncState] = (0, import_react.useState)(isFirebaseConfigured ? "idle" : "offline");
 	const [isSeedingCloud, setIsSeedingCloud] = (0, import_react.useState)(false);
@@ -64099,8 +64143,22 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 		exists: false
 	});
 	const cloudSlidesMapRef = (0, import_react.useRef)({});
+	const slidesInitialLoadedRef = (0, import_react.useRef)(false);
+	const autoBootstrapInFlightRef = (0, import_react.useRef)(false);
 	const pendingSlideTimersRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
 	const activeSlideDirtyUntilRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const normalizedUserEmailRef = (0, import_react.useRef)(null);
+	const presenceListRef = (0, import_react.useRef)([]);
+	const activeFieldRef = (0, import_react.useRef)("");
+	const activeLabelRef = (0, import_react.useRef)("");
+	const cursorPosRef = (0, import_react.useRef)({
+		x: -1,
+		y: -1
+	});
+	const activityTimerRef = (0, import_react.useRef)(null);
+	const lastCursorPushMsRef = (0, import_react.useRef)(0);
+	const cursorTrailingTimerRef = (0, import_react.useRef)(null);
+	const pushPresenceNowRef = (0, import_react.useRef)(() => {});
 	const onCloudStateAppliedRef = (0, import_react.useRef)(onCloudStateApplied);
 	onCloudStateAppliedRef.current = onCloudStateApplied;
 	const onStatusFlashRef = (0, import_react.useRef)(onStatusFlash);
@@ -64139,6 +64197,7 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 		isLocalDemoMode,
 		demoRole
 	]);
+	normalizedUserEmailRef.current = normalizedUserEmail;
 	(0, import_react.useEffect)(() => {
 		if (isLocalDemoMode || !db || !firebaseUser?.email) {
 			setIsEmailAllowed(false);
@@ -64218,6 +64277,7 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 	(0, import_react.useEffect)(() => {
 		if (isLocalDemoMode || !db) return;
 		const unsub = onSnapshot(Ye(db, "presentations", DECK_ID), (snap) => {
+			setDeckDocChecked(true);
 			if (!snap.exists()) {
 				cloudMetaRef.current.exists = false;
 				setIsCloudSeeded(false);
@@ -64233,25 +64293,70 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 			setIsCloudSeeded(true);
 			applyMergedCloudState();
 		}, (err) => {
+			setDeckDocChecked(true);
 			logFirestoreError(err, OperationType.GET, `presentations/${DECK_ID}`);
 		});
 		return () => unsub();
 	}, [isLocalDemoMode, applyMergedCloudState]);
 	(0, import_react.useEffect)(() => {
+		if (isLocalDemoMode || !db || !canEdit || !normalizedUserEmail || !deckDocChecked || isCloudSeeded || autoBootstrapInFlightRef.current) return;
+		autoBootstrapInFlightRef.current = true;
+		setDoc(Ye(db, "presentations", DECK_ID), {
+			title: DEFAULT_DECK_TITLE,
+			logoUrl: cloudMetaRef.current.logoUrl ?? "",
+			customImages: stripUndefinedDeep(cloudMetaRef.current.customImages ?? {}),
+			slideOrder: defaultSlides.map((s) => String(s.id)),
+			isPublic: true,
+			updatedAt: serverTimestamp(),
+			updatedBy: normalizedUserEmail
+		}).then(() => {
+			cloudMetaRef.current.exists = true;
+			setIsCloudSeeded(true);
+			setSyncState("saved");
+		}).catch((err) => {
+			logFirestoreError(err, OperationType.CREATE, `presentations/${DECK_ID}`);
+		}).finally(() => {
+			autoBootstrapInFlightRef.current = false;
+		});
+	}, [
+		isLocalDemoMode,
+		canEdit,
+		normalizedUserEmail,
+		deckDocChecked,
+		isCloudSeeded,
+		defaultSlides
+	]);
+	(0, import_react.useEffect)(() => {
 		if (isLocalDemoMode || !db) return;
+		slidesInitialLoadedRef.current = false;
 		const unsub = onSnapshot(query(collection(db, "presentations", DECK_ID, "slides"), where("isPublic", "==", true), limit(100)), (snap) => {
 			const now = Date.now();
+			const myEmail = normalizedUserEmailRef.current;
 			const nextMap = {};
 			snap.forEach((docSnap) => {
 				const payload = docSnap.data();
 				if (payload && payload.data && typeof payload.data === "object") {
 					const sid = String(payload.slideId ?? docSnap.id);
-					if ((activeSlideDirtyUntilRef.current.get(sid) ?? 0) > now && cloudSlidesMapRef.current[sid]) nextMap[sid] = cloudSlidesMapRef.current[sid];
+					const dirtyUntil = activeSlideDirtyUntilRef.current.get(sid) ?? 0;
+					if (!shouldAcceptRemoteSlideUpdate(typeof payload.updatedBy === "string" ? payload.updatedBy : void 0, myEmail, dirtyUntil, now) && cloudSlidesMapRef.current[sid]) nextMap[sid] = cloudSlidesMapRef.current[sid];
 					else nextMap[sid] = payload.data;
 				}
 			});
+			if (slidesInitialLoadedRef.current) {
+				for (const change of snap.docChanges()) if (change.type === "added" || change.type === "modified") {
+					const payload = change.doc.data();
+					const remoteBy = typeof payload?.updatedBy === "string" ? normalizeEmail(payload.updatedBy) : "";
+					if (remoteBy && myEmail && remoteBy !== myEmail) {
+						const sid = String(payload.slideId ?? change.doc.id);
+						const actorName = presenceListRef.current.find((p) => normalizeEmail(p.email) === remoteBy)?.displayName || remoteBy.split("@")[0];
+						onStatusFlashRef.current(`${actorName} vừa đồng bộ Slide ${sid}`);
+						break;
+					}
+				}
+			}
+			slidesInitialLoadedRef.current = true;
 			cloudSlidesMapRef.current = nextMap;
-			if (Object.keys(nextMap).length > 0) applyMergedCloudState();
+			if (Object.keys(nextMap).length > 0 || cloudMetaRef.current.exists) applyMergedCloudState();
 		}, (err) => {
 			logFirestoreError(err, OperationType.LIST, `presentations/${DECK_ID}/slides`);
 		});
@@ -64294,6 +64399,7 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 	]);
 	(0, import_react.useEffect)(() => {
 		if (isLocalDemoMode || !db || !canEdit || !isCloudSeeded) {
+			presenceListRef.current = [];
 			setPresenceList([]);
 			return;
 		}
@@ -64303,33 +64409,69 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 			snap.forEach((docSnap) => {
 				const data = docSnap.data();
 				const lastActiveMs = data.lastActive instanceof Timestamp ? data.lastActive.toMillis() : now;
-				if (isPresenceFresh(lastActiveMs, now)) active.push({
-					uid: String(data.uid ?? docSnap.id),
-					deckId: DECK_ID,
-					email: String(data.email ?? ""),
-					displayName: String(data.displayName ?? "Cộng tác viên"),
-					photoURL: String(data.photoURL ?? ""),
-					role: data.role === "admin" ? "admin" : "editor",
-					currentSlideId: Number(data.currentSlideId ?? 1),
-					isEditing: Boolean(data.isEditing),
-					lastActiveMs
-				});
+				if (isPresenceFresh(lastActiveMs, now, PRESENCE_TTL_MS)) {
+					const peerRole = data.role === "admin" ? "admin" : "editor";
+					const peerEmail = String(data.email ?? "");
+					const peerUid = String(data.uid ?? docSnap.id);
+					active.push({
+						uid: peerUid,
+						deckId: DECK_ID,
+						email: peerEmail,
+						displayName: String(data.displayName ?? "Cộng tác viên"),
+						photoURL: String(data.photoURL ?? ""),
+						role: peerRole,
+						currentSlideId: Number(data.currentSlideId ?? 1),
+						isEditing: Boolean(data.isEditing),
+						activeField: typeof data.activeField === "string" ? data.activeField : "",
+						activeLabel: typeof data.activeLabel === "string" ? data.activeLabel : "",
+						cursorX: typeof data.cursorX === "number" ? data.cursorX : -1,
+						cursorY: typeof data.cursorY === "number" ? data.cursorY : -1,
+						accentColor: typeof data.accentColor === "string" && data.accentColor.length >= 4 ? data.accentColor : pickCollaboratorColor(peerEmail || peerUid, peerRole),
+						lastActiveMs
+					});
+				}
 			});
+			presenceListRef.current = active;
 			setPresenceList(active);
 		}, (err) => {
 			logFirestoreError(err, OperationType.LIST, `presentations/${DECK_ID}/presence`);
 		});
-		return () => unsub();
+		const pruneTimer = window.setInterval(() => {
+			const now = Date.now();
+			const filtered = presenceListRef.current.filter((p) => isPresenceFresh(p.lastActiveMs, now, PRESENCE_TTL_MS));
+			if (filtered.length !== presenceListRef.current.length) {
+				presenceListRef.current = filtered;
+				setPresenceList(filtered);
+			}
+		}, 15e3);
+		return () => {
+			unsub();
+			window.clearInterval(pruneTimer);
+		};
 	}, [
 		isLocalDemoMode,
 		canEdit,
 		isCloudSeeded
 	]);
 	(0, import_react.useEffect)(() => {
-		if (isLocalDemoMode || !db || !canEdit || !isCloudSeeded || !userProfile) return;
+		activeFieldRef.current = "";
+		activeLabelRef.current = "";
+		cursorPosRef.current = {
+			x: -1,
+			y: -1
+		};
+	}, [currentSlideId, isEditMode]);
+	(0, import_react.useEffect)(() => {
+		if (isLocalDemoMode || !db || !canEdit || !isCloudSeeded || !userProfile) {
+			pushPresenceNowRef.current = () => {};
+			return;
+		}
 		const presenceRef = Ye(db, "presentations", DECK_ID, "presence", userProfile.uid);
 		const presenceRole = isAdmin ? "admin" : "editor";
+		const myColor = pickCollaboratorColor(userProfile.email || userProfile.uid, presenceRole);
 		const pushPresence = () => {
+			const cx = cursorPosRef.current.x;
+			const cy = cursorPosRef.current.y;
 			setDoc(presenceRef, {
 				uid: userProfile.uid,
 				deckId: DECK_ID,
@@ -64339,15 +64481,26 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 				role: presenceRole,
 				currentSlideId: Math.max(1, Math.floor(currentSlideId)),
 				isEditing: isEditMode,
+				activeField: activeFieldRef.current.slice(0, 120),
+				activeLabel: activeLabelRef.current.slice(0, 160),
+				cursorX: Number.isFinite(cx) ? Math.max(-1, Math.min(100, Math.round(cx * 10) / 10)) : -1,
+				cursorY: Number.isFinite(cy) ? Math.max(-1, Math.min(100, Math.round(cy * 10) / 10)) : -1,
+				accentColor: myColor,
 				lastActive: serverTimestamp()
 			}).catch((err) => {
 				logFirestoreError(err, OperationType.WRITE, `presentations/${DECK_ID}/presence/${userProfile.uid}`);
 			});
 		};
+		pushPresenceNowRef.current = pushPresence;
 		pushPresence();
 		const timer = window.setInterval(pushPresence, PRESENCE_HEARTBEAT_MS);
+		const handlePageHide = () => {
+			deleteDoc(presenceRef).catch(() => {});
+		};
+		window.addEventListener("pagehide", handlePageHide);
 		return () => {
 			window.clearInterval(timer);
+			window.removeEventListener("pagehide", handlePageHide);
 		};
 	}, [
 		isLocalDemoMode,
@@ -64357,6 +64510,62 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 		isAdmin,
 		currentSlideId,
 		isEditMode
+	]);
+	const reportEditingActivity = (0, import_react.useCallback)((fieldKey, customLabel) => {
+		if (isLocalDemoMode || !canEdit || !isCloudSeeded) return;
+		const nextField = (fieldKey ?? "").trim().slice(0, 120);
+		const nextLabel = (customLabel ?? describeEditingField(nextField)).trim().slice(0, 160);
+		if (activeFieldRef.current === nextField && activeLabelRef.current === nextLabel) return;
+		activeFieldRef.current = nextField;
+		activeLabelRef.current = nextLabel;
+		if (activityTimerRef.current !== null) window.clearTimeout(activityTimerRef.current);
+		activityTimerRef.current = window.setTimeout(() => {
+			activityTimerRef.current = null;
+			pushPresenceNowRef.current();
+		}, 70);
+	}, [
+		isLocalDemoMode,
+		canEdit,
+		isCloudSeeded
+	]);
+	const reportCanvasPointer = (0, import_react.useCallback)((xPct, yPct) => {
+		if (isLocalDemoMode || !canEdit || !isCloudSeeded || !userProfile) return;
+		const clampedX = xPct < 0 ? -1 : Math.max(0, Math.min(100, Math.round(xPct * 10) / 10));
+		const clampedY = yPct < 0 ? -1 : Math.max(0, Math.min(100, Math.round(yPct * 10) / 10));
+		if (!presenceListRef.current.some((p) => p.uid !== userProfile.uid && p.currentSlideId === currentSlideId)) {
+			cursorPosRef.current = {
+				x: clampedX,
+				y: clampedY
+			};
+			return;
+		}
+		const prev = cursorPosRef.current;
+		const leavingCanvas = clampedX < 0 || clampedY < 0;
+		if (!leavingCanvas && Math.abs(prev.x - clampedX) < 1.5 && Math.abs(prev.y - clampedY) < 1.5) return;
+		cursorPosRef.current = {
+			x: clampedX,
+			y: clampedY
+		};
+		const now = Date.now();
+		const elapsed = now - lastCursorPushMsRef.current;
+		if (leavingCanvas || elapsed >= CURSOR_THROTTLE_MS) {
+			if (cursorTrailingTimerRef.current !== null) {
+				window.clearTimeout(cursorTrailingTimerRef.current);
+				cursorTrailingTimerRef.current = null;
+			}
+			lastCursorPushMsRef.current = now;
+			pushPresenceNowRef.current();
+		} else if (cursorTrailingTimerRef.current === null) cursorTrailingTimerRef.current = window.setTimeout(() => {
+			cursorTrailingTimerRef.current = null;
+			lastCursorPushMsRef.current = Date.now();
+			pushPresenceNowRef.current();
+		}, CURSOR_THROTTLE_MS - elapsed);
+	}, [
+		isLocalDemoMode,
+		canEdit,
+		isCloudSeeded,
+		userProfile,
+		currentSlideId
 	]);
 	const clearMyPresence = (0, import_react.useCallback)(async () => {
 		if (isLocalDemoMode || !db || !userProfile || !canEdit) return;
@@ -64539,21 +64748,38 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 		const firestore = db;
 		const sid = String(updatedSlide.id);
 		cloudSlidesMapRef.current[sid] = updatedSlide;
-		activeSlideDirtyUntilRef.current.set(sid, Date.now() + 1400);
+		activeSlideDirtyUntilRef.current.set(sid, Date.now() + 900);
 		const prevTimer = pendingSlideTimersRef.current.get(sid);
 		if (prevTimer !== void 0) window.clearTimeout(prevTimer);
 		setSyncState("syncing");
 		const timerId = window.setTimeout(async () => {
 			pendingSlideTimersRef.current.delete(sid);
-			if (!cloudMetaRef.current.exists) {
-				if (isAdmin) await seedSlidesToCloud(allCurrentSlides, logoUrl, customImages, true);
-				else {
-					setSyncState("error");
-					onStatusFlashRef.current("Admin cần khởi tạo 50 slide lên Cloud trước khi đồng bộ");
-				}
-				return;
-			}
 			try {
+				if (!cloudMetaRef.current.exists) {
+					const batch = writeBatch(firestore);
+					batch.set(Ye(firestore, "presentations", DECK_ID), {
+						title: DEFAULT_DECK_TITLE,
+						logoUrl: logoUrl ?? "",
+						customImages: stripUndefinedDeep(customImages),
+						slideOrder: allCurrentSlides.map((s) => String(s.id)),
+						isPublic: true,
+						updatedAt: serverTimestamp(),
+						updatedBy: normalizedUserEmail
+					});
+					batch.set(Ye(firestore, "presentations", DECK_ID, "slides", sid), {
+						slideId: sid,
+						deckId: DECK_ID,
+						data: stripUndefinedDeep(updatedSlide),
+						isPublic: true,
+						updatedAt: serverTimestamp(),
+						updatedBy: normalizedUserEmail
+					});
+					await batch.commit();
+					cloudMetaRef.current.exists = true;
+					setIsCloudSeeded(true);
+					setSyncState("saved");
+					return;
+				}
 				await setDoc(Ye(firestore, "presentations", DECK_ID, "slides", sid), {
 					slideId: sid,
 					deckId: DECK_ID,
@@ -64566,23 +64792,17 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 			} catch (err) {
 				logFirestoreError(err, OperationType.WRITE, `presentations/${DECK_ID}/slides/${sid}`);
 				setSyncState("error");
+				onStatusFlashRef.current("Không thể đồng bộ slide lên Cloud. Vui lòng thử lại.");
 			}
 		}, SLIDE_DEBOUNCE_MS);
 		pendingSlideTimersRef.current.set(sid, timerId);
 	}, [
 		isLocalDemoMode,
 		canEdit,
-		normalizedUserEmail,
-		isAdmin,
-		seedSlidesToCloud
+		normalizedUserEmail
 	]);
 	const syncDeckStructure = (0, import_react.useCallback)(async (payload) => {
 		if (isLocalDemoMode || !db || !canEdit || !normalizedUserEmail) return;
-		if (!cloudMetaRef.current.exists) {
-			if (isAdmin) await seedSlidesToCloud(payload.slides, payload.logoUrl, payload.customImages, true);
-			else onStatusFlashRef.current("Admin cần khởi tạo 50 slide lên Cloud trước khi đồng bộ");
-			return;
-		}
 		setSyncState("syncing");
 		try {
 			const batch = writeBatch(db);
@@ -64615,17 +64835,18 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 				batch.delete(Ye(db, "presentations", DECK_ID, "slides", sid));
 			}
 			await batch.commit();
+			cloudMetaRef.current.exists = true;
+			setIsCloudSeeded(true);
 			setSyncState("saved");
 		} catch (err) {
 			logFirestoreError(err, OperationType.WRITE, `presentations/${DECK_ID}`);
 			setSyncState("error");
+			onStatusFlashRef.current("Không thể đồng bộ cấu trúc slide lên Cloud.");
 		}
 	}, [
 		isLocalDemoMode,
 		canEdit,
-		normalizedUserEmail,
-		isAdmin,
-		seedSlidesToCloud
+		normalizedUserEmail
 	]);
 	const provisionPasswordEditor = (0, import_react.useCallback)(async (params) => {
 		const resolved = resolveLoginIdentifierToEmail(params.usernameOrEmail);
@@ -64820,8 +65041,14 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 		return () => {
 			pendingSlideTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
 			pendingSlideTimersRef.current.clear();
+			if (activityTimerRef.current !== null) window.clearTimeout(activityTimerRef.current);
+			if (cursorTrailingTimerRef.current !== null) window.clearTimeout(cursorTrailingTimerRef.current);
 		};
 	}, []);
+	const otherPeers = (0, import_react.useMemo)(() => {
+		if (!userProfile) return [];
+		return presenceList.filter((p) => p.uid !== userProfile.uid);
+	}, [presenceList, userProfile]);
 	return {
 		authReady,
 		isSigningIn,
@@ -64839,14 +65066,20 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 		syncState,
 		allowedEditors,
 		presenceList,
+		otherPeers,
 		activeSlidePeers: (0, import_react.useMemo)(() => {
-			if (!userProfile) return [];
-			return presenceList.filter((p) => p.uid !== userProfile.uid && p.currentSlideId === currentSlideId);
-		}, [
-			presenceList,
-			userProfile,
-			currentSlideId
-		]),
+			return otherPeers.filter((p) => p.currentSlideId === currentSlideId);
+		}, [otherPeers, currentSlideId]),
+		peersBySlideId: (0, import_react.useMemo)(() => {
+			const grouped = {};
+			for (const peer of otherPeers) {
+				if (!grouped[peer.currentSlideId]) grouped[peer.currentSlideId] = [];
+				grouped[peer.currentSlideId].push(peer);
+			}
+			return grouped;
+		}, [otherPeers]),
+		reportEditingActivity,
+		reportCanvasPointer,
 		signInWithCredentials,
 		signInWithGoogle,
 		signOutUser,
@@ -64942,6 +65175,19 @@ var ArrowDown = createLucideIcon("arrow-down", [["path", {
 }], ["path", {
 	d: "m19 12-7 7-7-7",
 	key: "1idqje"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var ArrowRight = createLucideIcon("arrow-right", [["path", {
+	d: "M5 12h14",
+	key: "1ays0h"
+}], ["path", {
+	d: "m12 5 7 7-7 7",
+	key: "xquz4c"
 }]]);
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -66382,11 +66628,23 @@ var FONT_SIZE_SCALE = {
 	lg: "1.14em",
 	xl: "1.28em"
 };
+var LIVE_TYPING_COMMIT_MS = 320;
 var EditableText = ({ value, onCommit, styleKey, as = "p", className = "" }) => {
 	const ctx = useCanvasEditor();
 	const ref = (0, import_react.useRef)(null);
+	const inputTimerRef = (0, import_react.useRef)(null);
+	const lastCommittedRef = (0, import_react.useRef)(value);
 	const isEditing = Boolean(ctx?.isEditMode);
 	const savedStyle = ctx?.slide.textStyles?.[styleKey];
+	const editingPeer = ctx?.canEdit ? ctx.activeSlidePeers?.find((p) => p.activeField === styleKey) : void 0;
+	(0, import_react.useEffect)(() => {
+		lastCommittedRef.current = value;
+	}, [value]);
+	(0, import_react.useEffect)(() => {
+		return () => {
+			if (inputTimerRef.current !== null) window.clearTimeout(inputTimerRef.current);
+		};
+	}, []);
 	(0, import_react.useEffect)(() => {
 		const el = ref.current;
 		if (!el) return;
@@ -66396,12 +66654,15 @@ var EditableText = ({ value, onCommit, styleKey, as = "p", className = "" }) => 
 		...savedStyle?.fontSize ? { fontSize: FONT_SIZE_SCALE[savedStyle.fontSize] } : {},
 		...savedStyle?.bold !== void 0 ? { fontWeight: savedStyle.bold ? 800 : 400 } : {},
 		...savedStyle?.color ? { color: savedStyle.color } : {},
-		...savedStyle?.align ? { textAlign: savedStyle.align } : {}
+		...savedStyle?.align ? { textAlign: savedStyle.align } : {},
+		...editingPeer ? { "--peer-color": editingPeer.accentColor } : {}
 	};
+	const peerLabel = editingPeer ? `${editingPeer.displayName} đang sửa` : void 0;
 	const Tag = as;
 	if (!isEditing) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Tag, {
 		className,
 		style: inlineCss,
+		"data-peer-editor": peerLabel,
 		children: value
 	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Tag, {
@@ -66410,14 +66671,41 @@ var EditableText = ({ value, onCommit, styleKey, as = "p", className = "" }) => 
 		suppressContentEditableWarning: true,
 		spellCheck: false,
 		"data-editable-key": styleKey,
-		onFocus: () => ctx?.setActiveStyleKey(styleKey),
-		onBlur: (e) => {
+		"data-peer-editor": peerLabel,
+		onFocus: () => {
+			ctx?.setActiveStyleKey(styleKey);
+			ctx?.onReportActivity?.(styleKey);
+		},
+		onInput: (e) => {
 			const nextText = (e.currentTarget.textContent ?? "").trim();
-			if (nextText !== value && nextText.length > 0) onCommit(nextText);
-			else if (nextText.length === 0) e.currentTarget.textContent = value;
+			if (!nextText) return;
+			if (inputTimerRef.current !== null) window.clearTimeout(inputTimerRef.current);
+			inputTimerRef.current = window.setTimeout(() => {
+				inputTimerRef.current = null;
+				if (nextText !== lastCommittedRef.current) {
+					lastCommittedRef.current = nextText;
+					onCommit(nextText);
+				}
+			}, LIVE_TYPING_COMMIT_MS);
+		},
+		onBlur: (e) => {
+			if (inputTimerRef.current !== null) {
+				window.clearTimeout(inputTimerRef.current);
+				inputTimerRef.current = null;
+			}
+			const nextText = (e.currentTarget.textContent ?? "").trim();
+			if (nextText !== lastCommittedRef.current && nextText.length > 0) {
+				lastCommittedRef.current = nextText;
+				onCommit(nextText);
+			} else if (nextText.length === 0) e.currentTarget.textContent = value;
+			ctx?.onReportActivity?.(null);
 		},
 		onKeyDown: (e) => {
 			if (e.key === "Escape") {
+				if (inputTimerRef.current !== null) {
+					window.clearTimeout(inputTimerRef.current);
+					inputTimerRef.current = null;
+				}
 				e.currentTarget.textContent = value;
 				e.currentTarget.blur();
 			}
@@ -66437,6 +66725,7 @@ var DraggableResizableBox = ({ blockId, label = "Khối nội dung", className =
 	};
 	const [liveTransform, setLiveTransform] = (0, import_react.useState)(null);
 	const activeTransform = liveTransform ?? saved;
+	const editingPeer = ctx?.canEdit ? ctx.activeSlidePeers?.find((p) => p.activeField === `drag:${blockId}` || p.activeField === `resize:${blockId}` || p.activeField === blockId) : void 0;
 	const commitTransform = (next) => {
 		if (!ctx) return;
 		const prevTransforms = ctx.slide.blockTransforms ?? {};
@@ -66457,6 +66746,7 @@ var DraggableResizableBox = ({ blockId, label = "Khối nội dung", className =
 		const initDx = activeTransform.dx;
 		const initDy = activeTransform.dy;
 		ctx?.onDraggingChange?.(true);
+		ctx?.onReportActivity?.(`drag:${blockId}`, `Đang kéo ${label}`);
 		let latest = { ...activeTransform };
 		const onMove = (ev) => {
 			latest = {
@@ -66470,6 +66760,7 @@ var DraggableResizableBox = ({ blockId, label = "Khối nội dung", className =
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			ctx?.onDraggingChange?.(false);
+			ctx?.onReportActivity?.(null);
 			setLiveTransform(null);
 			commitTransform(latest);
 		};
@@ -66485,6 +66776,7 @@ var DraggableResizableBox = ({ blockId, label = "Khối nội dung", className =
 		const initW = activeTransform.widthDelta ?? 0;
 		const initH = activeTransform.heightDelta ?? 0;
 		ctx?.onDraggingChange?.(true);
+		ctx?.onReportActivity?.(`resize:${blockId}`, `Đang đổi kích thước ${label}`);
 		let latest = { ...activeTransform };
 		const onMove = (ev) => {
 			latest = {
@@ -66498,6 +66790,7 @@ var DraggableResizableBox = ({ blockId, label = "Khối nội dung", className =
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			ctx?.onDraggingChange?.(false);
+			ctx?.onReportActivity?.(null);
 			setLiveTransform(null);
 			commitTransform(latest);
 		};
@@ -66510,40 +66803,54 @@ var DraggableResizableBox = ({ blockId, label = "Khối nội dung", className =
 		...hasMove ? { transform: `translate3d(${activeTransform.dx}px, ${activeTransform.dy}px, 0)` } : {},
 		...activeTransform.widthDelta ? { width: `calc(100% + ${activeTransform.widthDelta}px)` } : {},
 		...activeTransform.heightDelta ? { minHeight: `calc(100% + ${activeTransform.heightDelta}px)` } : {},
-		...liveTransform ? { zIndex: 30 } : {}
+		...liveTransform ? { zIndex: 30 } : {},
+		...editingPeer && !liveTransform ? { boxShadow: `0 0 0 2px ${editingPeer.accentColor}` } : {}
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		"data-block-id": blockId,
 		style: wrapperStyle,
-		className: `relative group/block ${isEditMode && !isLocked ? "hover:ring-2 hover:ring-[#0066B3]/45 hover:ring-offset-1 rounded-2xl transition-shadow" : ""} ${liveTransform ? "ring-2 ring-[#F37021] shadow-lg" : ""} ${className}`,
-		children: [children, isEditMode && !isLocked && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-				type: "button",
-				onPointerDown: startDrag,
-				"aria-label": `Kéo di chuyển ${label}`,
-				title: `Kéo để di chuyển ${label} (tự động căn lưới)`,
-				"data-testid": `drag-handle-${blockId}`,
-				className: "absolute -top-2.5 left-2 z-20 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#0066B3] text-white text-[10px] font-bold shadow-sm opacity-0 group-hover/block:opacity-100 focus:opacity-100 cursor-grab active:cursor-grabbing transition-opacity",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(GripVertical, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Kéo" })]
+		className: `relative group/block ${isEditMode && !isLocked ? "hover:ring-2 hover:ring-[#0066B3]/45 hover:ring-offset-1 rounded-2xl transition-shadow" : editingPeer ? "rounded-2xl transition-shadow" : ""} ${liveTransform ? "ring-2 ring-[#F37021] shadow-lg" : ""} ${className}`,
+		children: [
+			editingPeer && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+				"data-testid": "peer-block-badge",
+				style: { backgroundColor: editingPeer.accentColor },
+				className: "pointer-events-none select-none absolute -top-3 right-2 z-30 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold text-white shadow-sm whitespace-nowrap",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-white animate-pulse" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+					editingPeer.displayName,
+					" · ",
+					editingPeer.activeLabel || "đang chỉnh"
+				] })]
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-				type: "button",
-				onPointerDown: startResize,
-				"aria-label": `Thay đổi kích thước ${label}`,
-				title: `Kéo góc để phóng to / thu nhỏ ${label}`,
-				"data-testid": `resize-handle-${blockId}`,
-				className: "absolute -bottom-2 -right-2 z-20 w-5 h-5 rounded-md bg-[#F37021] text-white flex items-center justify-center shadow-sm opacity-0 group-hover/block:opacity-100 focus:opacity-100 cursor-nwse-resize transition-opacity",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Maximize2, { className: "w-3 h-3" })
-			}),
-			(hasMove || hasResize) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-				className: "pointer-events-none absolute -top-2.5 right-2 z-20 px-1.5 py-0.5 rounded bg-[#061B3A]/85 text-white font-mono text-[10px] opacity-0 group-hover/block:opacity-100",
-				children: [
-					activeTransform.dx,
-					",",
-					activeTransform.dy
-				]
-			})
-		] })]
+			children,
+			isEditMode && !isLocked && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					onPointerDown: startDrag,
+					"aria-label": `Kéo di chuyển ${label}`,
+					title: `Kéo để di chuyển ${label} (tự động căn lưới)`,
+					"data-testid": `drag-handle-${blockId}`,
+					className: "absolute -top-2.5 left-2 z-20 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#0066B3] text-white text-[10px] font-bold shadow-sm opacity-0 group-hover/block:opacity-100 focus:opacity-100 cursor-grab active:cursor-grabbing transition-opacity",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(GripVertical, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Kéo" })]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onPointerDown: startResize,
+					"aria-label": `Thay đổi kích thước ${label}`,
+					title: `Kéo góc để phóng to / thu nhỏ ${label}`,
+					"data-testid": `resize-handle-${blockId}`,
+					className: "absolute -bottom-2 -right-2 z-20 w-5 h-5 rounded-md bg-[#F37021] text-white flex items-center justify-center shadow-sm opacity-0 group-hover/block:opacity-100 focus:opacity-100 cursor-nwse-resize transition-opacity",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Maximize2, { className: "w-3 h-3" })
+				}),
+				(hasMove || hasResize) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "pointer-events-none absolute -top-2.5 right-2 z-20 px-1.5 py-0.5 rounded bg-[#061B3A]/85 text-white font-mono text-[10px] opacity-0 group-hover/block:opacity-100",
+					children: [
+						activeTransform.dx,
+						",",
+						activeTransform.dy
+					]
+				})
+			] })
+		]
 	});
 };
 // src/components/FptLogo.tsx
@@ -67787,9 +68094,17 @@ var EditableImageFrame = ({ imageKey, customUrl, caption, fit = "cover", compact
 	});
 };
 // src/components/FreeformBlocksLayer.tsx
-var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, customImages, onUpdateSlide, onReplaceImage, onResetImage, onDraggingChange }) => {
+var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activeSlidePeers = [], customImages, onUpdateSlide, onReplaceImage, onResetImage, onDraggingChange, onReportActivity }) => {
 	const blocks = slide.freeBlocks ?? [];
 	const [liveBlock, setLiveBlock] = (0, import_react.useState)(null);
+	const textTimersRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	(0, import_react.useEffect)(() => {
+		const timers = textTimersRef.current;
+		return () => {
+			timers.forEach((id) => window.clearTimeout(id));
+			timers.clear();
+		};
+	}, []);
 	if (blocks.length === 0) return null;
 	const updateBlock = (nextBlock) => {
 		const nextBlocks = blocks.map((b) => b.id === nextBlock.id ? nextBlock : b);
@@ -67812,6 +68127,7 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, customImages, onUpdate
 		const startX = e.clientX;
 		const startY = e.clientY;
 		onDraggingChange?.(true);
+		onReportActivity?.(`drag:free:${block.id}`, "Đang kéo khối tự do");
 		let latest = { ...block };
 		const onMove = (ev) => {
 			latest = {
@@ -67825,6 +68141,7 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, customImages, onUpdate
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			onDraggingChange?.(false);
+			onReportActivity?.(null);
 			setLiveBlock(null);
 			updateBlock(latest);
 		};
@@ -67838,6 +68155,7 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, customImages, onUpdate
 		const startX = e.clientX;
 		const startY = e.clientY;
 		onDraggingChange?.(true);
+		onReportActivity?.(`resize:free:${block.id}`, "Đang đổi kích thước khối tự do");
 		let latest = { ...block };
 		const onMove = (ev) => {
 			latest = {
@@ -67851,6 +68169,7 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, customImages, onUpdate
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			onDraggingChange?.(false);
+			onReportActivity?.(null);
 			setLiveBlock(null);
 			updateBlock(latest);
 		};
@@ -67861,16 +68180,27 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, customImages, onUpdate
 		className: "pointer-events-none absolute inset-0 z-20 overflow-visible",
 		children: blocks.map((rawBlock) => {
 			const block = liveBlock?.id === rawBlock.id ? liveBlock : rawBlock;
+			const editingPeer = canEdit ? activeSlidePeers.find((p) => p.activeField === `free:${block.id}` || p.activeField === `drag:free:${block.id}` || p.activeField === `resize:free:${block.id}`) : void 0;
 			return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				"data-testid": `free-block-${block.kind}`,
 				style: {
 					left: block.x,
 					top: block.y,
 					width: block.width,
-					height: block.height
+					height: block.height,
+					...editingPeer ? { boxShadow: `0 0 0 2px ${editingPeer.accentColor}` } : {}
 				},
 				className: `pointer-events-auto absolute rounded-2xl bg-white/95 backdrop-blur-xs border shadow-md flex flex-col ${isEditMode ? "border-[#0066B3]/60 ring-2 ring-[#0066B3]/15" : "border-[#E2E8F0]"}`,
 				children: [
+					editingPeer && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						style: { backgroundColor: editingPeer.accentColor },
+						className: "pointer-events-none select-none absolute -top-5 left-2 z-30 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold text-white shadow-sm whitespace-nowrap",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-white animate-pulse" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+							editingPeer.displayName,
+							" · ",
+							editingPeer.activeLabel || "đang sửa"
+						] })]
+					}),
 					isEditMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "flex items-center justify-between gap-2 px-2.5 py-1 bg-[#061B3A] text-white rounded-t-2xl text-[11px]",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -67895,12 +68225,33 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, customImages, onUpdate
 								contentEditable: isEditMode,
 								suppressContentEditableWarning: true,
 								spellCheck: false,
+								onFocus: () => onReportActivity?.(`free:${block.id}`, "Đang gõ ô văn bản tự do"),
+								onInput: (e) => {
+									const txt = (e.currentTarget.textContent ?? "").trim();
+									if (!txt) return;
+									const prev = textTimersRef.current.get(block.id);
+									if (prev !== void 0) window.clearTimeout(prev);
+									const tId = window.setTimeout(() => {
+										textTimersRef.current.delete(block.id);
+										if (txt !== block.text) updateBlock({
+											...block,
+											text: txt
+										});
+									}, 320);
+									textTimersRef.current.set(block.id, tId);
+								},
 								onBlur: (e) => {
+									const prev = textTimersRef.current.get(block.id);
+									if (prev !== void 0) {
+										window.clearTimeout(prev);
+										textTimersRef.current.delete(block.id);
+									}
 									const txt = (e.currentTarget.textContent ?? "").trim();
 									if (txt && txt !== block.text) updateBlock({
 										...block,
 										text: txt
 									});
+									onReportActivity?.(null);
 								},
 								style: {
 									color: block.textStyle?.color ?? "#061B3A",
@@ -70081,14 +70432,59 @@ var PhotoShowcaseLayout = ({ slide, customImages, onReplaceImage, onResetImage }
 	});
 };
 // src/components/SlideRenderer.tsx
-var SlideRenderer = ({ slide, slideIndex, totalSlides, direction, transitionMode, customLogoUrl, customImages, onReplaceImage, onResetImage, canEdit = false, isEditMode = false, isLocked = false, activeStyleKey = null, activeSlidePeers = [], onSelectStyleKey, onUpdateSlide }) => {
+var SlideRenderer = ({ slide, slideIndex, totalSlides, direction, transitionMode, customLogoUrl, customImages, onReplaceImage, onResetImage, canEdit = false, isEditMode = false, isLocked = false, activeStyleKey = null, activeSlidePeers = [], onSelectStyleKey, onUpdateSlide, onReportActivity, onReportPointer }) => {
 	const [isDraggingBlock, setIsDraggingBlock] = (0, import_react.useState)(false);
+	const articleRef = (0, import_react.useRef)(null);
 	const effectiveEditMode = canEdit && isEditMode;
 	const isDark = slide.theme === "dark";
 	const isCover = slide.layout === "cover";
 	const displayNumber = slideIndex !== void 0 ? slideIndex + 1 : slide.id;
 	const bgClass = slide.theme === "dark" ? "bg-[#061B3A] text-white" : slide.theme === "muted" ? "bg-[#F4F6F9] text-slate-900" : "bg-white text-slate-900";
 	const animClass = effectiveEditMode ? "" : transitionMode === "fade" ? "anim-fade" : transitionMode === "zoom" ? "anim-zoom" : direction === "next" ? "anim-slide-next" : "anim-slide-prev";
+	const handlePointerMove = (e) => {
+		if (!canEdit || !onReportPointer) return;
+		const rect = articleRef.current?.getBoundingClientRect();
+		if (!rect || rect.width <= 0 || rect.height <= 0) return;
+		onReportPointer(Math.max(0, Math.min(100, (e.clientX - rect.left) / rect.width * 100)), Math.max(0, Math.min(100, (e.clientY - rect.top) / rect.height * 100)));
+	};
+	const handlePointerLeave = () => {
+		if (!canEdit || !onReportPointer) return;
+		onReportPointer(-1, -1);
+	};
+	const renderPeerStatusBadges = () => {
+		if (!canEdit || activeSlidePeers.length === 0) return null;
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			"data-testid": "slide-presence-indicator",
+			className: "flex flex-wrap items-center gap-1.5",
+			children: [activeSlidePeers.slice(0, 3).map((peer) => {
+				const activityText = peer.activeLabel || (peer.isEditing ? "Đang chỉnh sửa slide này" : "Đang xem slide này");
+				return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					style: {
+						borderColor: `${peer.accentColor}55`,
+						backgroundColor: isDark ? "rgba(255,255,255,0.12)" : `${peer.accentColor}12`
+					},
+					className: `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${isDark ? "text-white" : "text-[#061B3A]"}`,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							style: { backgroundColor: peer.accentColor },
+							className: "w-2 h-2 rounded-full shrink-0 animate-pulse"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "max-w-[110px] truncate",
+							children: peer.displayName
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: isDark ? "text-white/75" : "text-slate-600",
+							children: ["· ", activityText]
+						})
+					]
+				}, peer.uid);
+			}), activeSlidePeers.length > 3 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+				className: `px-2 py-0.5 rounded-md text-[11px] font-bold ${isDark ? "bg-white/15 text-white" : "bg-slate-200 text-slate-700"}`,
+				children: ["+", activeSlidePeers.length - 3]
+			})]
+		});
+	};
 	const renderBody = () => {
 		switch (slide.layout) {
 			case "cover": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CoverLayout, {
@@ -70169,6 +70565,7 @@ var SlideRenderer = ({ slide, slideIndex, totalSlides, direction, transitionMode
 			});
 		}
 	};
+	const peersWithCursors = canEdit ? activeSlidePeers.filter((p) => p.cursorX >= 0 && p.cursorY >= 0) : [];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CanvasEditorContext.Provider, {
 		value: {
 			canEdit,
@@ -70176,78 +70573,122 @@ var SlideRenderer = ({ slide, slideIndex, totalSlides, direction, transitionMode
 			isLocked: !canEdit || isLocked,
 			slide,
 			activeStyleKey,
+			activeSlidePeers: canEdit ? activeSlidePeers : [],
 			setActiveStyleKey: (k) => {
 				if (canEdit) onSelectStyleKey?.(k);
 			},
 			onUpdateSlide: (updated) => {
 				if (canEdit) onUpdateSlide?.(updated);
 			},
-			onDraggingChange: setIsDraggingBlock
+			onDraggingChange: setIsDraggingBlock,
+			onReportActivity: canEdit ? onReportActivity : void 0
 		},
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
+			ref: articleRef,
 			"data-testid": "active-slide",
 			"data-slide-id": slide.id,
 			"data-layout": slide.layout,
+			onPointerMove: handlePointerMove,
+			onPointerLeave: handlePointerLeave,
 			className: `relative w-full h-full flex flex-col overflow-hidden ${bgClass} ${animClass} ${effectiveEditMode && isDraggingBlock ? "edit-snap-grid" : ""}`,
-			children: [!isCover && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
-				className: `relative z-10 flex items-center justify-between gap-6 px-8 lg:px-10 pt-4 pb-3 shrink-0 border-b ${isDark ? "border-white/10" : "border-[#E2E8F0]"}`,
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FptLogo, {
-						customLogoUrl,
-						size: "sm",
-						onDark: isDark
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: `hidden sm:flex items-center gap-2 text-xs font-medium truncate ${isDark ? "text-white/70" : "text-slate-500"}`,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: slide.chapterNumber > 0 ? `Chương ${slide.chapterNumber} · ${slide.chapterTitle}` : slide.chapterTitle }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								"aria-hidden": "true",
-								children: "·"
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "font-mono tabular-nums",
-								children: [slide.durationMinutes, " phút"]
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-3 shrink-0",
-						children: [canEdit && activeSlidePeers.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							"data-testid": "slide-presence-indicator",
-							className: `hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${isDark ? "bg-white/10 border-white/15 text-white" : "bg-[#F37021]/10 border-[#F37021]/25 text-[#c75610]"}`,
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-								activeSlidePeers[0].displayName,
-								activeSlidePeers.length > 1 ? ` +${activeSlidePeers.length - 1}` : "",
-								" ",
-								activeSlidePeers[0].isEditing ? "đang chỉnh sửa slide này" : "đang xem slide này"
-							] })
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: `font-mono text-xs font-semibold tabular-nums shrink-0 ${isDark ? "text-white/80" : "text-slate-600"}`,
+			children: [
+				isCover && canEdit && activeSlidePeers.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "absolute top-4 right-6 z-30",
+					children: renderPeerStatusBadges()
+				}),
+				!isCover && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
+					className: `relative z-10 flex items-center justify-between gap-4 px-8 lg:px-10 pt-4 pb-3 shrink-0 border-b ${isDark ? "border-white/10" : "border-[#E2E8F0]"}`,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FptLogo, {
+							customLogoUrl,
+							size: "sm",
+							onDark: isDark
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: `hidden sm:flex items-center gap-2 text-xs font-medium truncate ${isDark ? "text-white/70" : "text-slate-500"}`,
 							children: [
-								String(displayNumber).padStart(2, "0"),
-								" / ",
-								totalSlides
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: slide.chapterNumber > 0 ? `Chương ${slide.chapterNumber} · ${slide.chapterTitle}` : slide.chapterTitle }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									"aria-hidden": "true",
+									children: "·"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "font-mono tabular-nums",
+									children: [slide.durationMinutes, " phút"]
+								})
 							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-3 shrink-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hidden md:flex",
+								children: renderPeerStatusBadges()
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: `font-mono text-xs font-semibold tabular-nums shrink-0 ${isDark ? "text-white/80" : "text-slate-600"}`,
+								children: [
+									String(displayNumber).padStart(2, "0"),
+									" / ",
+									totalSlides
+								]
+							})]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: `relative flex-1 min-h-0 overflow-y-auto ${isCover ? "" : "px-8 lg:px-10 py-5 lg:py-6"}`,
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative h-full max-w-[1340px] mx-auto",
+						children: [renderBody(), onUpdateSlide && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FreeformBlocksLayer, {
+							slide,
+							isEditMode: effectiveEditMode,
+							isLocked: !canEdit || isLocked || Boolean(slide.positionsLocked),
+							canEdit,
+							activeSlidePeers,
+							customImages,
+							onUpdateSlide,
+							onReplaceImage,
+							onResetImage,
+							onDraggingChange: setIsDraggingBlock,
+							onReportActivity
 						})]
 					})
-				]
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: `relative flex-1 min-h-0 overflow-y-auto ${isCover ? "" : "px-8 lg:px-10 py-5 lg:py-6"}`,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "relative h-full max-w-[1340px] mx-auto",
-					children: [renderBody(), onUpdateSlide && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FreeformBlocksLayer, {
-						slide,
-						isEditMode: effectiveEditMode,
-						isLocked: !canEdit || isLocked || Boolean(slide.positionsLocked),
-						customImages,
-						onUpdateSlide,
-						onReplaceImage,
-						onResetImage,
-						onDraggingChange: setIsDraggingBlock
-					})]
+				}),
+				peersWithCursors.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					"data-testid": "live-cursors-layer",
+					"aria-hidden": "true",
+					className: "pointer-events-none absolute inset-0 z-40 overflow-hidden",
+					children: peersWithCursors.map((peer) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						"data-testid": `live-cursor-${peer.uid}`,
+						style: {
+							left: `${peer.cursorX}%`,
+							top: `${peer.cursorY}%`
+						},
+						className: "absolute -translate-x-0.5 -translate-y-0.5 transition-all duration-200 ease-out",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+							width: "18",
+							height: "22",
+							viewBox: "0 0 18 22",
+							fill: "none",
+							xmlns: "http://www.w3.org/2000/svg",
+							className: "drop-shadow-md",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+								d: "M1.5 1.5L16.2 10.2L9.4 12.1L6.6 19.5L1.5 1.5Z",
+								fill: peer.accentColor,
+								stroke: "#FFFFFF",
+								strokeWidth: "1.5",
+								strokeLinejoin: "round"
+							})
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							style: { backgroundColor: peer.accentColor },
+							className: "ml-3 -mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold text-white shadow-md whitespace-nowrap",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: peer.displayName }), peer.activeLabel && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "opacity-90 font-medium",
+								children: ["· ", peer.activeLabel]
+							})]
+						})]
+					}, peer.uid))
 				})
-			})]
+			]
 		}, slide.id)
 	});
 };
@@ -70274,12 +70715,14 @@ var FPT_TEXT_COLORS = [
 		hex: "#475569"
 	}
 ];
-var EditorWorkspaceBars = ({ slide, slideIndex, totalSlides, role, canEdit, isAdmin, userProfile, isSigningIn, authError, syncState, isLocalDemoMode, demoRole, presenceList, isEditMode, isEditorDrawerOpen, hasCustomLogo, customLogoUrl, activeStyleKey, statusMessage, onSetEditMode, onToggleEditorDrawer, onToggleExport, onSignIn, onSignOut, onOpenShareModal, onChangeDemoRole, onUploadLogo, onResetLogo, onInsertBlock, onSwitchLayout, onUpdateSlide, onExportProjectJson, onImportProjectJson, onResetAllProject }) => {
+var EditorWorkspaceBars = ({ slide, slides, slideIndex, totalSlides, role, canEdit, isAdmin, userProfile, isSigningIn, authError, syncState, isLocalDemoMode, demoRole, presenceList, otherPeers, isEditMode, isEditorDrawerOpen, hasCustomLogo, customLogoUrl, activeStyleKey, statusMessage, onSetEditMode, onToggleEditorDrawer, onToggleExport, onSignIn, onSignOut, onOpenShareModal, onChangeDemoRole, onJumpToSlideId, onUploadLogo, onResetLogo, onInsertBlock, onSwitchLayout, onUpdateSlide, onExportProjectJson, onImportProjectJson, onResetAllProject }) => {
 	const [layoutMenuOpen, setLayoutMenuOpen] = (0, import_react.useState)(false);
+	const [presenceMenuOpen, setPresenceMenuOpen] = (0, import_react.useState)(false);
 	const [confirmReset, setConfirmReset] = (0, import_react.useState)(false);
 	const logoInputRef = (0, import_react.useRef)(null);
 	const jsonInputRef = (0, import_react.useRef)(null);
 	const layoutMenuRef = (0, import_react.useRef)(null);
+	const presenceMenuRef = (0, import_react.useRef)(null);
 	(0, import_react.useEffect)(() => {
 		if (!layoutMenuOpen) return;
 		const onOutside = (e) => {
@@ -70288,6 +70731,14 @@ var EditorWorkspaceBars = ({ slide, slideIndex, totalSlides, role, canEdit, isAd
 		window.addEventListener("mousedown", onOutside);
 		return () => window.removeEventListener("mousedown", onOutside);
 	}, [layoutMenuOpen]);
+	(0, import_react.useEffect)(() => {
+		if (!presenceMenuOpen) return;
+		const onOutside = (e) => {
+			if (presenceMenuRef.current && !presenceMenuRef.current.contains(e.target)) setPresenceMenuOpen(false);
+		};
+		window.addEventListener("mousedown", onOutside);
+		return () => window.removeEventListener("mousedown", onOutside);
+	}, [presenceMenuOpen]);
 	(0, import_react.useEffect)(() => {
 		setConfirmReset(false);
 	}, [slide.id, isEditMode]);
@@ -70390,16 +70841,16 @@ var EditorWorkspaceBars = ({ slide, slideIndex, totalSlides, role, canEdit, isAd
 							}),
 							statusMessage ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 								"data-testid": "workspace-status",
-								className: "hidden xl:inline-flex items-center gap-1 text-[11px] font-semibold text-[#0DB14B] whitespace-nowrap",
+								className: "hidden md:inline-flex items-center gap-1 text-[11px] font-semibold text-[#0DB14B] whitespace-nowrap",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" }), statusMessage]
 							}) : canEdit && !isLocalDemoMode && syncState === "syncing" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "hidden xl:inline-flex items-center gap-1 text-[11px] font-medium text-[#0066B3] whitespace-nowrap",
+								className: "hidden lg:inline-flex items-center gap-1 text-[11px] font-medium text-[#0066B3] whitespace-nowrap",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-3 h-3 animate-spin" }), "Đang đồng bộ..."]
 							}) : canEdit && !isLocalDemoMode && syncState === "saved" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "hidden xl:inline-flex items-center gap-1 text-[11px] font-medium text-[#0DB14B] whitespace-nowrap",
+								className: "hidden lg:inline-flex items-center gap-1 text-[11px] font-medium text-[#0DB14B] whitespace-nowrap",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Cloud, { className: "w-3.5 h-3.5" }), "Đã lưu Cloud"]
 							}) : canEdit && syncState === "error" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "hidden xl:inline-flex items-center gap-1 text-[11px] font-medium text-[#F37021] whitespace-nowrap",
+								className: "hidden lg:inline-flex items-center gap-1 text-[11px] font-medium text-[#F37021] whitespace-nowrap",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CloudOff, { className: "w-3.5 h-3.5" }), "Lỗi đồng bộ"]
 							}) : null
 						]
@@ -70428,24 +70879,136 @@ var EditorWorkspaceBars = ({ slide, slideIndex, totalSlides, role, canEdit, isAd
 						className: "flex items-center gap-2 shrink-0",
 						children: [
 							canEdit && presenceList.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								"data-testid": "presence-avatars",
-								className: "hidden lg:flex items-center -space-x-1.5 pr-1",
-								"aria-label": "Cộng tác viên đang trực tuyến",
-								children: [presenceList.slice(0, 4).map((peer) => {
-									const initials = (peer.displayName || peer.email || "U").trim().slice(0, 2).toUpperCase();
-									return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										title: `${peer.displayName} (${peer.role === "admin" ? "Admin" : "Editor"}) · Slide ${peer.currentSlideId}${peer.isEditing ? " · Đang sửa" : ""}`,
-										className: "w-7 h-7 rounded-full border-2 border-white bg-[#0066B3] text-white text-[10px] font-bold flex items-center justify-center overflow-hidden shadow-xs",
-										children: peer.photoURL ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-											src: peer.photoURL,
-											alt: peer.displayName,
-											referrerPolicy: "no-referrer",
-											className: "w-full h-full object-cover"
-										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: initials })
-									}, peer.uid);
-								}), presenceList.length > 4 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "w-7 h-7 rounded-full border-2 border-white bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center",
-									children: ["+", presenceList.length - 4]
+								ref: presenceMenuRef,
+								className: "relative",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									"data-testid": "presence-avatars",
+									onClick: () => setPresenceMenuOpen((o) => !o),
+									"aria-expanded": presenceMenuOpen,
+									"aria-label": "Cộng tác viên đang trực tuyến",
+									title: "Xem ai đang ở slide nào và đang chỉnh sửa gì",
+									className: `inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border transition-colors cursor-pointer ${presenceMenuOpen ? "border-[#0066B3] bg-[#0066B3]/5" : "border-[#E2E8F0] bg-white hover:bg-[#F4F6F9]"}`,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center -space-x-1.5",
+										children: [(otherPeers.length > 0 ? otherPeers : presenceList).slice(0, 4).map((peer) => {
+											const initials = (peer.displayName || peer.email || "U").trim().slice(0, 2).toUpperCase();
+											return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												style: {
+													backgroundColor: peer.accentColor,
+													boxShadow: "0 0 0 2px #FFFFFF"
+												},
+												className: "w-6 h-6 rounded-full text-white text-[10px] font-bold flex items-center justify-center overflow-hidden shrink-0",
+												children: peer.photoURL ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+													src: peer.photoURL,
+													alt: peer.displayName,
+													referrerPolicy: "no-referrer",
+													className: "w-full h-full object-cover"
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: initials })
+											}, peer.uid);
+										}), presenceList.length > 4 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "w-6 h-6 rounded-full border-2 border-white bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center",
+											children: ["+", presenceList.length - 4]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-[#061B3A] tabular-nums",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-1.5 h-1.5 rounded-full ${otherPeers.length > 0 ? "bg-[#0DB14B] animate-pulse" : "bg-slate-400"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: presenceList.length })]
+									})]
+								}), presenceMenuOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									"data-testid": "presence-popover",
+									className: "fixed right-4 lg:right-6 top-[54px] z-50 w-[330px] rounded-2xl bg-white border border-[#E2E8F0] shadow-xl p-3",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center justify-between pb-2 mb-2 border-b border-slate-100",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center gap-1.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-4 h-4 text-[#0066B3]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+													className: "text-xs font-bold text-[#061B3A]",
+													children: [
+														"Đang cộng tác trực tiếp (",
+														presenceList.length,
+														")"
+													]
+												})]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[10px] font-semibold text-[#0DB14B]",
+												children: "Realtime"
+											})]
+										}),
+										otherPeers.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-xs text-slate-500 leading-relaxed py-2",
+											children: "Chưa có cộng tác viên nào khác đang mở bài trình chiếu. Khi có người vào chỉnh sửa, bạn sẽ thấy ngay vị trí slide, con trỏ và mục họ đang sửa tại đây."
+										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "space-y-1.5 max-h-64 overflow-y-auto pr-0.5",
+											children: otherPeers.map((peer) => {
+												const peerSlidePos = slides.findIndex((s) => s.id === peer.currentSlideId);
+												const slideDisplayNum = peerSlidePos >= 0 ? peerSlidePos + 1 : peer.currentSlideId;
+												const activity = peer.activeLabel || (peer.isEditing ? "Đang chỉnh sửa slide" : "Đang xem slide");
+												const initials = (peer.displayName || peer.email || "U").trim().slice(0, 2).toUpperCase();
+												return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-100 hover:border-slate-200 bg-[#F8FAFC]",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center gap-2 min-w-0",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															style: { backgroundColor: peer.accentColor },
+															className: "w-7 h-7 rounded-full text-white text-[10px] font-bold flex items-center justify-center overflow-hidden shrink-0",
+															children: peer.photoURL ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+																src: peer.photoURL,
+																alt: peer.displayName,
+																referrerPolicy: "no-referrer",
+																className: "w-full h-full object-cover"
+															}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: initials })
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "min-w-0",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "flex items-center gap-1.5",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																	className: "text-xs font-bold text-[#061B3A] truncate",
+																	children: peer.displayName
+																}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																	className: "text-[10px] font-semibold text-slate-500 shrink-0",
+																	children: peer.role === "admin" ? "Admin" : "Editor"
+																})]
+															}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+																style: { color: peer.accentColor },
+																className: "text-[11px] font-medium truncate",
+																children: [
+																	"Slide ",
+																	slideDisplayNum,
+																	" · ",
+																	activity
+																]
+															})]
+														})]
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+														type: "button",
+														"data-testid": `jump-to-peer-${peer.uid}`,
+														onClick: () => {
+															onJumpToSlideId(peer.currentSlideId);
+															setPresenceMenuOpen(false);
+														},
+														className: "inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0066B3] hover:bg-[#005291] text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Đi tới" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, { className: "w-3 h-3" })]
+													})]
+												}, peer.uid);
+											})
+										}),
+										userProfile && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "truncate",
+												children: [
+													"Bạn (",
+													userProfile.displayName,
+													") · Slide ",
+													slideIndex + 1
+												]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "font-semibold text-[#0066B3] shrink-0",
+												children: isEditMode ? "Đang sửa" : "Đang xem"
+											})]
+										})
+									]
 								})]
 							}),
 							isAdmin && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -70807,7 +71370,7 @@ var LAYOUT_SHORT_LABELS = {
 	"photo-showcase": "4 Ảnh",
 	"closing-qa": "Tổng kết"
 };
-var SlideSorterSidebar = ({ slides, currentIndex, onSelectSlide, onReorderSlides, onAddSlideAfter, onDuplicateSlide, onDeleteSlide }) => {
+var SlideSorterSidebar = ({ slides, currentIndex, peersBySlideId, onSelectSlide, onReorderSlides, onAddSlideAfter, onDuplicateSlide, onDeleteSlide }) => {
 	const [dragIndex, setDragIndex] = (0, import_react.useState)(null);
 	const [dropTargetIndex, setDropTargetIndex] = (0, import_react.useState)(null);
 	const activeCardRef = (0, import_react.useRef)(null);
@@ -70843,10 +71406,13 @@ var SlideSorterSidebar = ({ slides, currentIndex, onSelectSlide, onReorderSlides
 				const isDark = s.theme === "dark";
 				const isDropTarget = dropTargetIndex === idx && dragIndex !== null && dragIndex !== idx;
 				const imageCount = getSlideVisualImages(s).length;
+				const slidePeers = peersBySlideId?.[s.id] ?? [];
+				const leadPeer = slidePeers[0];
 				return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					ref: isActive ? activeCardRef : void 0,
 					draggable: true,
 					"data-testid": `sidebar-slide-item-${idx}`,
+					style: leadPeer && !isActive && !isDropTarget ? { borderColor: leadPeer.accentColor } : void 0,
 					onDragStart: (e) => {
 						setDragIndex(idx);
 						e.dataTransfer.effectAllowed = "move";
@@ -70872,11 +71438,11 @@ var SlideSorterSidebar = ({ slides, currentIndex, onSelectSlide, onReorderSlides
 						setDropTargetIndex(null);
 					},
 					className: `group rounded-xl border transition-all select-none ${isDropTarget ? "border-[#F37021] ring-2 ring-[#F37021]/30" : isActive ? "border-[#0066B3] bg-[#0066B3]/[0.04] ring-1 ring-[#0066B3]/30" : "border-[#E2E8F0] bg-white hover:border-slate-300"} ${dragIndex === idx ? "opacity-50" : "opacity-100"}`,
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 						type: "button",
 						onClick: () => onSelectSlide(idx),
 						className: "w-full text-left p-2 cursor-pointer",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex items-start gap-2",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex flex-col items-center gap-1 pt-0.5 shrink-0 text-slate-400",
@@ -70906,7 +71472,29 @@ var SlideSorterSidebar = ({ slides, currentIndex, onSelectSlide, onReorderSlides
 									})]
 								})]
 							})]
-						})
+						}), slidePeers.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							"data-testid": `sidebar-slide-peers-${s.id}`,
+							className: "mt-1.5 pl-5 flex flex-wrap items-center gap-1",
+							children: [slidePeers.slice(0, 2).map((peer) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								title: `${peer.displayName} · ${peer.activeLabel || (peer.isEditing ? "Đang chỉnh sửa" : "Đang xem")}`,
+								style: {
+									backgroundColor: `${peer.accentColor}16`,
+									borderColor: `${peer.accentColor}55`,
+									color: peer.accentColor
+								},
+								className: "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold max-w-full truncate",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									style: { backgroundColor: peer.accentColor },
+									className: "w-1.5 h-1.5 rounded-full shrink-0 animate-pulse"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "truncate",
+									children: [peer.displayName, peer.activeLabel ? ` · ${peer.activeLabel}` : peer.isEditing ? " · Đang sửa" : ""]
+								})]
+							}, peer.uid)), slidePeers.length > 2 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold",
+								children: ["+", slidePeers.length - 2]
+							})]
+						})]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "px-2 pb-1.5 flex items-center justify-end gap-1 border-t border-slate-100 pt-1",
 						children: [
@@ -71163,7 +71751,7 @@ var LAYOUT_LABELS = {
 	"photo-showcase": "Bộ sưu tập ảnh",
 	"closing-qa": "Kết thúc Q&A"
 };
-var GridOverviewModal = ({ isOpen, slides, currentIndex, onSelectSlide, onClose }) => {
+var GridOverviewModal = ({ isOpen, slides, currentIndex, peersBySlideId, onSelectSlide, onClose }) => {
 	const [selectedChapter, setSelectedChapter] = (0, import_react.useState)("all");
 	const [query, setQuery] = (0, import_react.useState)("");
 	const filteredSlides = (0, import_react.useMemo)(() => {
@@ -71257,6 +71845,8 @@ var GridOverviewModal = ({ isOpen, slides, currentIndex, onSelectSlide, onClose 
 					children: filteredSlides.map(({ slide, idx }) => {
 						const isCurrent = idx === currentIndex;
 						const isDark = slide.theme === "dark";
+						const slidePeers = peersBySlideId?.[slide.id] ?? [];
+						const leadPeer = slidePeers[0];
 						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: () => {
@@ -71264,6 +71854,7 @@ var GridOverviewModal = ({ isOpen, slides, currentIndex, onSelectSlide, onClose 
 								onClose();
 							},
 							"aria-label": `Chuyển tới Slide ${slide.id}: ${slide.title}`,
+							style: leadPeer && !isCurrent ? { borderColor: leadPeer.accentColor } : void 0,
 							className: `group text-left rounded-xl overflow-hidden border-2 transition-all duration-150 cursor-pointer flex flex-col justify-between min-h-[146px] p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F37021] ${isDark ? "bg-[#0A254E] text-white" : slide.theme === "muted" ? "bg-[#F1F2F2] text-slate-900" : "bg-white text-slate-900"} ${isCurrent ? "border-[#F37021] ring-2 ring-[#F37021]/40" : "border-transparent hover:border-[#0066B3]"}`,
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -71279,6 +71870,17 @@ var GridOverviewModal = ({ isOpen, slides, currentIndex, onSelectSlide, onClose 
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 									className: `font-display font-bold text-sm leading-snug line-clamp-3 ${isDark ? "text-white" : "text-[#061B3A]"}`,
 									children: slide.title
+								}),
+								slidePeers.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "mt-2 flex flex-wrap items-center gap-1",
+									children: slidePeers.slice(0, 2).map((peer) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										style: { backgroundColor: peer.accentColor },
+										className: "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold text-white max-w-full truncate",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "truncate",
+											children: [peer.displayName, peer.activeLabel ? ` · ${peer.activeLabel}` : peer.isEditing ? " · Đang sửa" : ""]
+										})]
+									}, peer.uid))
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: `mt-3 pt-2 border-t flex items-center justify-between text-[11px] font-mono tabular-nums ${isDark ? "border-white/10 text-white/55" : "border-slate-200 text-slate-500"}`,
@@ -71418,7 +72020,7 @@ var SpeakerNotesDrawer = ({ isOpen, slides, currentIndex, onClose }) => {
 // src/components/SlideEditorDrawer.tsx
 var INPUT_CLASS = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#0066B3] focus:outline-none focus:ring-2 focus:ring-[#0066B3]/15";
 var LABEL_CLASS = "block text-xs font-semibold text-slate-600 mb-1";
-var SlideEditorDrawer = ({ isOpen, slide, slideIndex, totalSlides = 50, isCustomized, editedCount, allOverrides, onUpdateSlide, onResetSlide, onResetAll, onImportOverrides, onClose }) => {
+var SlideEditorDrawer = ({ isOpen, slide, slideIndex, totalSlides = 50, isCustomized, editedCount, allOverrides, onUpdateSlide, onResetSlide, onResetAll, onImportOverrides, onReportActivity, onClose }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("content");
 	const [selectedTabItemIdx, setSelectedTabItemIdx] = (0, import_react.useState)(0);
 	const [confirmResetAll, setConfirmResetAll] = (0, import_react.useState)(false);
@@ -71429,6 +72031,23 @@ var SlideEditorDrawer = ({ isOpen, slide, slideIndex, totalSlides = 50, isCustom
 		setConfirmResetAll(false);
 		setImportMessage(null);
 	}, [slide.id]);
+	(0, import_react.useEffect)(() => {
+		if (!onReportActivity) return;
+		if (!isOpen) {
+			onReportActivity(null);
+			return;
+		}
+		if (activeTab === "notes") onReportActivity("drawer:notes", "Đang sửa Ghi chú diễn giả");
+		else if (activeTab === "general") onReportActivity("drawer:general", "Đang sửa Tiêu đề & Giao diện");
+		else if (slide.layout === "data-chart") onReportActivity("drawer:chart", "Đang chỉnh Biểu đồ & Số liệu");
+		else if (slide.layout === "ecosystem-matrix" || slide.layout === "comparison-grid") onReportActivity("drawer:table", "Đang chỉnh Bảng dữ liệu");
+		else onReportActivity("drawer:content", "Đang chỉnh Số liệu chi tiết");
+	}, [
+		isOpen,
+		activeTab,
+		slide.layout,
+		onReportActivity
+	]);
 	if (!isOpen) return null;
 	const updateField = (key, value) => {
 		onUpdateSlide({
@@ -92087,7 +92706,7 @@ function le() {
 	}, t.allowFsRead = void 0, t.loadImageFile = t.loadFile;
 }(E.API), function(e) {
 	function r() {
-		return (i.html2canvas ? Promise.resolve(i.html2canvas) : __vitePreload(() => import("./html2canvas-D1bryiau.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url)).catch(function(t) {
+		return (i.html2canvas ? Promise.resolve(i.html2canvas) : __vitePreload(() => import("./html2canvas-CW0nsZbH.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url)).catch(function(t) {
 			return Promise.reject(/* @__PURE__ */ new Error("Could not load html2canvas: " + t));
 		}).then(function(t) {
 			return t.default ? t.default : t;
@@ -93254,7 +93873,7 @@ function le() {
 		ignoreAnimation: !0,
 		ignoreDimensions: !0
 	}, d = this;
-	return (i.canvg ? Promise.resolve(i.canvg) : __vitePreload(() => import("./index.es-CEw8KQ5O.js"), [], import.meta.url)).catch(function(t) {
+	return (i.canvg ? Promise.resolve(i.canvg) : __vitePreload(() => import("./index.es-CAhx8lES.js"), [], import.meta.url)).catch(function(t) {
 		return Promise.reject(/* @__PURE__ */ new Error("Could not load canvg: " + t));
 	}).then(function(t) {
 		return t.default ? t.default : t;
@@ -98218,6 +98837,10 @@ function App() {
 		setDirection(clamped >= currentIndex ? "next" : "prev");
 		setCurrentIndex(clamped);
 	}, [currentIndex, slides.length]);
+	const handleJumpToSlideId = (0, import_react.useCallback)((slideId) => {
+		const targetIdx = slidesRef.current.findIndex((s) => s.id === slideId);
+		if (targetIdx >= 0) goToSlide(targetIdx);
+	}, [goToSlide]);
 	const handleNext = (0, import_react.useCallback)(() => {
 		setDirection("next");
 		setCurrentIndex((prev) => clampSlideIndex(prev + 1, slides.length));
@@ -98605,6 +99228,7 @@ function App() {
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(EditorWorkspaceBars, {
 				slide: currentSlide,
+				slides,
 				slideIndex: currentIndex,
 				totalSlides: slides.length,
 				role: collab.role,
@@ -98617,6 +99241,7 @@ function App() {
 				isLocalDemoMode: collab.isLocalDemoMode,
 				demoRole: collab.demoRole,
 				presenceList: collab.presenceList,
+				otherPeers: collab.otherPeers,
 				isEditMode: effectiveEditMode,
 				isEditorDrawerOpen,
 				hasCustomLogo: Boolean(customLogoUrl),
@@ -98636,6 +99261,7 @@ function App() {
 					if (isAdmin) setIsShareModalOpen(true);
 				},
 				onChangeDemoRole: collab.setDemoRole,
+				onJumpToSlideId: handleJumpToSlideId,
 				onUploadLogo: handleUploadLogo,
 				onResetLogo: handleResetLogo,
 				onInsertBlock: handleInsertBlock,
@@ -98651,6 +99277,7 @@ function App() {
 					effectiveEditMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlideSorterSidebar, {
 						slides,
 						currentIndex,
+						peersBySlideId: canEdit ? collab.peersBySlideId : void 0,
 						onSelectSlide: goToSlide,
 						onReorderSlides: handleReorderSlides,
 						onAddSlideAfter: handleAddSlideAfter,
@@ -98675,7 +99302,9 @@ function App() {
 							activeStyleKey,
 							activeSlidePeers: collab.activeSlidePeers,
 							onSelectStyleKey: setActiveStyleKey,
-							onUpdateSlide: canEdit ? handleUpdateSlide : void 0
+							onUpdateSlide: canEdit ? handleUpdateSlide : void 0,
+							onReportActivity: canEdit ? collab.reportEditingActivity : void 0,
+							onReportPointer: canEdit ? collab.reportCanvasPointer : void 0
 						})
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SpeakerNotesDrawer, {
@@ -98701,6 +99330,7 @@ function App() {
 							if (isAdmin) collab.seedSlidesToCloud(merged, logoRef.current, imagesRef.current);
 							else flashStatus("Đã nhập dữ liệu chỉnh sửa");
 						},
+						onReportActivity: collab.reportEditingActivity,
 						onClose: () => setIsEditorDrawerOpen(false)
 					})
 				]
@@ -98739,6 +99369,7 @@ function App() {
 				isOpen: isGridOpen,
 				slides,
 				currentIndex,
+				peersBySlideId: canEdit ? collab.peersBySlideId : void 0,
 				onSelectSlide: goToSlide,
 				onClose: () => setIsGridOpen(false)
 			}),

@@ -3,6 +3,7 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  ArrowRight,
   BarChart3,
   Bold,
   Check,
@@ -25,6 +26,7 @@ import {
   Type,
   Unlock,
   Upload,
+  Users,
 } from 'lucide-react';
 import type {
   InlineTextStyle,
@@ -41,6 +43,7 @@ import { FptLogo } from './FptLogo';
 
 interface EditorWorkspaceBarsProps {
   slide: SlideData;
+  slides: SlideData[];
   slideIndex: number;
   totalSlides: number;
   role: UserRole;
@@ -53,6 +56,7 @@ interface EditorWorkspaceBarsProps {
   isLocalDemoMode: boolean;
   demoRole: UserRole;
   presenceList: CollaboratorPresenceRecord[];
+  otherPeers: CollaboratorPresenceRecord[];
   isEditMode: boolean;
   isEditorDrawerOpen: boolean;
   hasCustomLogo: boolean;
@@ -66,6 +70,7 @@ interface EditorWorkspaceBarsProps {
   onSignOut: () => void;
   onOpenShareModal: () => void;
   onChangeDemoRole: (role: UserRole) => void;
+  onJumpToSlideId: (slideId: number) => void;
   onUploadLogo: (dataUrl: string) => void;
   onResetLogo: () => void;
   onInsertBlock: (kind: 'text' | 'image' | 'chart') => void;
@@ -86,6 +91,7 @@ const FPT_TEXT_COLORS = [
 
 export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   slide,
+  slides,
   slideIndex,
   totalSlides,
   role,
@@ -98,6 +104,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   isLocalDemoMode,
   demoRole,
   presenceList,
+  otherPeers,
   isEditMode,
   isEditorDrawerOpen,
   hasCustomLogo,
@@ -111,6 +118,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   onSignOut,
   onOpenShareModal,
   onChangeDemoRole,
+  onJumpToSlideId,
   onUploadLogo,
   onResetLogo,
   onInsertBlock,
@@ -121,10 +129,12 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   onResetAllProject,
 }) => {
   const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
+  const [presenceMenuOpen, setPresenceMenuOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const layoutMenuRef = useRef<HTMLDivElement>(null);
+  const presenceMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!layoutMenuOpen) return;
@@ -136,6 +146,17 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
     window.addEventListener('mousedown', onOutside);
     return () => window.removeEventListener('mousedown', onOutside);
   }, [layoutMenuOpen]);
+
+  useEffect(() => {
+    if (!presenceMenuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (presenceMenuRef.current && !presenceMenuRef.current.contains(e.target as Node)) {
+        setPresenceMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onOutside);
+    return () => window.removeEventListener('mousedown', onOutside);
+  }, [presenceMenuOpen]);
 
   useEffect(() => {
     setConfirmReset(false);
@@ -249,23 +270,23 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
           {statusMessage ? (
             <span
               data-testid="workspace-status"
-              className="hidden xl:inline-flex items-center gap-1 text-[11px] font-semibold text-[#0DB14B] whitespace-nowrap"
+              className="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold text-[#0DB14B] whitespace-nowrap"
             >
               <Check className="w-3.5 h-3.5" />
               {statusMessage}
             </span>
           ) : canEdit && !isLocalDemoMode && syncState === 'syncing' ? (
-            <span className="hidden xl:inline-flex items-center gap-1 text-[11px] font-medium text-[#0066B3] whitespace-nowrap">
+            <span className="hidden lg:inline-flex items-center gap-1 text-[11px] font-medium text-[#0066B3] whitespace-nowrap">
               <Loader2 className="w-3 h-3 animate-spin" />
               Đang đồng bộ...
             </span>
           ) : canEdit && !isLocalDemoMode && syncState === 'saved' ? (
-            <span className="hidden xl:inline-flex items-center gap-1 text-[11px] font-medium text-[#0DB14B] whitespace-nowrap">
+            <span className="hidden lg:inline-flex items-center gap-1 text-[11px] font-medium text-[#0DB14B] whitespace-nowrap">
               <Cloud className="w-3.5 h-3.5" />
               Đã lưu Cloud
             </span>
           ) : canEdit && syncState === 'error' ? (
-            <span className="hidden xl:inline-flex items-center gap-1 text-[11px] font-medium text-[#F37021] whitespace-nowrap">
+            <span className="hidden lg:inline-flex items-center gap-1 text-[11px] font-medium text-[#F37021] whitespace-nowrap">
               <CloudOff className="w-3.5 h-3.5" />
               Lỗi đồng bộ
             </span>
@@ -312,41 +333,167 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
 
         {/* Right: Presence Avatars + Admin Share + Editor Logo + Export + Auth */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Online Collaborator Avatars (Editors & Admin only) */}
+          {/* Canva-style Clickable Online Collaborators Stack + Jump-to-Slide Popover (Editors & Admin only) */}
           {canEdit && presenceList.length > 0 && (
-            <div
-              data-testid="presence-avatars"
-              className="hidden lg:flex items-center -space-x-1.5 pr-1"
-              aria-label="Cộng tác viên đang trực tuyến"
-            >
-              {presenceList.slice(0, 4).map((peer) => {
-                const initials = (peer.displayName || peer.email || 'U')
-                  .trim()
-                  .slice(0, 2)
-                  .toUpperCase();
-                return (
-                  <div
-                    key={peer.uid}
-                    title={`${peer.displayName} (${peer.role === 'admin' ? 'Admin' : 'Editor'}) · Slide ${peer.currentSlideId}${peer.isEditing ? ' · Đang sửa' : ''}`}
-                    className="w-7 h-7 rounded-full border-2 border-white bg-[#0066B3] text-white text-[10px] font-bold flex items-center justify-center overflow-hidden shadow-xs"
-                  >
-                    {peer.photoURL ? (
-                      <img
-                        src={peer.photoURL}
-                        alt={peer.displayName}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span>{initials}</span>
-                    )}
-                  </div>
-                );
-              })}
-              {presenceList.length > 4 && (
-                <span className="w-7 h-7 rounded-full border-2 border-white bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center">
-                  +{presenceList.length - 4}
+            <div ref={presenceMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="presence-avatars"
+                onClick={() => setPresenceMenuOpen((o) => !o)}
+                aria-expanded={presenceMenuOpen}
+                aria-label="Cộng tác viên đang trực tuyến"
+                title="Xem ai đang ở slide nào và đang chỉnh sửa gì"
+                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border transition-colors cursor-pointer ${
+                  presenceMenuOpen
+                    ? 'border-[#0066B3] bg-[#0066B3]/5'
+                    : 'border-[#E2E8F0] bg-white hover:bg-[#F4F6F9]'
+                }`}
+              >
+                <div className="flex items-center -space-x-1.5">
+                  {(otherPeers.length > 0 ? otherPeers : presenceList).slice(0, 4).map((peer) => {
+                    const initials = (peer.displayName || peer.email || 'U')
+                      .trim()
+                      .slice(0, 2)
+                      .toUpperCase();
+                    return (
+                      <span
+                        key={peer.uid}
+                        style={{
+                          backgroundColor: peer.accentColor,
+                          boxShadow: '0 0 0 2px #FFFFFF',
+                        }}
+                        className="w-6 h-6 rounded-full text-white text-[10px] font-bold flex items-center justify-center overflow-hidden shrink-0"
+                      >
+                        {peer.photoURL ? (
+                          <img
+                            src={peer.photoURL}
+                            alt={peer.displayName}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span>{initials}</span>
+                        )}
+                      </span>
+                    );
+                  })}
+                  {presenceList.length > 4 && (
+                    <span className="w-6 h-6 rounded-full border-2 border-white bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center">
+                      +{presenceList.length - 4}
+                    </span>
+                  )}
+                </div>
+                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-[#061B3A] tabular-nums">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      otherPeers.length > 0 ? 'bg-[#0DB14B] animate-pulse' : 'bg-slate-400'
+                    }`}
+                  />
+                  <span>{presenceList.length}</span>
                 </span>
+              </button>
+
+              {presenceMenuOpen && (
+                <div
+                  data-testid="presence-popover"
+                  className="fixed right-4 lg:right-6 top-[54px] z-50 w-[330px] rounded-2xl bg-white border border-[#E2E8F0] shadow-xl p-3"
+                >
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                    <div className="flex items-center gap-1.5">
+                      <Users className="w-4 h-4 text-[#0066B3]" />
+                      <p className="text-xs font-bold text-[#061B3A]">
+                        Đang cộng tác trực tiếp ({presenceList.length})
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-semibold text-[#0DB14B]">Realtime</span>
+                  </div>
+
+                  {otherPeers.length === 0 ? (
+                    <p className="text-xs text-slate-500 leading-relaxed py-2">
+                      Chưa có cộng tác viên nào khác đang mở bài trình chiếu. Khi có người vào chỉnh sửa, bạn sẽ thấy ngay vị trí slide, con trỏ và mục họ đang sửa tại đây.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+                      {otherPeers.map((peer) => {
+                        const peerSlidePos = slides.findIndex((s) => s.id === peer.currentSlideId);
+                        const slideDisplayNum =
+                          peerSlidePos >= 0 ? peerSlidePos + 1 : peer.currentSlideId;
+                        const activity =
+                          peer.activeLabel ||
+                          (peer.isEditing ? 'Đang chỉnh sửa slide' : 'Đang xem slide');
+                        const initials = (peer.displayName || peer.email || 'U')
+                          .trim()
+                          .slice(0, 2)
+                          .toUpperCase();
+
+                        return (
+                          <div
+                            key={peer.uid}
+                            className="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-100 hover:border-slate-200 bg-[#F8FAFC]"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                style={{ backgroundColor: peer.accentColor }}
+                                className="w-7 h-7 rounded-full text-white text-[10px] font-bold flex items-center justify-center overflow-hidden shrink-0"
+                              >
+                                {peer.photoURL ? (
+                                  <img
+                                    src={peer.photoURL}
+                                    alt={peer.displayName}
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <span>{initials}</span>
+                                )}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-xs font-bold text-[#061B3A] truncate">
+                                    {peer.displayName}
+                                  </span>
+                                  <span className="text-[10px] font-semibold text-slate-500 shrink-0">
+                                    {peer.role === 'admin' ? 'Admin' : 'Editor'}
+                                  </span>
+                                </div>
+                                <p
+                                  style={{ color: peer.accentColor }}
+                                  className="text-[11px] font-medium truncate"
+                                >
+                                  Slide {slideDisplayNum} · {activity}
+                                </p>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              data-testid={`jump-to-peer-${peer.uid}`}
+                              onClick={() => {
+                                onJumpToSlideId(peer.currentSlideId);
+                                setPresenceMenuOpen(false);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0066B3] hover:bg-[#005291] text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              <span>Đi tới</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {userProfile && (
+                    <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="truncate">
+                        Bạn ({userProfile.displayName}) · Slide {slideIndex + 1}
+                      </span>
+                      <span className="font-semibold text-[#0066B3] shrink-0">
+                        {isEditMode ? 'Đang sửa' : 'Đang xem'}
+                      </span>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           )}

@@ -174,13 +174,51 @@
           "type": "boolean",
           "description": "Đang bật chế độ Chỉnh sửa hay Trình chiếu"
         },
+        "activeField": {
+          "type": "string",
+          "description": "Mã phần tử/khối đang được cộng tác viên chọn hoặc nhập liệu (vd: title, kpi-0, block-123)",
+          "maxLength": 120
+        },
+        "activeLabel": {
+          "type": "string",
+          "description": "Mô tả ngắn gọn thao tác đang thực hiện (vd: Đang sửa Tiêu đề)",
+          "maxLength": 160
+        },
+        "cursorX": {
+          "type": "number",
+          "description": "Tọa độ phần trăm trục X của con trỏ trên khung slide (-1 nếu ngoài khung, 0..100 trong khung)"
+        },
+        "cursorY": {
+          "type": "number",
+          "description": "Tọa độ phần trăm trục Y của con trỏ trên khung slide (-1 nếu ngoài khung, 0..100 trong khung)"
+        },
+        "accentColor": {
+          "type": "string",
+          "description": "Mã màu Hex phân biệt cộng tác viên trên giao diện cộng tác",
+          "maxLength": 16
+        },
         "lastActive": {
           "type": "string",
           "format": "date-time",
           "description": "Thời điểm hoạt động gần nhất theo serverTimestamp"
         }
       },
-      "required": ["uid", "deckId", "email", "displayName", "photoURL", "role", "currentSlideId", "isEditing", "lastActive"]
+      "required": [
+        "uid",
+        "deckId",
+        "email",
+        "displayName",
+        "photoURL",
+        "role",
+        "currentSlideId",
+        "isEditing",
+        "activeField",
+        "activeLabel",
+        "cursorX",
+        "cursorY",
+        "accentColor",
+        "lastActive"
+      ]
     }
   },
   "firestore": {

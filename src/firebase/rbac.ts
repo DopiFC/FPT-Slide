@@ -22,7 +22,69 @@ export interface CollaboratorPresenceRecord {
   role: 'admin' | 'editor';
   currentSlideId: number;
   isEditing: boolean;
+  activeField: string;
+  activeLabel: string;
+  cursorX: number;
+  cursorY: number;
+  accentColor: string;
   lastActiveMs: number;
+}
+
+const COLLABORATOR_PALETTE = [
+  '#F37021', // FPT Orange
+  '#0DB14B', // FPT Green
+  '#7C3AED', // Violet
+  '#E11D48', // Rose
+  '#0891B2', // Cyan
+  '#D97706', // Amber
+] as const;
+
+export function pickCollaboratorColor(seed: string, role?: 'admin' | 'editor'): string {
+  if (role === 'admin') return '#0066B3'; // FPT Blue for Admin
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return COLLABORATOR_PALETTE[hash % COLLABORATOR_PALETTE.length];
+}
+
+export function describeEditingField(fieldKey: string | null | undefined): string {
+  const key = (fieldKey ?? '').trim();
+  if (!key) return '';
+  if (key === 'title') return 'Đang sửa Tiêu đề slide';
+  if (key === 'subtitle') return 'Đang sửa Phụ đề';
+  if (key === 'kicker') return 'Đang sửa Nhãn đầu mục';
+  if (key.startsWith('kpi')) return 'Đang sửa Chỉ số KPI';
+  if (key.startsWith('tab')) return 'Đang sửa Nội dung Tab';
+  if (key.startsWith('quote')) return 'Đang sửa Trích dẫn';
+  if (key.startsWith('timeline')) return 'Đang sửa Mốc thời gian';
+  if (key.startsWith('compare') || key.startsWith('col')) return 'Đang sửa Bảng so sánh';
+  if (key.startsWith('drag:')) return 'Đang kéo vị trí khối';
+  if (key.startsWith('resize:')) return 'Đang đổi kích thước khối';
+  if (key.startsWith('free:') || key.startsWith('block')) return 'Đang sửa Khối nội dung';
+  if (key === 'drawer:chart') return 'Đang chỉnh Biểu đồ & Số liệu';
+  if (key === 'drawer:table') return 'Đang chỉnh Bảng dữ liệu';
+  if (key === 'drawer:notes') return 'Đang sửa Ghi chú diễn giả';
+  if (key.startsWith('drawer:')) return 'Đang chỉnh Số liệu chi tiết';
+  if (key.startsWith('image:')) return 'Đang thay Hình ảnh';
+  return 'Đang chỉnh nội dung';
+}
+
+export function shouldAcceptRemoteSlideUpdate(
+  remoteUpdatedBy: string | undefined,
+  localNormalizedEmail: string | null,
+  localDirtyUntilMs: number,
+  nowMs: number = Date.now()
+): boolean {
+  const remoteEmail = remoteUpdatedBy ? normalizeEmail(remoteUpdatedBy) : '';
+  // Edits from ANOTHER collaborator always apply immediately (never suppressed by local echo guard)
+  if (remoteEmail && localNormalizedEmail && remoteEmail !== localNormalizedEmail) {
+    return true;
+  }
+  if (!localNormalizedEmail) {
+    return true;
+  }
+  return nowMs >= localDirtyUntilMs;
 }
 
 export interface AllowedEditorRecord {

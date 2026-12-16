@@ -38,13 +38,16 @@ import { logFirestoreError, OperationType } from './errorHandler';
 import {
   canManageEditors,
   canUserEdit,
+  describeEditingField,
   isPasswordAuthProvider,
   isPresenceFresh,
   isValidEmailAddress,
   mergeCloudSlidesWithOrder,
   normalizeEmail,
+  pickCollaboratorColor,
   resolveLoginIdentifierToEmail,
   resolveUserRole,
+  shouldAcceptRemoteSlideUpdate,
   stripUndefinedDeep,
   validateProvisionedPassword,
   type AllowedEditorRecord,
@@ -80,8 +83,10 @@ interface UseCollaborativeDeckOptions {
   onStatusFlash: (msg: string) => void;
 }
 
-const SLIDE_DEBOUNCE_MS = 550;
-const PRESENCE_HEARTBEAT_MS = 35_000;
+const SLIDE_DEBOUNCE_MS = 350;
+const PRESENCE_HEARTBEAT_MS = 25_000;
+const PRESENCE_TTL_MS = 75_000;
+const CURSOR_THROTTLE_MS = 240;
 
 export function useCollaborativeDeck({
   defaultSlides,
@@ -115,6 +120,7 @@ export function useCollaborativeDeck({
   const [allowedEditors, setAllowedEditors] = useState<AllowedEditorRecord[]>([]);
 
   // Trạng thái đồng bộ Cloud
+  const [deckDocChecked, setDeckDocChecked] = useState<boolean>(!isFirebaseConfigured);
   const [isCloudSeeded, setIsCloudSeeded] = useState<boolean>(false);
   const [syncState, setSyncState] = useState<CloudSyncState>(
     isFirebaseConfigured ? 'idle' : 'offline'
@@ -135,8 +141,19 @@ export function useCollaborativeDeck({
     exists: false,
   });
   const cloudSlidesMapRef = useRef<Record<string, SlideData>>({});
+  const slidesInitialLoadedRef = useRef<boolean>(false);
+  const autoBootstrapInFlightRef = useRef<boolean>(false);
   const pendingSlideTimersRef = useRef<Map<string, number>>(new Map());
   const activeSlideDirtyUntilRef = useRef<Map<string, number>>(new Map());
+  const normalizedUserEmailRef = useRef<string | null>(null);
+  const presenceListRef = useRef<CollaboratorPresenceRecord[]>([]);
+  const activeFieldRef = useRef<string>('');
+  const activeLabelRef = useRef<string>('');
+  const cursorPosRef = useRef<{ x: number; y: number }>({ x: -1, y: -1 });
+  const activityTimerRef = useRef<number | null>(null);
+  const lastCursorPushMsRef = useRef<number>(0);
+  const cursorTrailingTimerRef = useRef<number | null>(null);
+  const pushPresenceNowRef = useRef<() => void>(() => {});
   const onCloudStateAppliedRef = useRef(onCloudStateApplied);
   onCloudStateAppliedRef.current = onCloudStateApplied;
 
@@ -179,6 +196,7 @@ export function useCollaborativeDeck({
     }
     return firebaseUser?.email ? normalizeEmail(firebaseUser.email) : null;
   }, [firebaseUser, isLocalDemoMode, demoRole]);
+  normalizedUserEmailRef.current = normalizedUserEmail;
 
   // 3. Kiểm tra realtime tài liệu allowed_editors/{email} của chính người dùng đang đăng nhập
   useEffect(() => {
@@ -280,6 +298,7 @@ export function useCollaborativeDeck({
     const unsub = onSnapshot(
       deckRef,
       (snap) => {
+        setDeckDocChecked(true);
         if (!snap.exists()) {
           cloudMetaRef.current.exists = false;
           setIsCloudSeeded(false);
@@ -299,15 +318,55 @@ export function useCollaborativeDeck({
         applyMergedCloudState();
       },
       (err) => {
+        setDeckDocChecked(true);
         logFirestoreError(err, OperationType.GET, `presentations/${DECK_ID}`);
       }
     );
     return () => unsub();
   }, [isLocalDemoMode, applyMergedCloudState]);
 
+  // 4B. Tự động khởi tạo tài liệu gốc `presentations/fpt-deck` ngay khi Admin hoặc Cộng tác viên kết nối
+  // Giúp đồng bộ slide & trạng thái trực tuyến hoạt động tức thì mà không cần bấm nút khởi tạo thủ công
+  useEffect(() => {
+    if (
+      isLocalDemoMode ||
+      !db ||
+      !canEdit ||
+      !normalizedUserEmail ||
+      !deckDocChecked ||
+      isCloudSeeded ||
+      autoBootstrapInFlightRef.current
+    ) {
+      return;
+    }
+    autoBootstrapInFlightRef.current = true;
+    const deckRef = doc(db, 'presentations', DECK_ID);
+    setDoc(deckRef, {
+      title: DEFAULT_DECK_TITLE,
+      logoUrl: cloudMetaRef.current.logoUrl ?? '',
+      customImages: stripUndefinedDeep(cloudMetaRef.current.customImages ?? {}),
+      slideOrder: defaultSlides.map((s) => String(s.id)),
+      isPublic: true,
+      updatedAt: serverTimestamp(),
+      updatedBy: normalizedUserEmail,
+    })
+      .then(() => {
+        cloudMetaRef.current.exists = true;
+        setIsCloudSeeded(true);
+        setSyncState('saved');
+      })
+      .catch((err) => {
+        logFirestoreError(err, OperationType.CREATE, `presentations/${DECK_ID}`);
+      })
+      .finally(() => {
+        autoBootstrapInFlightRef.current = false;
+      });
+  }, [isLocalDemoMode, canEdit, normalizedUserEmail, deckDocChecked, isCloudSeeded, defaultSlides]);
+
   // 5. Lắng nghe realtime từng document slide `presentations/fpt-deck/slides`
   useEffect(() => {
     if (isLocalDemoMode || !db) return;
+    slidesInitialLoadedRef.current = false;
     const slidesQuery = query(
       collection(db, 'presentations', DECK_ID, 'slides'),
       where('isPublic', '==', true),
@@ -317,21 +376,47 @@ export function useCollaborativeDeck({
       slidesQuery,
       (snap) => {
         const now = Date.now();
+        const myEmail = normalizedUserEmailRef.current;
         const nextMap: Record<string, SlideData> = {};
+
         snap.forEach((docSnap) => {
           const payload = docSnap.data();
           if (payload && payload.data && typeof payload.data === 'object') {
             const sid = String(payload.slideId ?? docSnap.id);
             const dirtyUntil = activeSlideDirtyUntilRef.current.get(sid) ?? 0;
-            if (dirtyUntil > now && cloudSlidesMapRef.current[sid]) {
+            const remoteBy = typeof payload.updatedBy === 'string' ? payload.updatedBy : undefined;
+            const acceptRemote = shouldAcceptRemoteSlideUpdate(remoteBy, myEmail, dirtyUntil, now);
+            if (!acceptRemote && cloudSlidesMapRef.current[sid]) {
               nextMap[sid] = cloudSlidesMapRef.current[sid];
             } else {
               nextMap[sid] = payload.data as SlideData;
             }
           }
         });
+
+        // Thông báo trực tiếp khi cộng tác viên khác vừa chỉnh sửa một slide
+        if (slidesInitialLoadedRef.current) {
+          for (const change of snap.docChanges()) {
+            if (change.type === 'added' || change.type === 'modified') {
+              const payload = change.doc.data();
+              const remoteBy =
+                typeof payload?.updatedBy === 'string' ? normalizeEmail(payload.updatedBy) : '';
+              if (remoteBy && myEmail && remoteBy !== myEmail) {
+                const sid = String(payload.slideId ?? change.doc.id);
+                const peer = presenceListRef.current.find(
+                  (p) => normalizeEmail(p.email) === remoteBy
+                );
+                const actorName = peer?.displayName || remoteBy.split('@')[0];
+                onStatusFlashRef.current(`${actorName} vừa đồng bộ Slide ${sid}`);
+                break;
+              }
+            }
+          }
+        }
+        slidesInitialLoadedRef.current = true;
+
         cloudSlidesMapRef.current = nextMap;
-        if (Object.keys(nextMap).length > 0) {
+        if (Object.keys(nextMap).length > 0 || cloudMetaRef.current.exists) {
           applyMergedCloudState();
         }
       },
@@ -384,9 +469,10 @@ export function useCollaborativeDeck({
     return () => unsub();
   }, [isLocalDemoMode, demoEditors, isAdmin]);
 
-  // 7. Lắng nghe Presence UI (chỉ kích hoạt cho Admin & Editor để bảo vệ PII)
+  // 7. Lắng nghe Presence UI kiểu Canva (chỉ kích hoạt cho Admin & Editor để bảo vệ PII)
   useEffect(() => {
     if (isLocalDemoMode || !db || !canEdit || !isCloudSeeded) {
+      presenceListRef.current = [];
       setPresenceList([]);
       return;
     }
@@ -404,36 +490,78 @@ export function useCollaborativeDeck({
           const data = docSnap.data();
           const lastActiveMs =
             data.lastActive instanceof Timestamp ? data.lastActive.toMillis() : now;
-          if (isPresenceFresh(lastActiveMs, now)) {
+          if (isPresenceFresh(lastActiveMs, now, PRESENCE_TTL_MS)) {
+            const peerRole: 'admin' | 'editor' = data.role === 'admin' ? 'admin' : 'editor';
+            const peerEmail = String(data.email ?? '');
+            const peerUid = String(data.uid ?? docSnap.id);
             active.push({
-              uid: String(data.uid ?? docSnap.id),
+              uid: peerUid,
               deckId: DECK_ID,
-              email: String(data.email ?? ''),
+              email: peerEmail,
               displayName: String(data.displayName ?? 'Cộng tác viên'),
               photoURL: String(data.photoURL ?? ''),
-              role: data.role === 'admin' ? 'admin' : 'editor',
+              role: peerRole,
               currentSlideId: Number(data.currentSlideId ?? 1),
               isEditing: Boolean(data.isEditing),
+              activeField: typeof data.activeField === 'string' ? data.activeField : '',
+              activeLabel: typeof data.activeLabel === 'string' ? data.activeLabel : '',
+              cursorX: typeof data.cursorX === 'number' ? data.cursorX : -1,
+              cursorY: typeof data.cursorY === 'number' ? data.cursorY : -1,
+              accentColor:
+                typeof data.accentColor === 'string' && data.accentColor.length >= 4
+                  ? data.accentColor
+                  : pickCollaboratorColor(peerEmail || peerUid, peerRole),
               lastActiveMs,
             });
           }
         });
+        presenceListRef.current = active;
         setPresenceList(active);
       },
       (err) => {
         logFirestoreError(err, OperationType.LIST, `presentations/${DECK_ID}/presence`);
       }
     );
-    return () => unsub();
+
+    // Tự động lọc các phiên đã đóng tab quá thời gian TTL
+    const pruneTimer = window.setInterval(() => {
+      const now = Date.now();
+      const filtered = presenceListRef.current.filter((p) =>
+        isPresenceFresh(p.lastActiveMs, now, PRESENCE_TTL_MS)
+      );
+      if (filtered.length !== presenceListRef.current.length) {
+        presenceListRef.current = filtered;
+        setPresenceList(filtered);
+      }
+    }, 15_000);
+
+    return () => {
+      unsub();
+      window.clearInterval(pruneTimer);
+    };
   }, [isLocalDemoMode, canEdit, isCloudSeeded]);
 
-  // 8. Gửi Presence heartbeat khi chuyển slide / đổi chế độ
+  // Reset activeField & con trỏ khi chuyển sang slide khác hoặc tắt Edit Mode
   useEffect(() => {
-    if (isLocalDemoMode || !db || !canEdit || !isCloudSeeded || !userProfile) return;
-    const presenceRef = doc(db, 'presentations', DECK_ID, 'presence', userProfile.uid);
+    activeFieldRef.current = '';
+    activeLabelRef.current = '';
+    cursorPosRef.current = { x: -1, y: -1 };
+  }, [currentSlideId, isEditMode]);
+
+  // 8. Gửi Presence heartbeat + trạng thái trường đang sửa + tọa độ con trỏ kiểu Canva
+  useEffect(() => {
+    if (isLocalDemoMode || !db || !canEdit || !isCloudSeeded || !userProfile) {
+      pushPresenceNowRef.current = () => {};
+      return;
+    }
+    const firestore = db;
+    const presenceRef = doc(firestore, 'presentations', DECK_ID, 'presence', userProfile.uid);
     const presenceRole: 'admin' | 'editor' = isAdmin ? 'admin' : 'editor';
+    const myColor = pickCollaboratorColor(userProfile.email || userProfile.uid, presenceRole);
 
     const pushPresence = () => {
+      const cx = cursorPosRef.current.x;
+      const cy = cursorPosRef.current.y;
       setDoc(presenceRef, {
         uid: userProfile.uid,
         deckId: DECK_ID,
@@ -443,6 +571,11 @@ export function useCollaborativeDeck({
         role: presenceRole,
         currentSlideId: Math.max(1, Math.floor(currentSlideId)),
         isEditing: isEditMode,
+        activeField: activeFieldRef.current.slice(0, 120),
+        activeLabel: activeLabelRef.current.slice(0, 160),
+        cursorX: Number.isFinite(cx) ? Math.max(-1, Math.min(100, Math.round(cx * 10) / 10)) : -1,
+        cursorY: Number.isFinite(cy) ? Math.max(-1, Math.min(100, Math.round(cy * 10) / 10)) : -1,
+        accentColor: myColor,
         lastActive: serverTimestamp(),
       }).catch((err) => {
         logFirestoreError(
@@ -453,12 +586,89 @@ export function useCollaborativeDeck({
       });
     };
 
+    pushPresenceNowRef.current = pushPresence;
     pushPresence();
+
     const timer = window.setInterval(pushPresence, PRESENCE_HEARTBEAT_MS);
+    const handlePageHide = () => {
+      void deleteDoc(presenceRef).catch(() => {});
+    };
+    window.addEventListener('pagehide', handlePageHide);
+
     return () => {
       window.clearInterval(timer);
+      window.removeEventListener('pagehide', handlePageHide);
     };
   }, [isLocalDemoMode, canEdit, isCloudSeeded, userProfile, isAdmin, currentSlideId, isEditMode]);
+
+  // Báo cáo tức thời phần tử/khối đang chỉnh sửa (tiêu đề, KPI, kéo thả, bảng số liệu...)
+  const reportEditingActivity = useCallback(
+    (fieldKey: string | null, customLabel?: string) => {
+      if (isLocalDemoMode || !canEdit || !isCloudSeeded) return;
+      const nextField = (fieldKey ?? '').trim().slice(0, 120);
+      const nextLabel = (customLabel ?? describeEditingField(nextField)).trim().slice(0, 160);
+      if (activeFieldRef.current === nextField && activeLabelRef.current === nextLabel) return;
+
+      activeFieldRef.current = nextField;
+      activeLabelRef.current = nextLabel;
+
+      if (activityTimerRef.current !== null) {
+        window.clearTimeout(activityTimerRef.current);
+      }
+      activityTimerRef.current = window.setTimeout(() => {
+        activityTimerRef.current = null;
+        pushPresenceNowRef.current();
+      }, 70);
+    },
+    [isLocalDemoMode, canEdit, isCloudSeeded]
+  );
+
+  // Báo cáo tọa độ con trỏ chuột kiểu Canva (chỉ ghi khi có ít nhất 1 cộng tác viên khác cùng online trên slide)
+  const reportCanvasPointer = useCallback(
+    (xPct: number, yPct: number) => {
+      if (isLocalDemoMode || !canEdit || !isCloudSeeded || !userProfile) return;
+      const clampedX = xPct < 0 ? -1 : Math.max(0, Math.min(100, Math.round(xPct * 10) / 10));
+      const clampedY = yPct < 0 ? -1 : Math.max(0, Math.min(100, Math.round(yPct * 10) / 10));
+
+      const hasPeerOnSameSlide = presenceListRef.current.some(
+        (p) => p.uid !== userProfile.uid && p.currentSlideId === currentSlideId
+      );
+      if (!hasPeerOnSameSlide) {
+        cursorPosRef.current = { x: clampedX, y: clampedY };
+        return;
+      }
+
+      const prev = cursorPosRef.current;
+      const leavingCanvas = clampedX < 0 || clampedY < 0;
+      if (
+        !leavingCanvas &&
+        Math.abs(prev.x - clampedX) < 1.5 &&
+        Math.abs(prev.y - clampedY) < 1.5
+      ) {
+        return;
+      }
+
+      cursorPosRef.current = { x: clampedX, y: clampedY };
+
+      const now = Date.now();
+      const elapsed = now - lastCursorPushMsRef.current;
+      if (leavingCanvas || elapsed >= CURSOR_THROTTLE_MS) {
+        if (cursorTrailingTimerRef.current !== null) {
+          window.clearTimeout(cursorTrailingTimerRef.current);
+          cursorTrailingTimerRef.current = null;
+        }
+        lastCursorPushMsRef.current = now;
+        pushPresenceNowRef.current();
+      } else if (cursorTrailingTimerRef.current === null) {
+        cursorTrailingTimerRef.current = window.setTimeout(() => {
+          cursorTrailingTimerRef.current = null;
+          lastCursorPushMsRef.current = Date.now();
+          pushPresenceNowRef.current();
+        }, CURSOR_THROTTLE_MS - elapsed);
+      }
+    },
+    [isLocalDemoMode, canEdit, isCloudSeeded, userProfile, currentSlideId]
+  );
 
   const clearMyPresence = useCallback(async () => {
     if (isLocalDemoMode || !db || !userProfile || !canEdit) return;
@@ -688,7 +898,7 @@ export function useCollaborativeDeck({
     [isLocalDemoMode, isAdmin, normalizedUserEmail]
   );
 
-  // 11. Lưu riêng 1 slide đã chỉnh sửa (có debounce 550ms chống giật gõ chữ)
+  // 11. Lưu riêng 1 slide đã chỉnh sửa (tự động khởi tạo deck nếu chưa có, debounce 350ms mượt như Canva)
   const syncSingleSlide = useCallback(
     (
       updatedSlide: SlideData,
@@ -701,7 +911,7 @@ export function useCollaborativeDeck({
 
       const sid = String(updatedSlide.id);
       cloudSlidesMapRef.current[sid] = updatedSlide;
-      activeSlideDirtyUntilRef.current.set(sid, Date.now() + 1400);
+      activeSlideDirtyUntilRef.current.set(sid, Date.now() + 900);
 
       const prevTimer = pendingSlideTimersRef.current.get(sid);
       if (prevTimer !== undefined) {
@@ -711,16 +921,34 @@ export function useCollaborativeDeck({
       setSyncState('syncing');
       const timerId = window.setTimeout(async () => {
         pendingSlideTimersRef.current.delete(sid);
-        if (!cloudMetaRef.current.exists) {
-          if (isAdmin) {
-            await seedSlidesToCloud(allCurrentSlides, logoUrl, customImages, true);
-          } else {
-            setSyncState('error');
-            onStatusFlashRef.current('Admin cần khởi tạo 50 slide lên Cloud trước khi đồng bộ');
-          }
-          return;
-        }
         try {
+          if (!cloudMetaRef.current.exists) {
+            // Tạo đồng thời metadata deck + slide vừa chỉnh trong 1 batch nguyên tử (dùng được cho cả Admin & Editor)
+            const batch = writeBatch(firestore);
+            batch.set(doc(firestore, 'presentations', DECK_ID), {
+              title: DEFAULT_DECK_TITLE,
+              logoUrl: logoUrl ?? '',
+              customImages: stripUndefinedDeep(customImages),
+              slideOrder: allCurrentSlides.map((s) => String(s.id)),
+              isPublic: true,
+              updatedAt: serverTimestamp(),
+              updatedBy: normalizedUserEmail,
+            });
+            batch.set(doc(firestore, 'presentations', DECK_ID, 'slides', sid), {
+              slideId: sid,
+              deckId: DECK_ID,
+              data: stripUndefinedDeep(updatedSlide),
+              isPublic: true,
+              updatedAt: serverTimestamp(),
+              updatedBy: normalizedUserEmail,
+            });
+            await batch.commit();
+            cloudMetaRef.current.exists = true;
+            setIsCloudSeeded(true);
+            setSyncState('saved');
+            return;
+          }
+
           const slideRef = doc(firestore, 'presentations', DECK_ID, 'slides', sid);
           await setDoc(slideRef, {
             slideId: sid,
@@ -734,15 +962,16 @@ export function useCollaborativeDeck({
         } catch (err) {
           logFirestoreError(err, OperationType.WRITE, `presentations/${DECK_ID}/slides/${sid}`);
           setSyncState('error');
+          onStatusFlashRef.current('Không thể đồng bộ slide lên Cloud. Vui lòng thử lại.');
         }
       }, SLIDE_DEBOUNCE_MS);
 
       pendingSlideTimersRef.current.set(sid, timerId);
     },
-    [isLocalDemoMode, canEdit, normalizedUserEmail, isAdmin, seedSlidesToCloud]
+    [isLocalDemoMode, canEdit, normalizedUserEmail]
   );
 
-  // 12. Đồng bộ metadata deck (slideOrder, logoUrl, customImages) + thêm/xóa slide
+  // 12. Đồng bộ metadata deck (slideOrder, logoUrl, customImages) + thêm/xóa slide (cả Admin & Editor)
   const syncDeckStructure = useCallback(
     async (payload: {
       slides: SlideData[];
@@ -752,15 +981,6 @@ export function useCollaborativeDeck({
       deletedSlideId?: number;
     }) => {
       if (isLocalDemoMode || !db || !canEdit || !normalizedUserEmail) return;
-
-      if (!cloudMetaRef.current.exists) {
-        if (isAdmin) {
-          await seedSlidesToCloud(payload.slides, payload.logoUrl, payload.customImages, true);
-        } else {
-          onStatusFlashRef.current('Admin cần khởi tạo 50 slide lên Cloud trước khi đồng bộ');
-        }
-        return;
-      }
 
       setSyncState('syncing');
       try {
@@ -798,13 +1018,16 @@ export function useCollaborativeDeck({
         }
 
         await batch.commit();
+        cloudMetaRef.current.exists = true;
+        setIsCloudSeeded(true);
         setSyncState('saved');
       } catch (err) {
         logFirestoreError(err, OperationType.WRITE, `presentations/${DECK_ID}`);
         setSyncState('error');
+        onStatusFlashRef.current('Không thể đồng bộ cấu trúc slide lên Cloud.');
       }
     },
-    [isLocalDemoMode, canEdit, normalizedUserEmail, isAdmin, seedSlidesToCloud]
+    [isLocalDemoMode, canEdit, normalizedUserEmail]
   );
 
   // 13A. Admin cấp tài khoản User & Mật khẩu cho Cộng tác viên (dùng secondary Firebase Auth)
@@ -1021,15 +1244,34 @@ export function useCollaborativeDeck({
     return () => {
       pendingSlideTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
       pendingSlideTimersRef.current.clear();
+      if (activityTimerRef.current !== null) {
+        window.clearTimeout(activityTimerRef.current);
+      }
+      if (cursorTrailingTimerRef.current !== null) {
+        window.clearTimeout(cursorTrailingTimerRef.current);
+      }
     };
   }, []);
 
-  const activeSlidePeers = useMemo(() => {
+  const otherPeers = useMemo(() => {
     if (!userProfile) return [];
-    return presenceList.filter(
-      (p) => p.uid !== userProfile.uid && p.currentSlideId === currentSlideId
-    );
-  }, [presenceList, userProfile, currentSlideId]);
+    return presenceList.filter((p) => p.uid !== userProfile.uid);
+  }, [presenceList, userProfile]);
+
+  const activeSlidePeers = useMemo(() => {
+    return otherPeers.filter((p) => p.currentSlideId === currentSlideId);
+  }, [otherPeers, currentSlideId]);
+
+  const peersBySlideId = useMemo(() => {
+    const grouped: Record<number, CollaboratorPresenceRecord[]> = {};
+    for (const peer of otherPeers) {
+      if (!grouped[peer.currentSlideId]) {
+        grouped[peer.currentSlideId] = [];
+      }
+      grouped[peer.currentSlideId].push(peer);
+    }
+    return grouped;
+  }, [otherPeers]);
 
   return {
     authReady,
@@ -1048,7 +1290,11 @@ export function useCollaborativeDeck({
     syncState,
     allowedEditors,
     presenceList,
+    otherPeers,
     activeSlidePeers,
+    peersBySlideId,
+    reportEditingActivity,
+    reportCanvasPointer,
     signInWithCredentials,
     signInWithGoogle,
     signOutUser,

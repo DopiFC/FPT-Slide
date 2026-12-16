@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GripVertical, Maximize2, Trash2 } from 'lucide-react';
 import type { FreeformBlock, ImageAssetKey, SlideData } from '../types/presentation';
+import type { CollaboratorPresenceRecord } from '../firebase/rbac';
 import { snapToGrid } from '../utils/editorHelpers';
 import { AnimatedChart } from './AnimatedChart';
 import { EditableImageFrame } from './EditableImageFrame';
@@ -9,25 +10,40 @@ interface FreeformBlocksLayerProps {
   slide: SlideData;
   isEditMode: boolean;
   isLocked: boolean;
+  canEdit?: boolean;
+  activeSlidePeers?: CollaboratorPresenceRecord[];
   customImages: Partial<Record<ImageAssetKey, string>>;
   onUpdateSlide: (updated: SlideData) => void;
   onReplaceImage: (key: ImageAssetKey, dataUrl: string) => void;
   onResetImage: (key: ImageAssetKey) => void;
   onDraggingChange?: (dragging: boolean) => void;
+  onReportActivity?: (fieldKey: string | null, customLabel?: string) => void;
 }
 
 export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
   slide,
   isEditMode,
   isLocked,
+  canEdit = false,
+  activeSlidePeers = [],
   customImages,
   onUpdateSlide,
   onReplaceImage,
   onResetImage,
   onDraggingChange,
+  onReportActivity,
 }) => {
   const blocks = slide.freeBlocks ?? [];
   const [liveBlock, setLiveBlock] = useState<FreeformBlock | null>(null);
+  const textTimersRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    const timers = textTimersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+    };
+  }, []);
 
   if (blocks.length === 0) return null;
 
@@ -48,6 +64,7 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
     const startX = e.clientX;
     const startY = e.clientY;
     onDraggingChange?.(true);
+    onReportActivity?.(`drag:free:${block.id}`, 'Đang kéo khối tự do');
     let latest = { ...block };
 
     const onMove = (ev: PointerEvent) => {
@@ -62,6 +79,7 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       onDraggingChange?.(false);
+      onReportActivity?.(null);
       setLiveBlock(null);
       updateBlock(latest);
     };
@@ -76,6 +94,7 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
     const startX = e.clientX;
     const startY = e.clientY;
     onDraggingChange?.(true);
+    onReportActivity?.(`resize:free:${block.id}`, 'Đang đổi kích thước khối tự do');
     let latest = { ...block };
 
     const onMove = (ev: PointerEvent) => {
@@ -90,6 +109,7 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       onDraggingChange?.(false);
+      onReportActivity?.(null);
       setLiveBlock(null);
       updateBlock(latest);
     };
@@ -101,6 +121,15 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
     <div className="pointer-events-none absolute inset-0 z-20 overflow-visible">
       {blocks.map((rawBlock) => {
         const block = liveBlock?.id === rawBlock.id ? liveBlock : rawBlock;
+        const editingPeer = canEdit
+          ? activeSlidePeers.find(
+              (p) =>
+                p.activeField === `free:${block.id}` ||
+                p.activeField === `drag:free:${block.id}` ||
+                p.activeField === `resize:free:${block.id}`
+            )
+          : undefined;
+
         return (
           <div
             key={block.id}
@@ -110,6 +139,7 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
               top: block.y,
               width: block.width,
               height: block.height,
+              ...(editingPeer ? { boxShadow: `0 0 0 2px ${editingPeer.accentColor}` } : {}),
             }}
             className={`pointer-events-auto absolute rounded-2xl bg-white/95 backdrop-blur-xs border shadow-md flex flex-col ${
               isEditMode
@@ -117,6 +147,18 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                 : 'border-[#E2E8F0]'
             }`}
           >
+            {editingPeer && (
+              <span
+                style={{ backgroundColor: editingPeer.accentColor }}
+                className="pointer-events-none select-none absolute -top-5 left-2 z-30 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold text-white shadow-sm whitespace-nowrap"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                <span>
+                  {editingPeer.displayName} · {editingPeer.activeLabel || 'đang sửa'}
+                </span>
+              </span>
+            )}
+
             {isEditMode && (
               <div className="flex items-center justify-between gap-2 px-2.5 py-1 bg-[#061B3A] text-white rounded-t-2xl text-[11px]">
                 <button
@@ -152,11 +194,31 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                   contentEditable={isEditMode}
                   suppressContentEditableWarning
                   spellCheck={false}
+                  onFocus={() => onReportActivity?.(`free:${block.id}`, 'Đang gõ ô văn bản tự do')}
+                  onInput={(e) => {
+                    const txt = (e.currentTarget.textContent ?? '').trim();
+                    if (!txt) return;
+                    const prev = textTimersRef.current.get(block.id);
+                    if (prev !== undefined) window.clearTimeout(prev);
+                    const tId = window.setTimeout(() => {
+                      textTimersRef.current.delete(block.id);
+                      if (txt !== block.text) {
+                        updateBlock({ ...block, text: txt });
+                      }
+                    }, 320);
+                    textTimersRef.current.set(block.id, tId);
+                  }}
                   onBlur={(e) => {
+                    const prev = textTimersRef.current.get(block.id);
+                    if (prev !== undefined) {
+                      window.clearTimeout(prev);
+                      textTimersRef.current.delete(block.id);
+                    }
                     const txt = (e.currentTarget.textContent ?? '').trim();
                     if (txt && txt !== block.text) {
                       updateBlock({ ...block, text: txt });
                     }
+                    onReportActivity?.(null);
                   }}
                   style={{
                     color: block.textStyle?.color ?? '#061B3A',
@@ -174,11 +236,16 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
               {block.kind === 'image' && (
                 <EditableImageFrame
                   imageKey={block.imageKey ?? 'boardroom'}
-                  customUrl={block.customImageUrl ?? (block.imageKey ? customImages[block.imageKey] : undefined)}
+                  customUrl={
+                    block.customImageUrl ??
+                    (block.imageKey ? customImages[block.imageKey] : undefined)
+                  }
                   caption={block.imageCaption ?? ''}
                   fit={block.imageFit ?? 'cover'}
                   compact
-                  onReplaceImage={(_, dataUrl) => updateBlock({ ...block, customImageUrl: dataUrl })}
+                  onReplaceImage={(_, dataUrl) =>
+                    updateBlock({ ...block, customImageUrl: dataUrl })
+                  }
                   onResetImage={() => {
                     onResetImage(block.imageKey ?? 'boardroom');
                     updateBlock({ ...block, customImageUrl: undefined });

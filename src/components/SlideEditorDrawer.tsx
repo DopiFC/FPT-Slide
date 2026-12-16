@@ -23,6 +23,7 @@ interface SlideEditorDrawerProps {
   onResetSlide: (slideId: number) => void;
   onResetAll: () => void;
   onImportOverrides: (overrides: Record<number, SlideData>) => void;
+  onReportActivity?: (fieldKey: string | null, customLabel?: string) => void;
   onClose: () => void;
 }
 
@@ -45,6 +46,7 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
   onResetSlide,
   onResetAll,
   onImportOverrides,
+  onReportActivity,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<EditorTab>('content');
@@ -58,6 +60,25 @@ export const SlideEditorDrawer: React.FC<SlideEditorDrawerProps> = ({
     setConfirmResetAll(false);
     setImportMessage(null);
   }, [slide.id]);
+
+  useEffect(() => {
+    if (!onReportActivity) return;
+    if (!isOpen) {
+      onReportActivity(null);
+      return;
+    }
+    if (activeTab === 'notes') {
+      onReportActivity('drawer:notes', 'Đang sửa Ghi chú diễn giả');
+    } else if (activeTab === 'general') {
+      onReportActivity('drawer:general', 'Đang sửa Tiêu đề & Giao diện');
+    } else if (slide.layout === 'data-chart') {
+      onReportActivity('drawer:chart', 'Đang chỉnh Biểu đồ & Số liệu');
+    } else if (slide.layout === 'ecosystem-matrix' || slide.layout === 'comparison-grid') {
+      onReportActivity('drawer:table', 'Đang chỉnh Bảng dữ liệu');
+    } else {
+      onReportActivity('drawer:content', 'Đang chỉnh Số liệu chi tiết');
+    }
+  }, [isOpen, activeTab, slide.layout, onReportActivity]);
 
   if (!isOpen) return null;
 

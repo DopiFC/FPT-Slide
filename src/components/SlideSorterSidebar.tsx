@@ -9,11 +9,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { SlideData, SlideLayout } from '../types/presentation';
+import type { CollaboratorPresenceRecord } from '../firebase/rbac';
 import { getSlideVisualImages } from '../data/assets';
 
 interface SlideSorterSidebarProps {
   slides: SlideData[];
   currentIndex: number;
+  peersBySlideId?: Record<number, CollaboratorPresenceRecord[]>;
   onSelectSlide: (index: number) => void;
   onReorderSlides: (fromIndex: number, toIndex: number) => void;
   onAddSlideAfter: (index: number) => void;
@@ -41,6 +43,7 @@ const LAYOUT_SHORT_LABELS: Record<SlideLayout, string> = {
 export const SlideSorterSidebar: React.FC<SlideSorterSidebarProps> = ({
   slides,
   currentIndex,
+  peersBySlideId,
   onSelectSlide,
   onReorderSlides,
   onAddSlideAfter,
@@ -87,6 +90,8 @@ export const SlideSorterSidebar: React.FC<SlideSorterSidebarProps> = ({
           const isDark = s.theme === 'dark';
           const isDropTarget = dropTargetIndex === idx && dragIndex !== null && dragIndex !== idx;
           const imageCount = getSlideVisualImages(s).length;
+          const slidePeers = peersBySlideId?.[s.id] ?? [];
+          const leadPeer = slidePeers[0];
 
           return (
             <div
@@ -94,6 +99,11 @@ export const SlideSorterSidebar: React.FC<SlideSorterSidebarProps> = ({
               ref={isActive ? activeCardRef : undefined}
               draggable
               data-testid={`sidebar-slide-item-${idx}`}
+              style={
+                leadPeer && !isActive && !isDropTarget
+                  ? { borderColor: leadPeer.accentColor }
+                  : undefined
+              }
               onDragStart={(e) => {
                 setDragIndex(idx);
                 e.dataTransfer.effectAllowed = 'move';
@@ -197,6 +207,41 @@ export const SlideSorterSidebar: React.FC<SlideSorterSidebarProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* Live Collaborators on this Slide (Canva-style slide card presence badge) */}
+                {slidePeers.length > 0 && (
+                  <div
+                    data-testid={`sidebar-slide-peers-${s.id}`}
+                    className="mt-1.5 pl-5 flex flex-wrap items-center gap-1"
+                  >
+                    {slidePeers.slice(0, 2).map((peer) => (
+                      <span
+                        key={peer.uid}
+                        title={`${peer.displayName} · ${peer.activeLabel || (peer.isEditing ? 'Đang chỉnh sửa' : 'Đang xem')}`}
+                        style={{
+                          backgroundColor: `${peer.accentColor}16`,
+                          borderColor: `${peer.accentColor}55`,
+                          color: peer.accentColor,
+                        }}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold max-w-full truncate"
+                      >
+                        <span
+                          style={{ backgroundColor: peer.accentColor }}
+                          className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse"
+                        />
+                        <span className="truncate">
+                          {peer.displayName}
+                          {peer.activeLabel ? ` · ${peer.activeLabel}` : peer.isEditing ? ' · Đang sửa' : ''}
+                        </span>
+                      </span>
+                    ))}
+                    {slidePeers.length > 2 && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
+                        +{slidePeers.length - 2}
+                      </span>
+                    )}
+                  </div>
+                )}
               </button>
 
               {/* Quick Row Actions (Move Up/Down, Duplicate, Delete) */}

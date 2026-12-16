@@ -199,6 +199,16 @@ export default function App() {
     [currentIndex, slides.length]
   );
 
+  const handleJumpToSlideId = useCallback(
+    (slideId: number) => {
+      const targetIdx = slidesRef.current.findIndex((s) => s.id === slideId);
+      if (targetIdx >= 0) {
+        goToSlide(targetIdx);
+      }
+    },
+    [goToSlide]
+  );
+
   const handleNext = useCallback(() => {
     setDirection('next');
     setCurrentIndex((prev) => clampSlideIndex(prev + 1, slides.length));
@@ -626,6 +636,7 @@ export default function App() {
       {/* Top Corporate Clean Mode Bar (RBAC-Gated) + Contextual Visual Edit Strip */}
       <EditorWorkspaceBars
         slide={currentSlide}
+        slides={slides}
         slideIndex={currentIndex}
         totalSlides={slides.length}
         role={collab.role}
@@ -638,6 +649,7 @@ export default function App() {
         isLocalDemoMode={collab.isLocalDemoMode}
         demoRole={collab.demoRole}
         presenceList={collab.presenceList}
+        otherPeers={collab.otherPeers}
         isEditMode={effectiveEditMode}
         isEditorDrawerOpen={isEditorDrawerOpen}
         hasCustomLogo={Boolean(customLogoUrl)}
@@ -657,6 +669,7 @@ export default function App() {
           if (isAdmin) setIsShareModalOpen(true);
         }}
         onChangeDemoRole={collab.setDemoRole}
+        onJumpToSlideId={handleJumpToSlideId}
         onUploadLogo={handleUploadLogo}
         onResetLogo={handleResetLogo}
         onInsertBlock={handleInsertBlock}
@@ -674,6 +687,7 @@ export default function App() {
           <SlideSorterSidebar
             slides={slides}
             currentIndex={currentIndex}
+            peersBySlideId={canEdit ? collab.peersBySlideId : undefined}
             onSelectSlide={goToSlide}
             onReorderSlides={handleReorderSlides}
             onAddSlideAfter={handleAddSlideAfter}
@@ -701,6 +715,8 @@ export default function App() {
             activeSlidePeers={collab.activeSlidePeers}
             onSelectStyleKey={setActiveStyleKey}
             onUpdateSlide={canEdit ? handleUpdateSlide : undefined}
+            onReportActivity={canEdit ? collab.reportEditingActivity : undefined}
+            onReportPointer={canEdit ? collab.reportCanvasPointer : undefined}
           />
         </main>
 
@@ -734,6 +750,7 @@ export default function App() {
                 flashStatus('Đã nhập dữ liệu chỉnh sửa');
               }
             }}
+            onReportActivity={collab.reportEditingActivity}
             onClose={() => setIsEditorDrawerOpen(false)}
           />
         )}
@@ -776,6 +793,7 @@ export default function App() {
         isOpen={isGridOpen}
         slides={slides}
         currentIndex={currentIndex}
+        peersBySlideId={canEdit ? collab.peersBySlideId : undefined}
         onSelectSlide={goToSlide}
         onClose={() => setIsGridOpen(false)}
       />

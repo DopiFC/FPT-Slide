@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { GripVertical, Maximize2 } from 'lucide-react';
 import type { BlockTransform, InlineTextStyle, SlideData } from '../types/presentation';
+import type { CollaboratorPresenceRecord } from '../firebase/rbac';
 import { snapToGrid } from '../utils/editorHelpers';
 
 export interface CanvasEditorContextValue {
@@ -9,9 +10,11 @@ export interface CanvasEditorContextValue {
   isLocked: boolean;
   slide: SlideData;
   activeStyleKey: string | null;
+  activeSlidePeers?: CollaboratorPresenceRecord[];
   setActiveStyleKey: (key: string | null) => void;
   onUpdateSlide: (updated: SlideData) => void;
   onDraggingChange?: (dragging: boolean) => void;
+  onReportActivity?: (fieldKey: string | null, customLabel?: string) => void;
 }
 
 export const CanvasEditorContext = createContext<CanvasEditorContextValue | null>(null);
@@ -26,6 +29,8 @@ const FONT_SIZE_SCALE: Record<NonNullable<InlineTextStyle['fontSize']>, string> 
   lg: '1.14em',
   xl: '1.28em',
 };
+
+const LIVE_TYPING_COMMIT_MS = 320;
 
 interface EditableTextProps {
   value: string;
@@ -44,10 +49,28 @@ export const EditableText: React.FC<EditableTextProps> = ({
 }) => {
   const ctx = useCanvasEditor();
   const ref = useRef<HTMLElement>(null);
+  const inputTimerRef = useRef<number | null>(null);
+  const lastCommittedRef = useRef<string>(value);
   const isEditing = Boolean(ctx?.isEditMode);
   const savedStyle = ctx?.slide.textStyles?.[styleKey];
 
-  // Keep DOM text synchronized when slide changes or external drawer edits occur
+  const editingPeer = ctx?.canEdit
+    ? ctx.activeSlidePeers?.find((p) => p.activeField === styleKey)
+    : undefined;
+
+  useEffect(() => {
+    lastCommittedRef.current = value;
+  }, [value]);
+
+  useEffect(() => {
+    return () => {
+      if (inputTimerRef.current !== null) {
+        window.clearTimeout(inputTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Keep DOM text synchronized when slide changes or another collaborator edits live
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -56,18 +79,20 @@ export const EditableText: React.FC<EditableTextProps> = ({
     }
   }, [value, ctx?.slide.id]);
 
-  const inlineCss: React.CSSProperties = {
+  const inlineCss = {
     ...(savedStyle?.fontSize ? { fontSize: FONT_SIZE_SCALE[savedStyle.fontSize] } : {}),
     ...(savedStyle?.bold !== undefined ? { fontWeight: savedStyle.bold ? 800 : 400 } : {}),
     ...(savedStyle?.color ? { color: savedStyle.color } : {}),
     ...(savedStyle?.align ? { textAlign: savedStyle.align } : {}),
-  };
+    ...(editingPeer ? { '--peer-color': editingPeer.accentColor } : {}),
+  } as React.CSSProperties;
 
+  const peerLabel = editingPeer ? `${editingPeer.displayName} đang sửa` : undefined;
   const Tag = as as React.ElementType;
 
   if (!isEditing) {
     return (
-      <Tag className={className} style={inlineCss}>
+      <Tag className={className} style={inlineCss} data-peer-editor={peerLabel}>
         {value}
       </Tag>
     );
@@ -80,17 +105,45 @@ export const EditableText: React.FC<EditableTextProps> = ({
       suppressContentEditableWarning
       spellCheck={false}
       data-editable-key={styleKey}
-      onFocus={() => ctx?.setActiveStyleKey(styleKey)}
-      onBlur={(e: React.FocusEvent<HTMLElement>) => {
+      data-peer-editor={peerLabel}
+      onFocus={() => {
+        ctx?.setActiveStyleKey(styleKey);
+        ctx?.onReportActivity?.(styleKey);
+      }}
+      onInput={(e: React.FormEvent<HTMLElement>) => {
         const nextText = (e.currentTarget.textContent ?? '').trim();
-        if (nextText !== value && nextText.length > 0) {
+        if (!nextText) return;
+        if (inputTimerRef.current !== null) {
+          window.clearTimeout(inputTimerRef.current);
+        }
+        inputTimerRef.current = window.setTimeout(() => {
+          inputTimerRef.current = null;
+          if (nextText !== lastCommittedRef.current) {
+            lastCommittedRef.current = nextText;
+            onCommit(nextText);
+          }
+        }, LIVE_TYPING_COMMIT_MS);
+      }}
+      onBlur={(e: React.FocusEvent<HTMLElement>) => {
+        if (inputTimerRef.current !== null) {
+          window.clearTimeout(inputTimerRef.current);
+          inputTimerRef.current = null;
+        }
+        const nextText = (e.currentTarget.textContent ?? '').trim();
+        if (nextText !== lastCommittedRef.current && nextText.length > 0) {
+          lastCommittedRef.current = nextText;
           onCommit(nextText);
         } else if (nextText.length === 0) {
           e.currentTarget.textContent = value;
         }
+        ctx?.onReportActivity?.(null);
       }}
       onKeyDown={(e: React.KeyboardEvent<HTMLElement>) => {
         if (e.key === 'Escape') {
+          if (inputTimerRef.current !== null) {
+            window.clearTimeout(inputTimerRef.current);
+            inputTimerRef.current = null;
+          }
           e.currentTarget.textContent = value;
           e.currentTarget.blur();
         }
@@ -124,6 +177,15 @@ export const DraggableResizableBox: React.FC<DraggableResizableBoxProps> = ({
   const [liveTransform, setLiveTransform] = useState<BlockTransform | null>(null);
   const activeTransform = liveTransform ?? saved;
 
+  const editingPeer = ctx?.canEdit
+    ? ctx.activeSlidePeers?.find(
+        (p) =>
+          p.activeField === `drag:${blockId}` ||
+          p.activeField === `resize:${blockId}` ||
+          p.activeField === blockId
+      )
+    : undefined;
+
   const commitTransform = (next: BlockTransform) => {
     if (!ctx) return;
     const prevTransforms = ctx.slide.blockTransforms ?? {};
@@ -145,6 +207,7 @@ export const DraggableResizableBox: React.FC<DraggableResizableBoxProps> = ({
     const initDx = activeTransform.dx;
     const initDy = activeTransform.dy;
     ctx?.onDraggingChange?.(true);
+    ctx?.onReportActivity?.(`drag:${blockId}`, `Đang kéo ${label}`);
 
     let latest: BlockTransform = { ...activeTransform };
 
@@ -161,6 +224,7 @@ export const DraggableResizableBox: React.FC<DraggableResizableBoxProps> = ({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       ctx?.onDraggingChange?.(false);
+      ctx?.onReportActivity?.(null);
       setLiveTransform(null);
       commitTransform(latest);
     };
@@ -178,6 +242,7 @@ export const DraggableResizableBox: React.FC<DraggableResizableBoxProps> = ({
     const initW = activeTransform.widthDelta ?? 0;
     const initH = activeTransform.heightDelta ?? 0;
     ctx?.onDraggingChange?.(true);
+    ctx?.onReportActivity?.(`resize:${blockId}`, `Đang đổi kích thước ${label}`);
 
     let latest: BlockTransform = { ...activeTransform };
 
@@ -194,6 +259,7 @@ export const DraggableResizableBox: React.FC<DraggableResizableBoxProps> = ({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       ctx?.onDraggingChange?.(false);
+      ctx?.onReportActivity?.(null);
       setLiveTransform(null);
       commitTransform(latest);
     };
@@ -216,6 +282,9 @@ export const DraggableResizableBox: React.FC<DraggableResizableBoxProps> = ({
       ? { minHeight: `calc(100% + ${activeTransform.heightDelta}px)` }
       : {}),
     ...(liveTransform ? { zIndex: 30 } : {}),
+    ...(editingPeer && !liveTransform
+      ? { boxShadow: `0 0 0 2px ${editingPeer.accentColor}` }
+      : {}),
   };
 
   return (
@@ -225,9 +294,24 @@ export const DraggableResizableBox: React.FC<DraggableResizableBoxProps> = ({
       className={`relative group/block ${
         isEditMode && !isLocked
           ? 'hover:ring-2 hover:ring-[#0066B3]/45 hover:ring-offset-1 rounded-2xl transition-shadow'
-          : ''
+          : editingPeer
+            ? 'rounded-2xl transition-shadow'
+            : ''
       } ${liveTransform ? 'ring-2 ring-[#F37021] shadow-lg' : ''} ${className}`}
     >
+      {editingPeer && (
+        <span
+          data-testid="peer-block-badge"
+          style={{ backgroundColor: editingPeer.accentColor }}
+          className="pointer-events-none select-none absolute -top-3 right-2 z-30 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold text-white shadow-sm whitespace-nowrap"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+          <span>
+            {editingPeer.displayName} · {editingPeer.activeLabel || 'đang chỉnh'}
+          </span>
+        </span>
+      )}
+
       {children}
 
       {isEditMode && !isLocked && (

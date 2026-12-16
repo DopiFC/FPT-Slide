@@ -478,5 +478,54 @@ test('Provisioned username/password helpers normalize identifiers, validate pass
   assert.equal(canManageEditors(spoofedPasswordAdmin), false);
 });
 
+test('Live collaboration helpers assign stable colors, describe editing fields, and accept remote peer edits immediately', async () => {
+  const {
+    describeEditingField,
+    pickCollaboratorColor,
+    shouldAcceptRemoteSlideUpdate,
+  } = await import('../firebase/rbac');
 
+  // Admin always receives FPT Blue; collaborators receive deterministic palette hex
+  assert.equal(pickCollaboratorColor('nhgb2605@gmail.com', 'admin'), '#0066B3');
+  const peerColorA = pickCollaboratorColor('nhom5_lan@fpt-deck.app', 'editor');
+  const peerColorB = pickCollaboratorColor('nhom5_lan@fpt-deck.app', 'editor');
+  assert.equal(peerColorA, peerColorB);
+  assert.match(peerColorA, /^#[0-9A-Fa-f]{6}$/);
 
+  // Human-readable Vietnamese labels for active editing fields
+  assert.equal(describeEditingField('title'), 'Đang sửa Tiêu đề slide');
+  assert.equal(describeEditingField('kpi-0-value'), 'Đang sửa Chỉ số KPI');
+  assert.equal(describeEditingField('drag:chart-card'), 'Đang kéo vị trí khối');
+  assert.equal(describeEditingField('resize:media-box'), 'Đang đổi kích thước khối');
+  assert.equal(describeEditingField('drawer:chart'), 'Đang chỉnh Biểu đồ & Số liệu');
+  assert.equal(describeEditingField(''), '');
+
+  // Critical sync guarantee: edits from ANOTHER collaborator MUST NEVER be blocked by local dirty window
+  const now = 1_750_000_000_000;
+  const futureDirtyUntil = now + 5_000;
+  assert.equal(
+    shouldAcceptRemoteSlideUpdate('nhom5_lan@fpt-deck.app', 'nhgb2605@gmail.com', futureDirtyUntil, now),
+    true,
+    'Admin must immediately receive edits written by a collaborator even during a local dirty window'
+  );
+  assert.equal(
+    shouldAcceptRemoteSlideUpdate('nhgb2605@gmail.com', 'nhom5_lan@fpt-deck.app', futureDirtyUntil, now),
+    true,
+    'Collaborator must immediately receive edits written by Admin'
+  );
+  // Own echo during local dirty window is safely ignored to avoid cursor jump
+  assert.equal(
+    shouldAcceptRemoteSlideUpdate('nhom5_lan@fpt-deck.app', 'nhom5_lan@fpt-deck.app', futureDirtyUntil, now),
+    false
+  );
+  // Own update after dirty window expires is accepted
+  assert.equal(
+    shouldAcceptRemoteSlideUpdate('nhom5_lan@fpt-deck.app', 'nhom5_lan@fpt-deck.app', now - 10, now),
+    true
+  );
+  // Guest viewer (localNormalizedEmail === null) always accepts updates immediately
+  assert.equal(
+    shouldAcceptRemoteSlideUpdate('nhom5_lan@fpt-deck.app', null, futureDirtyUntil, now),
+    true
+  );
+});

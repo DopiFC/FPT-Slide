@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type { ImageAssetKey, SlideData, TransitionMode } from '../types/presentation';
 import type { CollaboratorPresenceRecord } from '../firebase/rbac';
 import { CanvasEditorContext } from './CanvasEditorContext';
@@ -41,6 +41,8 @@ interface SlideRendererProps {
   activeSlidePeers?: CollaboratorPresenceRecord[];
   onSelectStyleKey?: (key: string | null) => void;
   onUpdateSlide?: (updated: SlideData) => void;
+  onReportActivity?: (fieldKey: string | null, customLabel?: string) => void;
+  onReportPointer?: (xPct: number, yPct: number) => void;
 }
 
 export const SlideRenderer: React.FC<SlideRendererProps> = ({
@@ -60,8 +62,11 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   activeSlidePeers = [],
   onSelectStyleKey,
   onUpdateSlide,
+  onReportActivity,
+  onReportPointer,
 }) => {
   const [isDraggingBlock, setIsDraggingBlock] = useState(false);
+  const articleRef = useRef<HTMLElement>(null);
 
   const effectiveEditMode = canEdit && isEditMode;
   const isDark = slide.theme === 'dark';
@@ -84,6 +89,66 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         : direction === 'next'
           ? 'anim-slide-next'
           : 'anim-slide-prev';
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!canEdit || !onReportPointer) return;
+    const rect = articleRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    const yPct = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    onReportPointer(xPct, yPct);
+  };
+
+  const handlePointerLeave = () => {
+    if (!canEdit || !onReportPointer) return;
+    onReportPointer(-1, -1);
+  };
+
+  const renderPeerStatusBadges = () => {
+    if (!canEdit || activeSlidePeers.length === 0) return null;
+    return (
+      <div
+        data-testid="slide-presence-indicator"
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        {activeSlidePeers.slice(0, 3).map((peer) => {
+          const activityText =
+            peer.activeLabel ||
+            (peer.isEditing ? 'Đang chỉnh sửa slide này' : 'Đang xem slide này');
+          return (
+            <div
+              key={peer.uid}
+              style={{
+                borderColor: `${peer.accentColor}55`,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : `${peer.accentColor}12`,
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${
+                isDark ? 'text-white' : 'text-[#061B3A]'
+              }`}
+            >
+              <span
+                style={{ backgroundColor: peer.accentColor }}
+                className="w-2 h-2 rounded-full shrink-0 animate-pulse"
+              />
+              <span className="max-w-[110px] truncate">{peer.displayName}</span>
+              <span className={isDark ? 'text-white/75' : 'text-slate-600'}>
+                · {activityText}
+              </span>
+            </div>
+          );
+        })}
+        {activeSlidePeers.length > 3 && (
+          <span
+            className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+              isDark ? 'bg-white/15 text-white' : 'bg-slate-200 text-slate-700'
+            }`}
+          >
+            +{activeSlidePeers.length - 3}
+          </span>
+        )}
+      </div>
+    );
+  };
 
   const renderBody = () => {
     switch (slide.layout) {
@@ -206,6 +271,10 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
     }
   };
 
+  const peersWithCursors = canEdit
+    ? activeSlidePeers.filter((p) => p.cursorX >= 0 && p.cursorY >= 0)
+    : [];
+
   return (
     <CanvasEditorContext.Provider
       value={{
@@ -214,6 +283,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         isLocked: !canEdit || isLocked,
         slide,
         activeStyleKey,
+        activeSlidePeers: canEdit ? activeSlidePeers : [],
         setActiveStyleKey: (k) => {
           if (canEdit) onSelectStyleKey?.(k);
         },
@@ -221,21 +291,30 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
           if (canEdit) onUpdateSlide?.(updated);
         },
         onDraggingChange: setIsDraggingBlock,
+        onReportActivity: canEdit ? onReportActivity : undefined,
       }}
     >
       <article
+        ref={articleRef}
         key={slide.id}
         data-testid="active-slide"
         data-slide-id={slide.id}
         data-layout={slide.layout}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
         className={`relative w-full h-full flex flex-col overflow-hidden ${bgClass} ${animClass} ${
           effectiveEditMode && isDraggingBlock ? 'edit-snap-grid' : ''
         }`}
       >
+        {/* Cover Slide Live Collaborator Presence Strip (Editors & Admin only) */}
+        {isCover && canEdit && activeSlidePeers.length > 0 && (
+          <div className="absolute top-4 right-6 z-30">{renderPeerStatusBadges()}</div>
+        )}
+
         {/* Persistent Corporate Clean FPT Brand Header on all inner slides */}
         {!isCover && (
           <header
-            className={`relative z-10 flex items-center justify-between gap-6 px-8 lg:px-10 pt-4 pb-3 shrink-0 border-b ${
+            className={`relative z-10 flex items-center justify-between gap-4 px-8 lg:px-10 pt-4 pb-3 shrink-0 border-b ${
               isDark ? 'border-white/10' : 'border-[#E2E8F0]'
             }`}
           >
@@ -256,22 +335,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              {canEdit && activeSlidePeers.length > 0 && (
-                <div
-                  data-testid="slide-presence-indicator"
-                  className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${
-                    isDark
-                      ? 'bg-white/10 border-white/15 text-white'
-                      : 'bg-[#F37021]/10 border-[#F37021]/25 text-[#c75610]'
-                  }`}
-                >
-                  <span>
-                    {activeSlidePeers[0].displayName}
-                    {activeSlidePeers.length > 1 ? ` +${activeSlidePeers.length - 1}` : ''}{' '}
-                    {activeSlidePeers[0].isEditing ? 'đang chỉnh sửa slide này' : 'đang xem slide này'}
-                  </span>
-                </div>
-              )}
+              <div className="hidden md:flex">{renderPeerStatusBadges()}</div>
 
               <div
                 className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${
@@ -297,15 +361,65 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                 slide={slide}
                 isEditMode={effectiveEditMode}
                 isLocked={!canEdit || isLocked || Boolean(slide.positionsLocked)}
+                canEdit={canEdit}
+                activeSlidePeers={activeSlidePeers}
                 customImages={customImages}
                 onUpdateSlide={onUpdateSlide}
                 onReplaceImage={onReplaceImage}
                 onResetImage={onResetImage}
                 onDraggingChange={setIsDraggingBlock}
+                onReportActivity={onReportActivity}
               />
             )}
           </div>
         </div>
+
+        {/* Canva-Style Live Collaborator Cursors Overlay (Strictly Admin & Collaborators) */}
+        {peersWithCursors.length > 0 && (
+          <div
+            data-testid="live-cursors-layer"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-40 overflow-hidden"
+          >
+            {peersWithCursors.map((peer) => (
+              <div
+                key={peer.uid}
+                data-testid={`live-cursor-${peer.uid}`}
+                style={{
+                  left: `${peer.cursorX}%`,
+                  top: `${peer.cursorY}%`,
+                }}
+                className="absolute -translate-x-0.5 -translate-y-0.5 transition-all duration-200 ease-out"
+              >
+                <svg
+                  width="18"
+                  height="22"
+                  viewBox="0 0 18 22"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="drop-shadow-md"
+                >
+                  <path
+                    d="M1.5 1.5L16.2 10.2L9.4 12.1L6.6 19.5L1.5 1.5Z"
+                    fill={peer.accentColor}
+                    stroke="#FFFFFF"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <div
+                  style={{ backgroundColor: peer.accentColor }}
+                  className="ml-3 -mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold text-white shadow-md whitespace-nowrap"
+                >
+                  <span>{peer.displayName}</span>
+                  {peer.activeLabel && (
+                    <span className="opacity-90 font-medium">· {peer.activeLabel}</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </article>
     </CanvasEditorContext.Provider>
   );

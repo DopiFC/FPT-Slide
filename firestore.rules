@@ -157,11 +157,10 @@ service cloud.firestore {
         && data.deckId.size() <= 64
         && data.deckId == deckId
         && data.data is map
-        && data.data.size() >= 3
-        && data.data.size() <= 40
+        && data.data.size() >= 2
+        && data.data.size() <= 50
         && data.data.title is string
-        && data.data.title.size() >= 1
-        && data.data.title.size() <= 400
+        && data.data.title.size() <= 500
         && data.data.layout is string
         && data.data.layout.size() >= 1
         && data.data.layout.size() <= 40
@@ -226,6 +225,11 @@ service cloud.firestore {
           'role',
           'currentSlideId',
           'isEditing',
+          'activeField',
+          'activeLabel',
+          'cursorX',
+          'cursorY',
+          'accentColor',
           'lastActive'
         ])
         && data.keys().hasOnly([
@@ -237,6 +241,11 @@ service cloud.firestore {
           'role',
           'currentSlideId',
           'isEditing',
+          'activeField',
+          'activeLabel',
+          'cursorX',
+          'cursorY',
+          'accentColor',
           'lastActive'
         ])
         && data.uid is string
@@ -267,6 +276,19 @@ service cloud.firestore {
         && data.currentSlideId >= 1
         && data.currentSlideId <= 999999
         && data.isEditing is bool
+        && data.activeField is string
+        && data.activeField.size() <= 120
+        && data.activeLabel is string
+        && data.activeLabel.size() <= 160
+        && data.cursorX is number
+        && data.cursorX >= -1
+        && data.cursorX <= 100
+        && data.cursorY is number
+        && data.cursorY >= -1
+        && data.cursorY <= 100
+        && data.accentColor is string
+        && data.accentColor.size() >= 4
+        && data.accentColor.size() <= 16
         && data.lastActive is timestamp
         && data.lastActive == request.time;
     }
@@ -309,10 +331,11 @@ service cloud.firestore {
 
       allow list: if false;
 
-      // Only Admin can initialize the root presentation document
-      allow create: if isAdmin()
+      // Admin or Allowed Editor can auto-initialize the root deck document on first sync
+      allow create: if isAuthenticatedPrincipal()
         && isValidId(deckId)
-        && isValidDeckMeta(incoming());
+        && isValidDeckMeta(incoming())
+        && isAllowedEditor();
 
       // Admin or Allowed Editor can update mutable deck fields via explicit action branches
       allow update: if isAuthenticatedPrincipal()
@@ -386,7 +409,7 @@ service cloud.firestore {
           && isValidId(deckId)
           && isValidId(uid)
           && isValidPresence(incoming(), deckId, uid)
-          && exists(/databases/$(database)/documents/presentations/$(deckId))
+          && existsAfter(/databases/$(database)/documents/presentations/$(deckId))
           && isAllowedEditor();
 
         allow update: if isAuthenticatedPrincipal()
@@ -396,7 +419,19 @@ service cloud.firestore {
           && incoming().uid == existing().uid
           && incoming().deckId == existing().deckId
           && incoming().email == existing().email
-          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'role', 'currentSlideId', 'isEditing', 'lastActive'])
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'role',
+            'currentSlideId',
+            'isEditing',
+            'activeField',
+            'activeLabel',
+            'cursorX',
+            'cursorY',
+            'accentColor',
+            'lastActive'
+          ])
           && exists(/databases/$(database)/documents/presentations/$(deckId))
           && isAllowedEditor();
 

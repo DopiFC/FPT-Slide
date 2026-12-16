@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { SlideData } from '../types/presentation';
+import type { CollaboratorPresenceRecord } from '../firebase/rbac';
 import { CHAPTERS } from '../data/slidesData';
 
 interface GridOverviewModalProps {
   isOpen: boolean;
   slides: SlideData[];
   currentIndex: number;
+  peersBySlideId?: Record<number, CollaboratorPresenceRecord[]>;
   onSelectSlide: (index: number) => void;
   onClose: () => void;
 }
@@ -32,6 +34,7 @@ export const GridOverviewModal: React.FC<GridOverviewModalProps> = ({
   isOpen,
   slides,
   currentIndex,
+  peersBySlideId,
   onSelectSlide,
   onClose,
 }) => {
@@ -143,6 +146,8 @@ export const GridOverviewModal: React.FC<GridOverviewModalProps> = ({
             {filteredSlides.map(({ slide, idx }) => {
               const isCurrent = idx === currentIndex;
               const isDark = slide.theme === 'dark';
+              const slidePeers = peersBySlideId?.[slide.id] ?? [];
+              const leadPeer = slidePeers[0];
 
               return (
                 <button
@@ -153,6 +158,11 @@ export const GridOverviewModal: React.FC<GridOverviewModalProps> = ({
                     onClose();
                   }}
                   aria-label={`Chuyển tới Slide ${slide.id}: ${slide.title}`}
+                  style={
+                    leadPeer && !isCurrent
+                      ? { borderColor: leadPeer.accentColor }
+                      : undefined
+                  }
                   className={`group text-left rounded-xl overflow-hidden border-2 transition-all duration-150 cursor-pointer flex flex-col justify-between min-h-[146px] p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F37021] ${
                     isDark
                       ? 'bg-[#0A254E] text-white'
@@ -193,6 +203,24 @@ export const GridOverviewModal: React.FC<GridOverviewModalProps> = ({
                   >
                     {slide.title}
                   </p>
+
+                  {slidePeers.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1">
+                      {slidePeers.slice(0, 2).map((peer) => (
+                        <span
+                          key={peer.uid}
+                          style={{ backgroundColor: peer.accentColor }}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold text-white max-w-full truncate"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" />
+                          <span className="truncate">
+                            {peer.displayName}
+                            {peer.activeLabel ? ` · ${peer.activeLabel}` : peer.isEditing ? ' · Đang sửa' : ''}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   <div
                     className={`mt-3 pt-2 border-t flex items-center justify-between text-[11px] font-mono tabular-nums ${
