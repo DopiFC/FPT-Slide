@@ -36,7 +36,10 @@ import { logFirestoreError, OperationType } from './errorHandler';
 import {
   canManageEditors,
   canUserEdit,
+  decodeSlideFromFirestore,
   describeEditingField,
+  encodeSlideForFirestore,
+  estimateFirestoreDocBytes,
   isPasswordAuthProvider,
   isPresenceFresh,
   isValidEmailAddress,
@@ -85,6 +88,38 @@ const SLIDE_DEBOUNCE_MS = 350;
 const PRESENCE_HEARTBEAT_MS = 25_000;
 const PRESENCE_TTL_MS = 75_000;
 const CURSOR_THROTTLE_MS = 240;
+const MAX_FIRESTORE_SLIDE_BYTES = 950_000;
+const SEED_BATCH_CHUNK_SIZE = 15;
+
+interface PendingSlideWrite {
+  slide: SlideData;
+  allSlides: SlideData[];
+  logoUrl: string | null;
+  customImages: Partial<Record<ImageAssetKey, string>>;
+}
+
+function formatSyncErrorMessage(err: unknown): string {
+  const code = String((err as { code?: string })?.code ?? '').toLowerCase();
+  const msg = String((err as { message?: string })?.message ?? err ?? '');
+  const lowerMsg = msg.toLowerCase();
+
+  if (code.includes('permission-denied') || lowerMsg.includes('missing or insufficient permissions')) {
+    return 'Tài khoản chưa được cấp quyền ghi hoặc phiên đăng nhập đã hết hạn. Hãy đăng xuất và đăng nhập lại bằng Email & Mật khẩu.';
+  }
+  if (code.includes('resource-exhausted') || lowerMsg.includes('quota')) {
+    return 'Hạn mức đồng bộ Cloud trong ngày đã chạm ngưỡng. Dữ liệu vẫn được giữ trên máy, hãy thử lại sau.';
+  }
+  if (code.includes('unavailable') || lowerMsg.includes('offline') || lowerMsg.includes('network')) {
+    return 'Mất kết nối mạng tới máy chủ Cloud. Kiểm tra Internet rồi bấm Thử lại.';
+  }
+  if (lowerMsg.includes('exceeds the maximum allowed size') || lowerMsg.includes('1048576') || lowerMsg.includes('quá 1mb')) {
+    return 'Slide vượt quá dung lượng tối đa 1 MB của Cloud (thường do quá nhiều ảnh/GIF lớn). Hãy giảm bớt ảnh tải lên.';
+  }
+  if (lowerMsg.includes('nested arrays')) {
+    return 'Định dạng bảng dữ liệu chưa hợp lệ khi lưu Cloud. Vui lòng thử lại.';
+  }
+  return 'Không thể đồng bộ dữ liệu lên Cloud. Vui lòng bấm Thử lại.';
+}
 
 export function useCollaborativeDeck({
   defaultSlides,
@@ -123,6 +158,7 @@ export function useCollaborativeDeck({
   const [syncState, setSyncState] = useState<CloudSyncState>(
     isFirebaseConfigured ? 'idle' : 'offline'
   );
+  const [syncErrorDetail, setSyncErrorDetail] = useState<string | null>(null);
   const [isSeedingCloud, setIsSeedingCloud] = useState<boolean>(false);
   const [presenceList, setPresenceList] = useState<CollaboratorPresenceRecord[]>([]);
 
@@ -142,7 +178,12 @@ export function useCollaborativeDeck({
   const slidesInitialLoadedRef = useRef<boolean>(false);
   const autoBootstrapInFlightRef = useRef<boolean>(false);
   const pendingSlideTimersRef = useRef<Map<string, number>>(new Map());
+  const pendingSlidePayloadsRef = useRef<Map<string, PendingSlideWrite>>(new Map());
+  const inFlightSlideWritesRef = useRef<Set<string>>(new Set());
   const activeSlideDirtyUntilRef = useRef<Map<string, number>>(new Map());
+  const inFlightDeckWriteRef = useRef<boolean>(false);
+  const deckDirtyUntilRef = useRef<number>(0);
+  const lastFailedActionRef = useRef<(() => Promise<void>) | null>(null);
   const normalizedUserEmailRef = useRef<string | null>(null);
   const presenceListRef = useRef<CollaboratorPresenceRecord[]>([]);
   const activeFieldRef = useRef<string>('');
@@ -296,6 +337,19 @@ export function useCollaborativeDeck({
           return;
         }
         const raw = snap.data();
+        const myEmail = normalizedUserEmailRef.current;
+        const remoteBy = typeof raw.updatedBy === 'string' ? normalizeEmail(raw.updatedBy) : '';
+        const isFromOtherUser = Boolean(remoteBy && myEmail && remoteBy !== myEmail);
+        const isLocalDeckWriteActive =
+          inFlightDeckWriteRef.current || Date.now() < deckDirtyUntilRef.current;
+
+        // Tránh tự ghi đè lại thứ tự slide cũ khi chính client này đang gửi batch thêm/xóa/sắp xếp slide
+        if (isLocalDeckWriteActive && !isFromOtherUser) {
+          cloudMetaRef.current.exists = true;
+          setIsCloudSeeded(true);
+          return;
+        }
+
         cloudMetaRef.current = {
           exists: true,
           slideOrder: Array.isArray(raw.slideOrder) ? raw.slideOrder.map(String) : null,
@@ -306,7 +360,10 @@ export function useCollaborativeDeck({
               : {},
         };
         setIsCloudSeeded(true);
-        applyMergedCloudState();
+        // Chỉ áp dụng ra UI sau khi snapshot subcollection slides đã tải lần đầu (tránh nhấp nháy mất slide tùy chỉnh)
+        if (slidesInitialLoadedRef.current) {
+          applyMergedCloudState();
+        }
       },
       (err) => {
         setDeckDocChecked(true);
@@ -344,6 +401,7 @@ export function useCollaborativeDeck({
       .then(() => {
         cloudMetaRef.current.exists = true;
         setIsCloudSeeded(true);
+        setSyncErrorDetail(null);
         setSyncState('saved');
       })
       .catch((err) => {
@@ -361,7 +419,7 @@ export function useCollaborativeDeck({
     const slidesQuery = query(
       collection(db, 'presentations', DECK_ID, 'slides'),
       where('isPublic', '==', true),
-      limit(100)
+      limit(150)
     );
     const unsub = onSnapshot(
       slidesQuery,
@@ -376,14 +434,35 @@ export function useCollaborativeDeck({
             const sid = String(payload.slideId ?? docSnap.id);
             const dirtyUntil = activeSlideDirtyUntilRef.current.get(sid) ?? 0;
             const remoteBy = typeof payload.updatedBy === 'string' ? payload.updatedBy : undefined;
-            const acceptRemote = shouldAcceptRemoteSlideUpdate(remoteBy, myEmail, dirtyUntil, now);
+            const remoteEmail = remoteBy ? normalizeEmail(remoteBy) : '';
+            const isFromOtherUser = Boolean(remoteEmail && myEmail && remoteEmail !== myEmail);
+            const hasLocalPendingOrInFlight =
+              pendingSlideTimersRef.current.has(sid) || inFlightSlideWritesRef.current.has(sid);
+
+            // Chỉnh sửa từ cộng tác viên khác luôn được áp dụng ngay lập tức;
+            // Chỉnh sửa đang chờ debounce/đang gửi lên Cloud của chính mình không bị snapshot cũ ghi đè.
+            const acceptRemote =
+              isFromOtherUser ||
+              (!hasLocalPendingOrInFlight &&
+                shouldAcceptRemoteSlideUpdate(remoteBy, myEmail, dirtyUntil, now));
+
             if (!acceptRemote && cloudSlidesMapRef.current[sid]) {
               nextMap[sid] = cloudSlidesMapRef.current[sid];
             } else {
-              nextMap[sid] = payload.data as SlideData;
+              nextMap[sid] = decodeSlideFromFirestore(payload.data);
             }
           }
         });
+
+        // Giữ nguyên các slide mới tạo cục bộ đang chờ hoặc đang ghi lên Cloud chưa kịp xuất hiện trong snapshot
+        for (const pendingSid of [
+          ...pendingSlideTimersRef.current.keys(),
+          ...inFlightSlideWritesRef.current.values(),
+        ]) {
+          if (!nextMap[pendingSid] && cloudSlidesMapRef.current[pendingSid]) {
+            nextMap[pendingSid] = cloudSlidesMapRef.current[pendingSid];
+          }
+        }
 
         // Thông báo trực tiếp khi cộng tác viên khác vừa chỉnh sửa một slide
         if (slidesInitialLoadedRef.current) {
@@ -794,12 +873,111 @@ export function useCollaborativeDeck({
     [isLocalDemoMode]
   );
 
+  const commitSlideWrite = useCallback(
+    async (sid: string, pending: PendingSlideWrite): Promise<void> => {
+      if (isLocalDemoMode || !db || !canEdit || !normalizedUserEmail) return;
+      const firestore = db;
+      const encodedSlide = encodeSlideForFirestore(pending.slide);
+      const estimatedBytes = estimateFirestoreDocBytes(encodedSlide);
+
+      if (estimatedBytes > MAX_FIRESTORE_SLIDE_BYTES) {
+        const sizeMsg =
+          'Slide vượt quá dung lượng tối đa 1 MB của Cloud (hãy giảm bớt ảnh hoặc dùng link URL ảnh).';
+        setSyncState('error');
+        setSyncErrorDetail(sizeMsg);
+        onStatusFlashRef.current(sizeMsg);
+        return;
+      }
+
+      inFlightSlideWritesRef.current.add(sid);
+      setSyncState('syncing');
+      try {
+        if (!cloudMetaRef.current.exists) {
+          const slideOrder = pending.allSlides.map((s) => String(s.id));
+          inFlightDeckWriteRef.current = true;
+          deckDirtyUntilRef.current = Date.now() + 2600;
+          cloudMetaRef.current = {
+            exists: true,
+            slideOrder,
+            logoUrl: pending.logoUrl,
+            customImages: pending.customImages,
+          };
+
+          const batch = writeBatch(firestore);
+          batch.set(doc(firestore, 'presentations', DECK_ID), {
+            title: DEFAULT_DECK_TITLE,
+            logoUrl: (pending.logoUrl ?? '').slice(0, 350_000),
+            customImages: stripUndefinedDeep(pending.customImages),
+            slideOrder,
+            isPublic: true,
+            updatedAt: serverTimestamp(),
+            updatedBy: normalizedUserEmail,
+          });
+          batch.set(doc(firestore, 'presentations', DECK_ID, 'slides', sid), {
+            slideId: sid,
+            deckId: DECK_ID,
+            data: encodedSlide,
+            isPublic: true,
+            updatedAt: serverTimestamp(),
+            updatedBy: normalizedUserEmail,
+          });
+          await batch.commit();
+          inFlightDeckWriteRef.current = false;
+          deckDirtyUntilRef.current = Date.now() + 1200;
+          setIsCloudSeeded(true);
+        } else {
+          const slideRef = doc(firestore, 'presentations', DECK_ID, 'slides', sid);
+          await setDoc(slideRef, {
+            slideId: sid,
+            deckId: DECK_ID,
+            data: encodedSlide,
+            isPublic: true,
+            updatedAt: serverTimestamp(),
+            updatedBy: normalizedUserEmail,
+          });
+        }
+
+        activeSlideDirtyUntilRef.current.set(sid, Date.now() + 1200);
+        setSyncErrorDetail(null);
+        lastFailedActionRef.current = null;
+      } catch (err) {
+        inFlightDeckWriteRef.current = false;
+        logFirestoreError(err, OperationType.WRITE, `presentations/${DECK_ID}/slides/${sid}`);
+        const friendly = formatSyncErrorMessage(err);
+        setSyncErrorDetail(friendly);
+        setSyncState('error');
+        lastFailedActionRef.current = () => commitSlideWrite(sid, pending);
+        onStatusFlashRef.current(friendly);
+      } finally {
+        inFlightSlideWritesRef.current.delete(sid);
+        if (
+          pendingSlideTimersRef.current.size === 0 &&
+          inFlightSlideWritesRef.current.size === 0 &&
+          !inFlightDeckWriteRef.current
+        ) {
+          setSyncState((prev) => (prev === 'error' ? prev : 'saved'));
+        }
+      }
+    },
+    [isLocalDemoMode, canEdit, normalizedUserEmail]
+  );
+
+  const flushPendingSlideWrites = useCallback(async () => {
+    const entries = Array.from(pendingSlidePayloadsRef.current.entries());
+    pendingSlideTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
+    pendingSlideTimersRef.current.clear();
+    pendingSlidePayloadsRef.current.clear();
+    if (entries.length === 0) return;
+    await Promise.allSettled(entries.map(([sid, pending]) => commitSlideWrite(sid, pending)));
+  }, [commitSlideWrite]);
+
   const signOutUser = useCallback(async () => {
     if (isLocalDemoMode) {
       setDemoRole('viewer');
       onStatusFlashRef.current('Chế độ Demo: Đã chuyển về Khách xem');
       return;
     }
+    await flushPendingSlideWrites();
     await clearMyPresence();
     if (!auth) return;
     try {
@@ -808,9 +986,9 @@ export function useCollaborativeDeck({
     } catch {
       // ignore
     }
-  }, [isLocalDemoMode, clearMyPresence]);
+  }, [isLocalDemoMode, flushPendingSlideWrites, clearMyPresence]);
 
-  // 10. Khởi tạo / Đồng bộ toàn bộ bộ slide lên Cloud (Admin, 1 batch nguyên tử)
+  // 10. Khởi tạo / Đồng bộ toàn bộ bộ slide lên Cloud (Admin, chia lô 15 slide tránh chạm trần 10MB)
   const seedSlidesToCloud = useCallback(
     async (
       slidesToSeed: SlideData[],
@@ -826,16 +1004,31 @@ export function useCollaborativeDeck({
         if (!silent) onStatusFlashRef.current('Chỉ Admin mới có quyền khởi tạo Cloud');
         return false;
       }
+      const firestore = db;
       setIsSeedingCloud(true);
       setSyncState('syncing');
-      try {
-        const batch = writeBatch(db);
-        const slideOrder = slidesToSeed.map((s) => String(s.id));
-        const deckRef = doc(db, 'presentations', DECK_ID);
+      setSyncErrorDetail(null);
+      inFlightDeckWriteRef.current = true;
+      deckDirtyUntilRef.current = Date.now() + 4000;
 
-        batch.set(deckRef, {
+      try {
+        const slideOrder = slidesToSeed.map((s) => String(s.id));
+        const deckRef = doc(firestore, 'presentations', DECK_ID);
+
+        // Kiểm tra & mã hóa toàn bộ slide trước khi ghi
+        const encodedPairs = slidesToSeed.map((slide) => {
+          const sid = String(slide.id);
+          const encoded = encodeSlideForFirestore(slide);
+          if (estimateFirestoreDocBytes(encoded) > MAX_FIRESTORE_SLIDE_BYTES) {
+            throw new Error(`Slide ${sid} vượt quá 1MB`);
+          }
+          return { sid, slide, encoded };
+        });
+
+        // 1. Ghi metadata deck trước (đảm bảo exists() hợp lệ cho mọi subcollection write)
+        await setDoc(deckRef, {
           title: DEFAULT_DECK_TITLE,
-          logoUrl: logoUrl ?? '',
+          logoUrl: (logoUrl ?? '').slice(0, 350_000),
           customImages: stripUndefinedDeep(customImages),
           slideOrder,
           isPublic: true,
@@ -843,38 +1036,67 @@ export function useCollaborativeDeck({
           updatedBy: normalizedUserEmail,
         });
 
+        cloudMetaRef.current = {
+          exists: true,
+          slideOrder,
+          logoUrl,
+          customImages,
+        };
+
+        // 2. Xóa các slide dư thừa không còn trong slideOrder
         const targetIdSet = new Set(slideOrder);
-        for (const existingId of Object.keys(cloudSlidesMapRef.current)) {
-          if (!targetIdSet.has(existingId)) {
-            batch.delete(doc(db, 'presentations', DECK_ID, 'slides', existingId));
+        const staleIds = Object.keys(cloudSlidesMapRef.current).filter(
+          (existingId) => !targetIdSet.has(existingId)
+        );
+        for (let i = 0; i < staleIds.length; i += SEED_BATCH_CHUNK_SIZE) {
+          const batch = writeBatch(firestore);
+          for (const staleId of staleIds.slice(i, i + SEED_BATCH_CHUNK_SIZE)) {
+            delete cloudSlidesMapRef.current[staleId];
+            batch.delete(doc(firestore, 'presentations', DECK_ID, 'slides', staleId));
           }
+          await batch.commit();
         }
 
-        for (const slide of slidesToSeed) {
-          const sid = String(slide.id);
-          const slideRef = doc(db, 'presentations', DECK_ID, 'slides', sid);
-          batch.set(slideRef, {
-            slideId: sid,
-            deckId: DECK_ID,
-            data: stripUndefinedDeep(slide),
-            isPublic: true,
-            updatedAt: serverTimestamp(),
-            updatedBy: normalizedUserEmail,
-          });
+        // 3. Ghi từng lô 15 slide (tránh lỗi 10MB batch limit khi có nhiều ảnh tùy chỉnh)
+        for (let i = 0; i < encodedPairs.length; i += SEED_BATCH_CHUNK_SIZE) {
+          const chunk = encodedPairs.slice(i, i + SEED_BATCH_CHUNK_SIZE);
+          const batch = writeBatch(firestore);
+          for (const { sid, slide, encoded } of chunk) {
+            cloudSlidesMapRef.current[sid] = slide;
+            activeSlideDirtyUntilRef.current.set(sid, Date.now() + 2000);
+            batch.set(doc(firestore, 'presentations', DECK_ID, 'slides', sid), {
+              slideId: sid,
+              deckId: DECK_ID,
+              data: encoded,
+              isPublic: true,
+              updatedAt: serverTimestamp(),
+              updatedBy: normalizedUserEmail,
+            });
+          }
+          await batch.commit();
         }
 
-        await batch.commit();
+        inFlightDeckWriteRef.current = false;
+        deckDirtyUntilRef.current = Date.now() + 1200;
         setIsCloudSeeded(true);
+        setSyncErrorDetail(null);
+        lastFailedActionRef.current = null;
         setSyncState('saved');
         if (!silent) {
           onStatusFlashRef.current(`Đã đồng bộ ${slidesToSeed.length} slide lên Cloud`);
         }
         return true;
       } catch (err) {
+        inFlightDeckWriteRef.current = false;
         logFirestoreError(err, OperationType.WRITE, `presentations/${DECK_ID}`);
+        const friendly = formatSyncErrorMessage(err);
+        setSyncErrorDetail(friendly);
         setSyncState('error');
+        lastFailedActionRef.current = async () => {
+          await seedSlidesToCloud(slidesToSeed, logoUrl, customImages, false);
+        };
         if (!silent) {
-          onStatusFlashRef.current('Không thể đồng bộ Cloud. Vui lòng thử lại.');
+          onStatusFlashRef.current(friendly);
         }
         return false;
       } finally {
@@ -893,11 +1115,17 @@ export function useCollaborativeDeck({
       customImages: Partial<Record<ImageAssetKey, string>>
     ) => {
       if (isLocalDemoMode || !db || !canEdit || !normalizedUserEmail) return;
-      const firestore = db;
 
       const sid = String(updatedSlide.id);
+      const pending: PendingSlideWrite = {
+        slide: updatedSlide,
+        allSlides: allCurrentSlides,
+        logoUrl,
+        customImages,
+      };
       cloudSlidesMapRef.current[sid] = updatedSlide;
-      activeSlideDirtyUntilRef.current.set(sid, Date.now() + 900);
+      pendingSlidePayloadsRef.current.set(sid, pending);
+      activeSlideDirtyUntilRef.current.set(sid, Date.now() + 2600);
 
       const prevTimer = pendingSlideTimersRef.current.get(sid);
       if (prevTimer !== undefined) {
@@ -905,59 +1133,19 @@ export function useCollaborativeDeck({
       }
 
       setSyncState('syncing');
-      const timerId = window.setTimeout(async () => {
+      const timerId = window.setTimeout(() => {
         pendingSlideTimersRef.current.delete(sid);
-        try {
-          if (!cloudMetaRef.current.exists) {
-            // Tạo đồng thời metadata deck + slide vừa chỉnh trong 1 batch nguyên tử (dùng được cho cả Admin & Editor)
-            const batch = writeBatch(firestore);
-            batch.set(doc(firestore, 'presentations', DECK_ID), {
-              title: DEFAULT_DECK_TITLE,
-              logoUrl: logoUrl ?? '',
-              customImages: stripUndefinedDeep(customImages),
-              slideOrder: allCurrentSlides.map((s) => String(s.id)),
-              isPublic: true,
-              updatedAt: serverTimestamp(),
-              updatedBy: normalizedUserEmail,
-            });
-            batch.set(doc(firestore, 'presentations', DECK_ID, 'slides', sid), {
-              slideId: sid,
-              deckId: DECK_ID,
-              data: stripUndefinedDeep(updatedSlide),
-              isPublic: true,
-              updatedAt: serverTimestamp(),
-              updatedBy: normalizedUserEmail,
-            });
-            await batch.commit();
-            cloudMetaRef.current.exists = true;
-            setIsCloudSeeded(true);
-            setSyncState('saved');
-            return;
-          }
-
-          const slideRef = doc(firestore, 'presentations', DECK_ID, 'slides', sid);
-          await setDoc(slideRef, {
-            slideId: sid,
-            deckId: DECK_ID,
-            data: stripUndefinedDeep(updatedSlide),
-            isPublic: true,
-            updatedAt: serverTimestamp(),
-            updatedBy: normalizedUserEmail,
-          });
-          setSyncState('saved');
-        } catch (err) {
-          logFirestoreError(err, OperationType.WRITE, `presentations/${DECK_ID}/slides/${sid}`);
-          setSyncState('error');
-          onStatusFlashRef.current('Không thể đồng bộ slide lên Cloud. Vui lòng thử lại.');
-        }
+        const latestPending = pendingSlidePayloadsRef.current.get(sid) ?? pending;
+        pendingSlidePayloadsRef.current.delete(sid);
+        void commitSlideWrite(sid, latestPending);
       }, SLIDE_DEBOUNCE_MS);
 
       pendingSlideTimersRef.current.set(sid, timerId);
     },
-    [isLocalDemoMode, canEdit, normalizedUserEmail]
+    [isLocalDemoMode, canEdit, normalizedUserEmail, commitSlideWrite]
   );
 
-  // 12. Đồng bộ metadata deck (slideOrder, logoUrl, customImages) + thêm/xóa slide (cả Admin & Editor)
+  // 12. Đồng bộ metadata deck (slideOrder, logoUrl, customImages) + thêm/xóa/hoàn tác nhiều slide
   const syncDeckStructure = useCallback(
     async (payload: {
       slides: SlideData[];
@@ -965,56 +1153,172 @@ export function useCollaborativeDeck({
       customImages: Partial<Record<ImageAssetKey, string>>;
       createdOrUpdatedSlide?: SlideData;
       deletedSlideId?: number;
+      updatedSlides?: SlideData[];
+      deletedSlideIds?: number[];
     }) => {
       if (isLocalDemoMode || !db || !canEdit || !normalizedUserEmail) return;
+      const firestore = db;
+
+      const slidesToWriteMap = new Map<string, SlideData>();
+      if (payload.createdOrUpdatedSlide) {
+        slidesToWriteMap.set(String(payload.createdOrUpdatedSlide.id), payload.createdOrUpdatedSlide);
+      }
+      if (payload.updatedSlides) {
+        for (const s of payload.updatedSlides) {
+          slidesToWriteMap.set(String(s.id), s);
+        }
+      }
+
+      const deleteIdSet = new Set<string>();
+      if (payload.deletedSlideId !== undefined) {
+        deleteIdSet.add(String(payload.deletedSlideId));
+      }
+      if (payload.deletedSlideIds) {
+        for (const id of payload.deletedSlideIds) {
+          deleteIdSet.add(String(id));
+        }
+      }
+
+      const slideOrder = payload.slides.map((s) => String(s.id));
+      const encodedUpdates: Array<{ sid: string; slide: SlideData; encoded: Record<string, unknown> }> = [];
+      for (const [sid, slide] of slidesToWriteMap.entries()) {
+        const encoded = encodeSlideForFirestore(slide);
+        if (estimateFirestoreDocBytes(encoded) > MAX_FIRESTORE_SLIDE_BYTES) {
+          const sizeMsg = `Slide ${sid} vượt quá dung lượng tối đa 1 MB của Cloud. Hãy giảm bớt ảnh tải lên.`;
+          setSyncErrorDetail(sizeMsg);
+          setSyncState('error');
+          onStatusFlashRef.current(sizeMsg);
+          return;
+        }
+        encodedUpdates.push({ sid, slide, encoded });
+      }
+
+      // Cập nhật lạc quan (optimistic) để snapshot đến giữa chừng không bật ngược lại trạng thái cũ
+      inFlightDeckWriteRef.current = true;
+      deckDirtyUntilRef.current = Date.now() + 2600;
+      cloudMetaRef.current = {
+        exists: true,
+        slideOrder,
+        logoUrl: payload.logoUrl,
+        customImages: payload.customImages,
+      };
+      for (const { sid, slide } of encodedUpdates) {
+        cloudSlidesMapRef.current[sid] = slide;
+        inFlightSlideWritesRef.current.add(sid);
+        activeSlideDirtyUntilRef.current.set(sid, Date.now() + 2600);
+        const timer = pendingSlideTimersRef.current.get(sid);
+        if (timer !== undefined) {
+          window.clearTimeout(timer);
+          pendingSlideTimersRef.current.delete(sid);
+          pendingSlidePayloadsRef.current.delete(sid);
+        }
+      }
+      for (const delId of deleteIdSet) {
+        delete cloudSlidesMapRef.current[delId];
+      }
 
       setSyncState('syncing');
       try {
-        const batch = writeBatch(db);
-        const deckRef = doc(db, 'presentations', DECK_ID);
-        const slideOrder = payload.slides.map((s) => String(s.id));
+        const deckRef = doc(firestore, 'presentations', DECK_ID);
+        const totalSubOps = encodedUpdates.length + deleteIdSet.size;
 
-        batch.set(deckRef, {
-          title: DEFAULT_DECK_TITLE,
-          logoUrl: payload.logoUrl ?? '',
-          customImages: stripUndefinedDeep(payload.customImages),
-          slideOrder,
-          isPublic: true,
-          updatedAt: serverTimestamp(),
-          updatedBy: normalizedUserEmail,
-        });
-
-        if (payload.createdOrUpdatedSlide) {
-          const sid = String(payload.createdOrUpdatedSlide.id);
-          cloudSlidesMapRef.current[sid] = payload.createdOrUpdatedSlide;
-          batch.set(doc(db, 'presentations', DECK_ID, 'slides', sid), {
-            slideId: sid,
-            deckId: DECK_ID,
-            data: stripUndefinedDeep(payload.createdOrUpdatedSlide),
+        if (totalSubOps <= SEED_BATCH_CHUNK_SIZE) {
+          const batch = writeBatch(firestore);
+          batch.set(deckRef, {
+            title: DEFAULT_DECK_TITLE,
+            logoUrl: (payload.logoUrl ?? '').slice(0, 350_000),
+            customImages: stripUndefinedDeep(payload.customImages),
+            slideOrder,
             isPublic: true,
             updatedAt: serverTimestamp(),
             updatedBy: normalizedUserEmail,
           });
+
+          for (const { sid, encoded } of encodedUpdates) {
+            batch.set(doc(firestore, 'presentations', DECK_ID, 'slides', sid), {
+              slideId: sid,
+              deckId: DECK_ID,
+              data: encoded,
+              isPublic: true,
+              updatedAt: serverTimestamp(),
+              updatedBy: normalizedUserEmail,
+            });
+          }
+
+          for (const delId of deleteIdSet) {
+            batch.delete(doc(firestore, 'presentations', DECK_ID, 'slides', delId));
+          }
+
+          await batch.commit();
+        } else {
+          // Chia lô khi hoàn tác nhiều slide cùng lúc
+          await setDoc(deckRef, {
+            title: DEFAULT_DECK_TITLE,
+            logoUrl: (payload.logoUrl ?? '').slice(0, 350_000),
+            customImages: stripUndefinedDeep(payload.customImages),
+            slideOrder,
+            isPublic: true,
+            updatedAt: serverTimestamp(),
+            updatedBy: normalizedUserEmail,
+          });
+          for (let i = 0; i < encodedUpdates.length; i += SEED_BATCH_CHUNK_SIZE) {
+            const batch = writeBatch(firestore);
+            for (const { sid, encoded } of encodedUpdates.slice(i, i + SEED_BATCH_CHUNK_SIZE)) {
+              batch.set(doc(firestore, 'presentations', DECK_ID, 'slides', sid), {
+                slideId: sid,
+                deckId: DECK_ID,
+                data: encoded,
+                isPublic: true,
+                updatedAt: serverTimestamp(),
+                updatedBy: normalizedUserEmail,
+              });
+            }
+            await batch.commit();
+          }
+          const deleteArr = Array.from(deleteIdSet);
+          for (let i = 0; i < deleteArr.length; i += SEED_BATCH_CHUNK_SIZE) {
+            const batch = writeBatch(firestore);
+            for (const delId of deleteArr.slice(i, i + SEED_BATCH_CHUNK_SIZE)) {
+              batch.delete(doc(firestore, 'presentations', DECK_ID, 'slides', delId));
+            }
+            await batch.commit();
+          }
         }
 
-        if (payload.deletedSlideId !== undefined) {
-          const sid = String(payload.deletedSlideId);
-          delete cloudSlidesMapRef.current[sid];
-          batch.delete(doc(db, 'presentations', DECK_ID, 'slides', sid));
+        deckDirtyUntilRef.current = Date.now() + 1200;
+        for (const { sid } of encodedUpdates) {
+          activeSlideDirtyUntilRef.current.set(sid, Date.now() + 1200);
         }
-
-        await batch.commit();
-        cloudMetaRef.current.exists = true;
         setIsCloudSeeded(true);
+        setSyncErrorDetail(null);
+        lastFailedActionRef.current = null;
         setSyncState('saved');
       } catch (err) {
         logFirestoreError(err, OperationType.WRITE, `presentations/${DECK_ID}`);
+        const friendly = formatSyncErrorMessage(err);
+        setSyncErrorDetail(friendly);
         setSyncState('error');
-        onStatusFlashRef.current('Không thể đồng bộ cấu trúc slide lên Cloud.');
+        lastFailedActionRef.current = () => syncDeckStructure(payload);
+        onStatusFlashRef.current(friendly);
+      } finally {
+        inFlightDeckWriteRef.current = false;
+        for (const { sid } of encodedUpdates) {
+          inFlightSlideWritesRef.current.delete(sid);
+        }
       }
     },
     [isLocalDemoMode, canEdit, normalizedUserEmail]
   );
+
+  const retryLastSync = useCallback(async () => {
+    if (lastFailedActionRef.current) {
+      const action = lastFailedActionRef.current;
+      lastFailedActionRef.current = null;
+      await action();
+      return;
+    }
+    await flushPendingSlideWrites();
+  }, [flushPendingSlideWrites]);
 
   // 13A. Admin cấp tài khoản User & Mật khẩu cho Cộng tác viên (dùng secondary Firebase Auth)
   const provisionPasswordEditor = useCallback(
@@ -1274,6 +1578,7 @@ export function useCollaborativeDeck({
     isCloudSeeded,
     isSeedingCloud,
     syncState,
+    syncErrorDetail,
     allowedEditors,
     presenceList,
     otherPeers,
@@ -1286,6 +1591,7 @@ export function useCollaborativeDeck({
     seedSlidesToCloud,
     syncSingleSlide,
     syncDeckStructure,
+    retryLastSync,
     provisionPasswordEditor,
     addAllowedEditor,
     removeAllowedEditor,

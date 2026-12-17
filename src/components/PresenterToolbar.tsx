@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { TransitionMode } from '../types/presentation';
+import { compressImageFileToDataUrl } from '../utils/editorHelpers';
 
 interface PresenterToolbarProps {
   currentIndex: number;
@@ -63,16 +64,15 @@ export const PresenterToolbar: React.FC<PresenterToolbarProps> = ({
   const logoInputRef = useRef<HTMLInputElement>(null);
   const progressPercent = ((currentIndex + 1) / totalSlides) * 100;
 
-  const handleLogoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUploadLogo(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 640, 0.85, 220_000);
+      onUploadLogo(dataUrl);
+    } catch {
+      // ignore invalid file
+    }
     e.target.value = '';
   };
 

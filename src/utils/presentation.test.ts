@@ -876,3 +876,93 @@ test('Undo/Redo history, blank slide, table/chart insertion, element hiding, and
   };
   assert.equal(normalizeCloudSlideHeadings(legacyCloudSlide).kicker, 'Khả năng thanh khoản · Bảng 3.1');
 });
+
+test('Firestore slide codec losslessly encodes nested arrays (tables & matrices), sanitizes invalid fields, and stays within 1MB', async () => {
+  const {
+    decodeSlideFromFirestore,
+    encodeSlideForFirestore,
+    estimateFirestoreDocBytes,
+    hasNestedArrays,
+  } = await import('../firebase/rbac');
+  const { createBlankSlideAfter, createChartFreeformBlock, createTableFreeformBlock } = await import(
+    './editorHelpers'
+  );
+
+  // 1. Every single built-in slide (including all 18 ecosystem-matrix slides with rows: string[][]) must encode cleanly with zero nested arrays
+  let matrixCount = 0;
+  for (const slide of slidesData) {
+    if (slide.matrix?.table.rows?.length) {
+      matrixCount += 1;
+      assert.equal(
+        hasNestedArrays(slide),
+        true,
+        `Raw matrix slide ${slide.id} contains string[][] nested arrays`
+      );
+    }
+    const encoded = encodeSlideForFirestore(slide);
+    assert.equal(
+      hasNestedArrays(encoded),
+      false,
+      `Encoded slide ${slide.id} must NEVER contain nested arrays for Firestore`
+    );
+    assert.ok(
+      estimateFirestoreDocBytes(encoded) < 200_000,
+      `Encoded built-in slide ${slide.id} should be well under 1MB`
+    );
+    const decoded = decodeSlideFromFirestore(encoded);
+    assert.deepEqual(
+      decoded,
+      JSON.parse(JSON.stringify(slide)),
+      `Slide ${slide.id} must round-trip losslessly through Firestore codec`
+    );
+  }
+  assert.ok(matrixCount >= 10, `Expected >= 10 matrix slides verified, got ${matrixCount}`);
+
+  // 2. Blank slide with Group 5 Roster table + blank custom table + chart block
+  const blankDeck = createBlankSlideAfter(slidesData.slice(0, 1), 0);
+  const rosterTable = createTableFreeformBlock('group-roster');
+  const customTable = createTableFreeformBlock('blank');
+  const chartBlock = createChartFreeformBlock('waterfall');
+  const blankWithTables = {
+    ...blankDeck[1],
+    title: 'Bảng phân công Nhóm 5 & Biểu đồ',
+    freeBlocks: [rosterTable, customTable, chartBlock],
+  };
+
+  assert.equal(hasNestedArrays(blankWithTables), true, 'Raw table block has string[][] rows');
+  const encodedBlank = encodeSlideForFirestore(blankWithTables);
+  assert.equal(hasNestedArrays(encodedBlank), false, 'Encoded table slide must have ZERO nested arrays');
+
+  const decodedBlank = decodeSlideFromFirestore(encodedBlank);
+  assert.equal(decodedBlank.freeBlocks?.length, 3);
+  assert.equal(decodedBlank.freeBlocks?.[0].tableData?.rows.length, 8);
+  assert.equal(decodedBlank.freeBlocks?.[0].tableData?.rows[0][1], 'Đặng Anh Thư (C)');
+  assert.equal(decodedBlank.freeBlocks?.[0].tableData?.rows[7][1], 'Huỳnh Công Thành');
+  assert.equal(decodedBlank.freeBlocks?.[1].tableData?.rows.length, 3);
+
+  // 3. Backward compatibility: legacy unencoded Firestore doc decodes untouched
+  const legacyDecoded = decodeSlideFromFirestore(slidesData[0]);
+  assert.deepEqual(legacyDecoded, slidesData[0]);
+
+  // 4. Defensive rule-bound sanitization (title <= 500, layout <= 40, NaN/Infinity -> 0, undefined stripped)
+  const edgeSlide = {
+    ...blankWithTables,
+    title: 'A'.repeat(650),
+    subtitle: undefined,
+    chart: {
+      config: {
+        kind: 'line' as const,
+        labels: ['2025'],
+        yAxisUnit: '%',
+        series: [{ name: 'Test', color: '#0066B3', values: [Number.NaN, Number.POSITIVE_INFINITY, 42] }],
+      },
+      insights: [],
+    },
+  };
+  const encodedEdge = encodeSlideForFirestore(edgeSlide);
+  assert.equal((encodedEdge.title as string).length, 500);
+  assert.equal('subtitle' in encodedEdge, false);
+  const decodedEdge = decodeSlideFromFirestore(encodedEdge);
+  assert.deepEqual(decodedEdge.chart?.config.series[0].values, [0, 0, 42]);
+});
+

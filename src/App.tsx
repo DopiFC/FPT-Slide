@@ -156,6 +156,9 @@ export default function App() {
       customLogoUrl: string | null;
       customImages: Partial<Record<ImageAssetKey, string>>;
     }) => {
+      slidesRef.current = payload.slides;
+      logoRef.current = payload.customLogoUrl;
+      imagesRef.current = payload.customImages;
       setSlides(payload.slides);
       setCustomLogoUrl(payload.customLogoUrl);
       setCustomImages(payload.customImages);
@@ -451,10 +454,27 @@ export default function App() {
       const prevLogo = logoRef.current;
       const prevImages = imagesRef.current;
 
+      slidesRef.current = restored.slides;
+      logoRef.current = restored.customLogoUrl;
+      imagesRef.current = restored.customImages;
+      const nextIdx = clampSlideIndex(restored.currentIndex, restored.slides.length);
+      currentIndexRef.current = nextIdx;
+
       setSlides(restored.slides);
       setCustomLogoUrl(restored.customLogoUrl);
       setCustomImages(restored.customImages);
-      setCurrentIndex(clampSlideIndex(restored.currentIndex, restored.slides.length));
+      setCurrentIndex(nextIdx);
+
+      const prevById = new Map(prevSlides.map((s) => [s.id, s]));
+      const nextIds = new Set(restored.slides.map((s) => s.id));
+
+      const changedOrAddedSlides = restored.slides.filter((s) => {
+        const before = prevById.get(s.id);
+        return !before || JSON.stringify(before) !== JSON.stringify(s);
+      });
+      const deletedSlideIds = prevSlides
+        .filter((s) => !nextIds.has(s.id))
+        .map((s) => s.id);
 
       const sameOrderAndLength =
         prevSlides.length === restored.slides.length &&
@@ -463,33 +483,28 @@ export default function App() {
         prevLogo === restored.customLogoUrl &&
         JSON.stringify(prevImages) === JSON.stringify(restored.customImages);
 
-      if (sameOrderAndLength && sameGlobals) {
-        const changedSlides = restored.slides.filter(
-          (s, idx) => JSON.stringify(s) !== JSON.stringify(prevSlides[idx])
+      if (
+        sameOrderAndLength &&
+        sameGlobals &&
+        deletedSlideIds.length === 0 &&
+        changedOrAddedSlides.length === 1
+      ) {
+        collab.syncSingleSlide(
+          changedOrAddedSlides[0],
+          restored.slides,
+          restored.customLogoUrl,
+          restored.customImages
         );
-        if (changedSlides.length === 1) {
-          collab.syncSingleSlide(
-            changedSlides[0],
-            restored.slides,
-            restored.customLogoUrl,
-            restored.customImages
-          );
-          flashStatus(label);
-          return;
-        }
+        flashStatus(label);
+        return;
       }
-
-      const prevIds = new Set(prevSlides.map((s) => s.id));
-      const nextIds = new Set(restored.slides.map((s) => s.id));
-      const addedSlide = restored.slides.find((s) => !prevIds.has(s.id));
-      const deletedSlide = prevSlides.find((s) => !nextIds.has(s.id));
 
       void collab.syncDeckStructure({
         slides: restored.slides,
         logoUrl: restored.customLogoUrl,
         customImages: restored.customImages,
-        ...(addedSlide ? { createdOrUpdatedSlide: addedSlide } : {}),
-        ...(deletedSlide ? { deletedSlideId: deletedSlide.id } : {}),
+        ...(changedOrAddedSlides.length > 0 ? { updatedSlides: changedOrAddedSlides } : {}),
+        ...(deletedSlideIds.length > 0 ? { deletedSlideIds } : {}),
       });
       flashStatus(label);
     },
@@ -537,6 +552,7 @@ export default function App() {
     (url: string) => {
       if (!canEdit) return;
       recordUndoPoint();
+      logoRef.current = url;
       setCustomLogoUrl(url);
       void collab.syncDeckStructure({
         slides: slidesRef.current,
@@ -551,6 +567,7 @@ export default function App() {
   const handleResetLogo = useCallback(() => {
     if (!canEdit) return;
     recordUndoPoint();
+    logoRef.current = null;
     setCustomLogoUrl(null);
     void collab.syncDeckStructure({
       slides: slidesRef.current,
@@ -565,6 +582,7 @@ export default function App() {
       if (!canEdit) return;
       recordUndoPoint();
       const nextImages = { ...imagesRef.current, [key]: dataUrl };
+      imagesRef.current = nextImages;
       setCustomImages(nextImages);
       void collab.syncDeckStructure({
         slides: slidesRef.current,
@@ -582,6 +600,7 @@ export default function App() {
       recordUndoPoint();
       const nextImages = { ...imagesRef.current };
       delete nextImages[key];
+      imagesRef.current = nextImages;
       setCustomImages(nextImages);
       void collab.syncDeckStructure({
         slides: slidesRef.current,
@@ -598,6 +617,7 @@ export default function App() {
       if (!canEdit) return;
       recordUndoPoint(`slide:${updated.id}`);
       const nextSlides = slidesRef.current.map((s) => (s.id === updated.id ? updated : s));
+      slidesRef.current = nextSlides;
       setSlides(nextSlides);
       collab.syncSingleSlide(updated, nextSlides, logoRef.current, imagesRef.current);
     },
@@ -611,6 +631,7 @@ export default function App() {
     recordUndoPoint();
     const restored = restoreHiddenElements(target);
     const nextSlides = slidesRef.current.map((s) => (s.id === restored.id ? restored : s));
+    slidesRef.current = nextSlides;
     setSlides(nextSlides);
     collab.syncSingleSlide(restored, nextSlides, logoRef.current, imagesRef.current);
     flashStatus('Đã khôi phục tất cả phần tử đã ẩn trên slide');
@@ -623,6 +644,7 @@ export default function App() {
       if (!original) return;
       recordUndoPoint();
       const nextSlides = slidesRef.current.map((s) => (s.id === slideId ? original : s));
+      slidesRef.current = nextSlides;
       setSlides(nextSlides);
       collab.syncSingleSlide(original, nextSlides, logoRef.current, imagesRef.current);
       flashStatus(`Đã khôi phục Slide ${slideId}`);
@@ -633,6 +655,10 @@ export default function App() {
   const handleResetAllSlides = useCallback(() => {
     if (!canEdit) return;
     recordUndoPoint();
+    slidesRef.current = slidesData;
+    logoRef.current = null;
+    imagesRef.current = {};
+    currentIndexRef.current = 0;
     setSlides(slidesData);
     setCustomLogoUrl(null);
     setCustomImages({});
@@ -655,6 +681,7 @@ export default function App() {
       if (!canEdit) return;
       recordUndoPoint();
       const nextSlides = reorderSlides(slidesRef.current, fromIndex, toIndex);
+      slidesRef.current = nextSlides;
       setSlides(nextSlides);
       setCurrentIndex((curr) => {
         if (curr === fromIndex) return toIndex;
@@ -678,6 +705,8 @@ export default function App() {
       recordUndoPoint();
       const nextSlides = createNewSlideAfter(slidesRef.current, index);
       const created = nextSlides[index + 1];
+      slidesRef.current = nextSlides;
+      currentIndexRef.current = index + 1;
       setSlides(nextSlides);
       setCurrentIndex(index + 1);
       void collab.syncDeckStructure({
@@ -697,6 +726,8 @@ export default function App() {
       recordUndoPoint();
       const nextSlides = createBlankSlideAfter(slidesRef.current, index);
       const created = nextSlides[index + 1];
+      slidesRef.current = nextSlides;
+      currentIndexRef.current = index + 1;
       setSlides(nextSlides);
       setCurrentIndex(index + 1);
       void collab.syncDeckStructure({
@@ -716,6 +747,8 @@ export default function App() {
       recordUndoPoint();
       const nextSlides = duplicateSlideAt(slidesRef.current, index);
       const duplicated = nextSlides[index + 1];
+      slidesRef.current = nextSlides;
+      currentIndexRef.current = index + 1;
       setSlides(nextSlides);
       setCurrentIndex(index + 1);
       void collab.syncDeckStructure({
@@ -736,6 +769,7 @@ export default function App() {
       recordUndoPoint();
       const removedSlide = slidesRef.current[index];
       const nextSlides = deleteSlideAt(slidesRef.current, index);
+      slidesRef.current = nextSlides;
       setSlides(nextSlides);
       setCurrentIndex((curr) => Math.max(0, curr >= index && curr > 0 ? curr - 1 : curr));
       void collab.syncDeckStructure({
@@ -763,6 +797,7 @@ export default function App() {
       const nextSlides = slidesRef.current.map((s, i) =>
         i === currentIndexRef.current ? updatedSlide : s
       );
+      slidesRef.current = nextSlides;
       setSlides(nextSlides);
       collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
       flashStatus(
@@ -790,6 +825,7 @@ export default function App() {
       const nextSlides = slidesRef.current.map((s, i) =>
         i === currentIndexRef.current ? updatedSlide : s
       );
+      slidesRef.current = nextSlides;
       setSlides(nextSlides);
       collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
       flashStatus(
@@ -813,6 +849,7 @@ export default function App() {
       const nextSlides = slidesRef.current.map((s, i) =>
         i === currentIndexRef.current ? updatedSlide : s
       );
+      slidesRef.current = nextSlides;
       setSlides(nextSlides);
       collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
       flashStatus('Đã chèn biểu đồ mới vào slide');
@@ -833,6 +870,7 @@ export default function App() {
       const nextSlides = slidesRef.current.map((s, i) =>
         i === currentIndexRef.current ? updatedSlide : s
       );
+      slidesRef.current = nextSlides;
       setSlides(nextSlides);
       collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
       flashStatus(
@@ -856,6 +894,7 @@ export default function App() {
       const nextSlides = slidesRef.current.map((s, i) =>
         i === currentIndexRef.current ? updatedSlide : s
       );
+      slidesRef.current = nextSlides;
       setSlides(nextSlides);
       collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
       flashStatus('Đã đổi bố cục slide');
@@ -872,6 +911,7 @@ export default function App() {
     const nextSlides = slidesRef.current.map((s, i) =>
       i === currentIndexRef.current ? balancedSlide : s
     );
+    slidesRef.current = nextSlides;
     setSlides(nextSlides);
     collab.syncSingleSlide(balancedSlide, nextSlides, logoRef.current, imagesRef.current);
     flashStatus(summary);
@@ -948,6 +988,8 @@ export default function App() {
         isSigningIn={collab.isSigningIn}
         authError={collab.authError}
         syncState={collab.syncState}
+        syncErrorDetail={collab.syncErrorDetail}
+        onRetrySync={collab.retryLastSync}
         isLocalDemoMode={collab.isLocalDemoMode}
         demoRole={collab.demoRole}
         presenceList={collab.presenceList}

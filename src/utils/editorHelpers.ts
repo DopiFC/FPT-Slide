@@ -1056,11 +1056,12 @@ export function parseProjectState(
   }
 }
 
-/** Compresses uploaded images client-side so localStorage stays well within quota */
+/** Compresses uploaded images client-side so both localStorage and Firestore 1 MiB doc limits stay safe */
 export async function compressImageFileToDataUrl(
   file: File,
-  maxWidth = 1280,
-  quality = 0.82
+  maxWidth = 1080,
+  quality = 0.8,
+  maxDataUrlChars = 175_000
 ): Promise<string> {
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -1072,27 +1073,44 @@ export async function compressImageFileToDataUrl(
     reader.readAsDataURL(file);
   });
 
-  // Preserve SVG or small PNGs (< 220 KB) verbatim
-  if (file.type === 'image/svg+xml' || rawDataUrl.length < 280_000) {
+  // Preserve compact SVGs or already tiny images verbatim
+  if (rawDataUrl.length <= maxDataUrlChars && (file.type === 'image/svg+xml' || rawDataUrl.length < 140_000)) {
     return rawDataUrl;
   }
 
   return await new Promise<string>((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-      const w = Math.max(1, Math.round(img.width * scale));
-      const h = Math.max(1, Math.round(img.height * scale));
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        resolve(rawDataUrl);
-        return;
+      const baseScale = img.width > maxWidth ? maxWidth / img.width : 1;
+      let curScale = baseScale;
+      let curQuality = quality;
+      let bestResult = rawDataUrl;
+
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const w = Math.max(1, Math.round(img.width * curScale));
+        const h = Math.max(1, Math.round(img.height * curScale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(bestResult);
+          return;
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const encoded = canvas.toDataURL('image/jpeg', curQuality);
+        bestResult = encoded;
+        if (encoded.length <= maxDataUrlChars) {
+          resolve(encoded);
+          return;
+        }
+        curQuality = Math.max(0.45, curQuality - 0.12);
+        curScale = curScale * 0.82;
       }
-      ctx.drawImage(img, 0, 0, w, h);
-      resolve(canvas.toDataURL('image/jpeg', quality));
+
+      resolve(bestResult);
     };
     img.onerror = () => resolve(rawDataUrl);
     img.src = rawDataUrl;

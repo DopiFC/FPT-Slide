@@ -63,6 +63,8 @@ interface EditorWorkspaceBarsProps {
   isSigningIn: boolean;
   authError: string | null;
   syncState: CloudSyncState;
+  syncErrorDetail?: string | null;
+  onRetrySync?: () => void;
   isLocalDemoMode: boolean;
   demoRole: UserRole;
   presenceList: CollaboratorPresenceRecord[];
@@ -125,6 +127,8 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   isSigningIn,
   authError,
   syncState,
+  syncErrorDetail,
+  onRetrySync,
   isLocalDemoMode,
   demoRole,
   presenceList,
@@ -265,7 +269,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await compressImageFileToDataUrl(file, 640, 0.9);
+      const dataUrl = await compressImageFileToDataUrl(file, 640, 0.85, 220_000);
       onUploadLogo(dataUrl);
     } catch {
       // ignore invalid file
@@ -365,9 +369,23 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
               Đã lưu Cloud
             </span>
           ) : canEdit && syncState === 'error' ? (
-            <span className="hidden lg:inline-flex items-center gap-1 text-[11px] font-medium text-[#F37021] whitespace-nowrap">
-              <CloudOff className="w-3.5 h-3.5" />
-              Lỗi đồng bộ
+            <span
+              data-testid="sync-error-indicator"
+              title={syncErrorDetail || 'Không thể đồng bộ lên Cloud'}
+              className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#D95B10] whitespace-nowrap"
+            >
+              <CloudOff className="w-3.5 h-3.5 shrink-0" />
+              <span>Lỗi đồng bộ</span>
+              {onRetrySync && (
+                <button
+                  type="button"
+                  data-testid="retry-sync-btn"
+                  onClick={onRetrySync}
+                  className="px-1.5 py-0.5 rounded bg-[#F37021]/12 hover:bg-[#F37021] hover:text-white text-[#C84E0E] text-[10px] font-bold transition-colors cursor-pointer"
+                >
+                  Thử lại
+                </button>
+              )}
             </span>
           ) : null}
         </div>

@@ -231,6 +231,109 @@ export function stripUndefinedDeep<T>(value: T): T {
   return out as T;
 }
 
+const NESTED_ARRAY_MARKER = '__fsNestedArray';
+
+function sanitizeAndEncodeValue(value: unknown, insideArray: boolean): unknown {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : 0;
+  }
+  if (typeof value === 'string' || typeof value === 'boolean') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    const encodedItems = value
+      .filter((item) => item !== undefined)
+      .map((item) => sanitizeAndEncodeValue(item, true));
+    // Firestore strictly rejects nested arrays (Array directly inside Array, e.g. string[][] table rows).
+    // Wrap inner arrays in a native Map so tables and matrix rows sync losslessly without JSON strings.
+    if (insideArray) {
+      return {
+        [NESTED_ARRAY_MARKER]: true,
+        items: encodedItems,
+      };
+    }
+    return encodedItems;
+  }
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+      if (val !== undefined) {
+        out[key] = sanitizeAndEncodeValue(val, false);
+      }
+    }
+    return out;
+  }
+  return String(value);
+}
+
+function decodeFirestoreValue(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => decodeFirestoreValue(item));
+  }
+  const rec = value as Record<string, unknown>;
+  if (rec[NESTED_ARRAY_MARKER] === true && Array.isArray(rec.items)) {
+    return rec.items.map((item) => decodeFirestoreValue(item));
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(rec)) {
+    out[key] = decodeFirestoreValue(val);
+  }
+  return out;
+}
+
+/**
+ * Chuẩn hóa SlideData trước khi ghi lên Firestore:
+ * - Bọc mảng lồng nhau (rows: string[][] trong Bảng & Ma trận) thành Map hợp lệ cho Firestore
+ * - Loại bỏ undefined, chuẩn hóa NaN/Infinity thành 0
+ * - Đảm bảo title <= 500 ký tự và layout hợp lệ theo firestore.rules
+ */
+export function encodeSlideForFirestore(slide: SlideData): Record<string, unknown> {
+  const safeSlide: SlideData = {
+    ...slide,
+    title: typeof slide.title === 'string' ? slide.title.slice(0, 500) : '',
+    layout: (typeof slide.layout === 'string' && slide.layout.trim() ? slide.layout.trim() : 'blank').slice(
+      0,
+      40
+    ) as SlideData['layout'],
+  };
+  return sanitizeAndEncodeValue(safeSlide, false) as Record<string, unknown>;
+}
+
+/**
+ * Giải mã SlideData từ Firestore về đúng cấu trúc gốc (khôi phục string[][] cho Bảng & Ma trận).
+ * Tương thích 100% với các document cũ chưa bọc __fsNestedArray.
+ */
+export function decodeSlideFromFirestore(raw: unknown): SlideData {
+  return decodeFirestoreValue(raw) as SlideData;
+}
+
+/** Kiểm tra đệ quy xem object có chứa mảng lồng nhau (Array trực tiếp bên trong Array) hay không. */
+export function hasNestedArrays(value: unknown, insideArray = false): boolean {
+  if (value === null || typeof value !== 'object') return false;
+  if (Array.isArray(value)) {
+    if (insideArray) return true;
+    return value.some((item) => hasNestedArrays(item, true));
+  }
+  return Object.values(value as Record<string, unknown>).some((v) => hasNestedArrays(v, false));
+}
+
+/** Ước lượng dung lượng UTF-8 (byte) của payload trước khi ghi Firestore (giới hạn 1 MiB / doc). */
+export function estimateFirestoreDocBytes(payload: unknown): number {
+  try {
+    const str = JSON.stringify(payload);
+    if (typeof TextEncoder !== 'undefined') {
+      return new TextEncoder().encode(str).length;
+    }
+    return str.length * 2;
+  } catch {
+    return 0;
+  }
+}
+
 const TIMELINE_METRIC_REPLACEMENTS: Record<string, string> = {
   'Mục 1.1 – 1.3': 'Nền tảng & Quy mô',
   'Mục 2.1 – 2.3': 'Cơ cấu & Xu hướng',

@@ -48,7 +48,7 @@ export const EditableImageFrame: React.FC<EditableImageFrameProps> = ({
     const file = e.target.files?.[0];
     if (!file || !canEditImage) return;
     try {
-      const dataUrl = await compressImageFileToDataUrl(file, 720, 0.72);
+      const dataUrl = await compressImageFileToDataUrl(file, 720, 0.72, 175_000);
       setImgFailed(false);
       onReplaceImage(imageKey, dataUrl);
       setMenuOpen(false);

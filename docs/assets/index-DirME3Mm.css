@@ -1961,6 +1961,10 @@
     background-color: oklab(69.24% .125418 .130844 / .1);
   }
 
+  .bg-\[\#F37021\]\/12 {
+    background-color: oklab(69.24% .125418 .130844 / .12);
+  }
+
   .bg-\[\#F37021\]\/15 {
     background-color: oklab(69.24% .125418 .130844 / .15);
   }

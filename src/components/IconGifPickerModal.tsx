@@ -14,7 +14,7 @@ interface IconGifPickerModalProps {
   onClose: () => void;
 }
 
-const MAX_GIF_BYTES = 2 * 1024 * 1024; // 2MB limit so Firestore/localStorage stays fast
+const MAX_GIF_BYTES = 550 * 1024; // 550KB raw (~733KB base64) so Firestore 1MB doc limit is never exceeded
 
 export const IconGifPickerModal: React.FC<IconGifPickerModalProps> = ({
   isOpen,
@@ -51,7 +51,7 @@ export const IconGifPickerModal: React.FC<IconGifPickerModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > MAX_GIF_BYTES) {
-      setGifError('File GIF/WebP vượt quá 2 MB. Vui lòng chọn file gọn hơn hoặc dán link URL GIF.');
+      setGifError('File GIF/WebP vượt quá 550 KB (giới hạn đồng bộ Cloud). Hãy chọn file gọn hơn hoặc dán link URL GIF.');
       e.target.value = '';
       return;
     }

@@ -30,23 +30,30 @@ service cloud.firestore {
         && request.auth.token.firebase.sign_in_provider == 'password';
     }
 
+    function isVerifiedGoogleUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
     function isAuthenticatedPrincipal() {
-      return isPasswordAuthUser();
+      return isPasswordAuthUser() || isVerifiedGoogleUser();
     }
 
     function requesterEmail() {
       return request.auth.token.email.lower();
     }
 
-    // Fixed Admin authenticates via Firebase Email & Password for nhgb2605@gmail.com
+    // Fixed Admin authenticates via Firebase Email & Password (or verified Google session) for nhgb2605@gmail.com
     function isAdmin() {
-      return isPasswordAuthUser()
+      return isAuthenticatedPrincipal()
         && requesterEmail() == 'nhgb2605@gmail.com';
     }
 
-    // Collaborator authenticates via Firebase Email & Password and must exist in allowed_editors/{email}
+    // Collaborator authenticates via Firebase Email & Password (or verified Google) and must exist in allowed_editors/{email}
     function isProvisionedPasswordEditor() {
-      return isPasswordAuthUser()
+      return isAuthenticatedPrincipal()
         && exists(/databases/$(database)/documents/allowed_editors/$(requesterEmail()))
         && (
           !('provisionedUid' in get(/databases/$(database)/documents/allowed_editors/$(requesterEmail())).data)
@@ -105,7 +112,7 @@ service cloud.firestore {
         && data.customImages.size() <= 12
         && data.slideOrder is list
         && data.slideOrder.size() >= 1
-        && data.slideOrder.size() <= 100
+        && data.slideOrder.size() <= 150
         && data.slideOrder[0] is string
         && data.slideOrder[0].size() >= 1
         && data.slideOrder[0].size() <= 32
@@ -146,7 +153,7 @@ service cloud.firestore {
         && data.deckId == deckId
         && data.data is map
         && data.data.size() >= 2
-        && data.data.size() <= 50
+        && data.data.size() <= 60
         && data.data.title is string
         && data.data.title.size() <= 500
         && data.data.layout is string
