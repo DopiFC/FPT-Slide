@@ -20,7 +20,7 @@ interface FreeformBlocksLayerProps {
   canEdit?: boolean;
   activeSlidePeers?: CollaboratorPresenceRecord[];
   customImages: Partial<Record<ImageAssetKey, string>>;
-  onUpdateSlide: (updated: SlideData) => void;
+  onUpdateSlide?: (updated: SlideData) => void;
   onReplaceImage: (key: ImageAssetKey, dataUrl: string) => void;
   onResetImage: (key: ImageAssetKey) => void;
   onDraggingChange?: (dragging: boolean) => void;
@@ -68,11 +68,13 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
   if (blocks.length === 0) return null;
 
   const updateBlock = (nextBlock: FreeformBlock) => {
+    if (!canEdit || !onUpdateSlide) return;
     const nextBlocks = blocks.map((b) => (b.id === nextBlock.id ? nextBlock : b));
     onUpdateSlide({ ...slide, freeBlocks: nextBlocks });
   };
 
   const removeBlock = (id: string) => {
+    if (!canEdit || !onUpdateSlide) return;
     if (editingChartId === id) setEditingChartId(null);
     const nextBlocks = blocks.filter((b) => b.id !== id);
     onUpdateSlide({ ...slide, freeBlocks: nextBlocks });
@@ -80,6 +82,24 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
 
   const updateTableData = (block: FreeformBlock, tableData: FreeformTableData) => {
     updateBlock({ ...block, tableData });
+  };
+
+  const scheduleDebouncedCommit = (timerKey: string, commitFn: () => void) => {
+    const prev = textTimersRef.current.get(timerKey);
+    if (prev !== undefined) window.clearTimeout(prev);
+    const tId = window.setTimeout(() => {
+      textTimersRef.current.delete(timerKey);
+      commitFn();
+    }, 320);
+    textTimersRef.current.set(timerKey, tId);
+  };
+
+  const clearDebouncedCommit = (timerKey: string) => {
+    const prev = textTimersRef.current.get(timerKey);
+    if (prev !== undefined) {
+      window.clearTimeout(prev);
+      textTimersRef.current.delete(timerKey);
+    }
   };
 
   const startDrag = (block: FreeformBlock, e: React.PointerEvent<HTMLButtonElement>) => {
@@ -321,49 +341,51 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
             )}
 
             <div className="flex-1 min-h-0 p-3 overflow-auto flex flex-col">
-              {block.kind === 'text' && (
-                <div
-                  contentEditable={isEditMode}
-                  suppressContentEditableWarning
-                  spellCheck={false}
-                  onFocus={() => onReportActivity?.(`free:${block.id}`, 'Đang gõ ô văn bản tự do')}
-                  onInput={(e) => {
-                    const txt = (e.currentTarget.textContent ?? '').trim();
-                    if (!txt) return;
-                    const prev = textTimersRef.current.get(block.id);
-                    if (prev !== undefined) window.clearTimeout(prev);
-                    const tId = window.setTimeout(() => {
-                      textTimersRef.current.delete(block.id);
-                      if (txt !== block.text) {
+              {block.kind === 'text' &&
+                (isEditMode ? (
+                  <div
+                    contentEditable
+                    suppressContentEditableWarning
+                    spellCheck={false}
+                    onFocus={() => onReportActivity?.(`free:${block.id}`, 'Đang gõ ô văn bản tự do')}
+                    onInput={(e) => {
+                      const txt = (e.currentTarget.textContent ?? '').trim();
+                      if (!txt) return;
+                      scheduleDebouncedCommit(`text:${block.id}`, () => {
+                        if (txt !== block.text) {
+                          updateBlock({ ...block, text: txt });
+                        }
+                      });
+                    }}
+                    onBlur={(e) => {
+                      clearDebouncedCommit(`text:${block.id}`);
+                      const txt = (e.currentTarget.textContent ?? '').trim();
+                      if (txt && txt !== block.text) {
                         updateBlock({ ...block, text: txt });
                       }
-                    }, 320);
-                    textTimersRef.current.set(block.id, tId);
-                  }}
-                  onBlur={(e) => {
-                    const prev = textTimersRef.current.get(block.id);
-                    if (prev !== undefined) {
-                      window.clearTimeout(prev);
-                      textTimersRef.current.delete(block.id);
-                    }
-                    const txt = (e.currentTarget.textContent ?? '').trim();
-                    if (txt && txt !== block.text) {
-                      updateBlock({ ...block, text: txt });
-                    }
-                    onReportActivity?.(null);
-                  }}
-                  style={{
-                    color: block.textStyle?.color ?? '#061B3A',
-                    fontWeight: block.textStyle?.bold ? 700 : 500,
-                    textAlign: block.textStyle?.align ?? 'left',
-                  }}
-                  className={`w-full h-full text-base leading-relaxed outline-none ${
-                    isEditMode ? 'cursor-text' : ''
-                  }`}
-                >
-                  {block.text}
-                </div>
-              )}
+                      onReportActivity?.(null);
+                    }}
+                    style={{
+                      color: block.textStyle?.color ?? '#061B3A',
+                      fontWeight: block.textStyle?.bold ? 700 : 500,
+                      textAlign: block.textStyle?.align ?? 'left',
+                    }}
+                    className="w-full h-full text-base leading-relaxed outline-none cursor-text"
+                  >
+                    {block.text}
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      color: block.textStyle?.color ?? '#061B3A',
+                      fontWeight: block.textStyle?.bold ? 700 : 500,
+                      textAlign: block.textStyle?.align ?? 'left',
+                    }}
+                    className="w-full h-full text-base leading-relaxed whitespace-pre-wrap"
+                  >
+                    {block.text}
+                  </div>
+                ))}
 
               {block.kind === 'image' && (
                 <EditableImageFrame
@@ -394,24 +416,40 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
 
               {block.kind === 'table' && block.tableData && (
                 <div className="flex-1 min-h-0 flex flex-col gap-2">
-                  {(block.tableData.title || isEditMode) && (
-                    <div
-                      contentEditable={isEditMode}
-                      suppressContentEditableWarning
-                      spellCheck={false}
-                      onFocus={() => onReportActivity?.(`free:${block.id}`, 'Đang sửa tiêu đề bảng')}
-                      onBlur={(e) => {
-                        const title = (e.currentTarget.textContent ?? '').trim();
-                        if (title !== (block.tableData?.title ?? '')) {
-                          updateTableData(block, { ...block.tableData!, title });
+                  {(block.tableData.title || isEditMode) &&
+                    (isEditMode ? (
+                      <div
+                        contentEditable
+                        suppressContentEditableWarning
+                        spellCheck={false}
+                        onFocus={() =>
+                          onReportActivity?.(`free:${block.id}`, 'Đang sửa tiêu đề bảng')
                         }
-                        onReportActivity?.(null);
-                      }}
-                      className="font-display font-bold text-sm text-[#061B3A] outline-none px-1"
-                    >
-                      {block.tableData.title || 'Tiêu đề bảng'}
-                    </div>
-                  )}
+                        onInput={(e) => {
+                          const title = (e.currentTarget.textContent ?? '').trim();
+                          scheduleDebouncedCommit(`tbl-title:${block.id}`, () => {
+                            if (title !== (block.tableData?.title ?? '')) {
+                              updateTableData(block, { ...block.tableData!, title });
+                            }
+                          });
+                        }}
+                        onBlur={(e) => {
+                          clearDebouncedCommit(`tbl-title:${block.id}`);
+                          const title = (e.currentTarget.textContent ?? '').trim();
+                          if (title !== (block.tableData?.title ?? '')) {
+                            updateTableData(block, { ...block.tableData!, title });
+                          }
+                          onReportActivity?.(null);
+                        }}
+                        className="font-display font-bold text-sm text-[#061B3A] outline-none px-1 cursor-text"
+                      >
+                        {block.tableData.title || 'Tiêu đề bảng'}
+                      </div>
+                    ) : (
+                      <div className="font-display font-bold text-sm text-[#061B3A] px-1">
+                        {block.tableData.title}
+                      </div>
+                    ))}
 
                   <div className="flex-1 min-h-0 overflow-auto rounded-xl border border-[#0066B3]/25">
                     <table className="w-full border-collapse text-xs">
@@ -422,27 +460,46 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                               key={`th-${colIdx}`}
                               className="px-2.5 py-2 text-left font-bold border-r border-white/15 last:border-r-0 whitespace-nowrap"
                             >
-                              <div
-                                contentEditable={isEditMode}
-                                suppressContentEditableWarning
-                                spellCheck={false}
-                                onFocus={() =>
-                                  onReportActivity?.(`free:${block.id}`, 'Đang sửa tiêu đề cột bảng')
-                                }
-                                onBlur={(e) => {
-                                  const nextVal = (e.currentTarget.textContent ?? '').trim();
-                                  if (nextVal !== header) {
-                                    const headers = block.tableData!.headers.map((h, i) =>
-                                      i === colIdx ? nextVal : h
-                                    );
-                                    updateTableData(block, { ...block.tableData!, headers });
+                              {isEditMode ? (
+                                <div
+                                  contentEditable
+                                  suppressContentEditableWarning
+                                  spellCheck={false}
+                                  onFocus={() =>
+                                    onReportActivity?.(
+                                      `free:${block.id}`,
+                                      'Đang sửa tiêu đề cột bảng'
+                                    )
                                   }
-                                  onReportActivity?.(null);
-                                }}
-                                className="outline-none min-w-[28px]"
-                              >
-                                {header}
-                              </div>
+                                  onInput={(e) => {
+                                    const nextVal = (e.currentTarget.textContent ?? '').trim();
+                                    scheduleDebouncedCommit(`tbl-h:${block.id}:${colIdx}`, () => {
+                                      if (nextVal !== header) {
+                                        const headers = block.tableData!.headers.map((h, i) =>
+                                          i === colIdx ? nextVal : h
+                                        );
+                                        updateTableData(block, { ...block.tableData!, headers });
+                                      }
+                                    });
+                                  }}
+                                  onBlur={(e) => {
+                                    clearDebouncedCommit(`tbl-h:${block.id}:${colIdx}`);
+                                    const nextVal = (e.currentTarget.textContent ?? '').trim();
+                                    if (nextVal !== header) {
+                                      const headers = block.tableData!.headers.map((h, i) =>
+                                        i === colIdx ? nextVal : h
+                                      );
+                                      updateTableData(block, { ...block.tableData!, headers });
+                                    }
+                                    onReportActivity?.(null);
+                                  }}
+                                  className="outline-none min-w-[28px] cursor-text"
+                                >
+                                  {header}
+                                </div>
+                              ) : (
+                                <div className="min-w-[28px]">{header}</div>
+                              )}
                             </th>
                           ))}
                         </tr>
@@ -455,6 +512,19 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                           >
                             {block.tableData!.headers.map((_, colIdx) => {
                               const cellVal = row[colIdx] ?? '';
+                              const commitCell = (nextVal: string) => {
+                                if (nextVal === cellVal) return;
+                                const nextRows = block.tableData!.rows.map((r, rI) => {
+                                  if (rI !== rowIdx) return r;
+                                  const padded = [...r];
+                                  while (padded.length < block.tableData!.headers.length) {
+                                    padded.push('');
+                                  }
+                                  padded[colIdx] = nextVal;
+                                  return padded;
+                                });
+                                updateTableData(block, { ...block.tableData!, rows: nextRows });
+                              };
                               return (
                                 <td
                                   key={`td-${rowIdx}-${colIdx}`}
@@ -462,35 +532,39 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                                     colIdx === 0 ? 'font-mono font-semibold text-[#061B3A] w-10' : ''
                                   } ${colIdx === 2 ? 'font-mono tabular-nums' : ''}`}
                                 >
-                                  <div
-                                    contentEditable={isEditMode}
-                                    suppressContentEditableWarning
-                                    spellCheck={false}
-                                    onFocus={() =>
-                                      onReportActivity?.(`free:${block.id}`, 'Đang nhập dữ liệu bảng')
-                                    }
-                                    onBlur={(e) => {
-                                      const nextVal = (e.currentTarget.textContent ?? '').trim();
-                                      if (nextVal !== cellVal) {
-                                        const nextRows = block.tableData!.rows.map((r, rI) => {
-                                          if (rI !== rowIdx) return r;
-                                          const padded = [...r];
-                                          while (padded.length < block.tableData!.headers.length) {
-                                            padded.push('');
-                                          }
-                                          padded[colIdx] = nextVal;
-                                          return padded;
-                                        });
-                                        updateTableData(block, { ...block.tableData!, rows: nextRows });
+                                  {isEditMode ? (
+                                    <div
+                                      contentEditable
+                                      suppressContentEditableWarning
+                                      spellCheck={false}
+                                      onFocus={() =>
+                                        onReportActivity?.(
+                                          `free:${block.id}`,
+                                          'Đang nhập dữ liệu bảng'
+                                        )
                                       }
-                                      onReportActivity?.(null);
-                                    }}
-                                    className={`outline-none min-h-[18px] leading-snug ${
-                                      isEditMode ? 'cursor-text focus:bg-blue-50/70 rounded px-0.5' : ''
-                                    }`}
-                                  >
-                                    {cellVal}
-                                  </div>
+                                      onInput={(e) => {
+                                        const nextVal = (e.currentTarget.textContent ?? '').trim();
+                                        scheduleDebouncedCommit(
+                                          `tbl-c:${block.id}:${rowIdx}:${colIdx}`,
+                                          () => commitCell(nextVal)
+                                        );
+                                      }}
+                                      onBlur={(e) => {
+                                        clearDebouncedCommit(
+                                          `tbl-c:${block.id}:${rowIdx}:${colIdx}`
+                                        );
+                                        const nextVal = (e.currentTarget.textContent ?? '').trim();
+                                        commitCell(nextVal);
+                                        onReportActivity?.(null);
+                                      }}
+                                      className="outline-none min-h-[18px] leading-snug cursor-text focus:bg-blue-50/70 rounded px-0.5"
+                                    >
+                                      {cellVal}
+                                    </div>
+                                  ) : (
+                                    <div className="min-h-[18px] leading-snug">{cellVal}</div>
+                                  )}
                                 </td>
                               );
                             })}
@@ -682,22 +756,36 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                       animated={block.iconAnimated ?? true}
                     />
                   </div>
-                  {(block.iconLabel || isEditMode) && (
-                    <div
-                      contentEditable={isEditMode}
-                      suppressContentEditableWarning
-                      spellCheck={false}
-                      onBlur={(e) => {
-                        const txt = (e.currentTarget.textContent ?? '').trim();
-                        if (txt !== (block.iconLabel ?? '')) {
-                          updateBlock({ ...block, iconLabel: txt });
-                        }
-                      }}
-                      className="text-xs font-bold text-[#061B3A] leading-tight outline-none px-1"
-                    >
-                      {block.iconLabel || 'Nhãn Icon'}
-                    </div>
-                  )}
+                  {(block.iconLabel || isEditMode) &&
+                    (isEditMode ? (
+                      <div
+                        contentEditable
+                        suppressContentEditableWarning
+                        spellCheck={false}
+                        onInput={(e) => {
+                          const txt = (e.currentTarget.textContent ?? '').trim();
+                          scheduleDebouncedCommit(`icon:${block.id}`, () => {
+                            if (txt !== (block.iconLabel ?? '')) {
+                              updateBlock({ ...block, iconLabel: txt });
+                            }
+                          });
+                        }}
+                        onBlur={(e) => {
+                          clearDebouncedCommit(`icon:${block.id}`);
+                          const txt = (e.currentTarget.textContent ?? '').trim();
+                          if (txt !== (block.iconLabel ?? '')) {
+                            updateBlock({ ...block, iconLabel: txt });
+                          }
+                        }}
+                        className="text-xs font-bold text-[#061B3A] leading-tight outline-none px-1 cursor-text"
+                      >
+                        {block.iconLabel || 'Nhãn Icon'}
+                      </div>
+                    ) : (
+                      <div className="text-xs font-bold text-[#061B3A] leading-tight px-1">
+                        {block.iconLabel}
+                      </div>
+                    ))}
                 </div>
               )}
 
@@ -707,7 +795,7 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                     <img
                       src={block.gifUrl}
                       alt={block.imageCaption || 'GIF minh họa FPT'}
-                      crossOrigin="anonymous"
+                      referrerPolicy="no-referrer"
                       draggable={false}
                       onContextMenu={(e) => {
                         if (!canEdit) e.preventDefault();

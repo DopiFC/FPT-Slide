@@ -490,3 +490,21 @@ export function isPresenceFresh(
   if (!Number.isFinite(lastActiveMs) || lastActiveMs <= 0) return true;
   return nowMs - lastActiveMs <= ttlMs;
 }
+
+/**
+ * Giữ nguyên slide mà người xem đang đứng khi Admin/Editor chèn thêm hoặc đổi thứ tự slide khác.
+ * Nếu slide hiện tại không còn tồn tại (đã bị xóa), tự kẹp an toàn về phạm vi danh sách mới.
+ */
+export function resolvePreservedSlideIndex(
+  prevSlides: SlideData[],
+  nextSlides: SlideData[],
+  currentIndex: number
+): number {
+  if (nextSlides.length === 0) return 0;
+  const activeSlide = prevSlides[currentIndex];
+  if (activeSlide) {
+    const matchedIdx = nextSlides.findIndex((s) => s.id === activeSlide.id);
+    if (matchedIdx >= 0) return matchedIdx;
+  }
+  return Math.max(0, Math.min(currentIndex, nextSlides.length - 1));
+}

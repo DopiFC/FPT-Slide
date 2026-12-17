@@ -160,6 +160,7 @@ export function useCollaborativeDeck({
   );
   const [syncErrorDetail, setSyncErrorDetail] = useState<string | null>(null);
   const [isSeedingCloud, setIsSeedingCloud] = useState<boolean>(false);
+  const [isRealtimeConnected, setIsRealtimeConnected] = useState<boolean>(false);
   const [presenceList, setPresenceList] = useState<CollaboratorPresenceRecord[]>([]);
 
   // Bộ đệm snapshot từ Firestore để hợp nhất slides + slideOrder mà không tạo vòng lặp ghi
@@ -185,6 +186,9 @@ export function useCollaborativeDeck({
   const deckDirtyUntilRef = useRef<number>(0);
   const lastFailedActionRef = useRef<(() => Promise<void>) | null>(null);
   const normalizedUserEmailRef = useRef<string | null>(null);
+  const canEditRef = useRef<boolean>(false);
+  const currentSlideIdRef = useRef<number>(currentSlideId);
+  currentSlideIdRef.current = currentSlideId;
   const presenceListRef = useRef<CollaboratorPresenceRecord[]>([]);
   const activeFieldRef = useRef<string>('');
   const activeLabelRef = useRef<string>('');
@@ -285,6 +289,7 @@ export function useCollaborativeDeck({
   }, [isLocalDemoMode, demoRole, firebaseUser, isEmailAllowed]);
 
   const canEdit = canUserEdit(role);
+  canEditRef.current = canEdit;
   const isAdmin = canManageEditors(role);
 
   const userProfile: AuthUserProfile | null = useMemo(() => {
@@ -331,6 +336,7 @@ export function useCollaborativeDeck({
       deckRef,
       (snap) => {
         setDeckDocChecked(true);
+        setIsRealtimeConnected(true);
         if (!snap.exists()) {
           cloudMetaRef.current.exists = false;
           setIsCloudSeeded(false);
@@ -350,23 +356,39 @@ export function useCollaborativeDeck({
           return;
         }
 
+        const prevMeta = cloudMetaRef.current;
+        const nextSlideOrder = Array.isArray(raw.slideOrder) ? raw.slideOrder.map(String) : null;
+        const nextLogoUrl =
+          typeof raw.logoUrl === 'string' && raw.logoUrl.length > 0 ? raw.logoUrl : null;
+        const nextCustomImages =
+          raw.customImages && typeof raw.customImages === 'object'
+            ? (raw.customImages as Partial<Record<ImageAssetKey, string>>)
+            : {};
+
+        const metaChanged =
+          prevMeta.exists &&
+          (JSON.stringify(prevMeta.slideOrder) !== JSON.stringify(nextSlideOrder) ||
+            prevMeta.logoUrl !== nextLogoUrl ||
+            JSON.stringify(prevMeta.customImages) !== JSON.stringify(nextCustomImages));
+
         cloudMetaRef.current = {
           exists: true,
-          slideOrder: Array.isArray(raw.slideOrder) ? raw.slideOrder.map(String) : null,
-          logoUrl: typeof raw.logoUrl === 'string' && raw.logoUrl.length > 0 ? raw.logoUrl : null,
-          customImages:
-            raw.customImages && typeof raw.customImages === 'object'
-              ? (raw.customImages as Partial<Record<ImageAssetKey, string>>)
-              : {},
+          slideOrder: nextSlideOrder,
+          logoUrl: nextLogoUrl,
+          customImages: nextCustomImages,
         };
         setIsCloudSeeded(true);
         // Chỉ áp dụng ra UI sau khi snapshot subcollection slides đã tải lần đầu (tránh nhấp nháy mất slide tùy chỉnh)
         if (slidesInitialLoadedRef.current) {
           applyMergedCloudState();
+          if (metaChanged && !canEditRef.current && !snap.metadata.fromCache) {
+            onStatusFlashRef.current('Bài trình chiếu vừa được cập nhật trực tiếp');
+          }
         }
       },
       (err) => {
         setDeckDocChecked(true);
+        setIsRealtimeConnected(false);
         logFirestoreError(err, OperationType.GET, `presentations/${DECK_ID}`);
       }
     );
@@ -464,22 +486,46 @@ export function useCollaborativeDeck({
           }
         }
 
-        // Thông báo trực tiếp khi cộng tác viên khác vừa chỉnh sửa một slide
-        if (slidesInitialLoadedRef.current) {
-          for (const change of snap.docChanges()) {
-            if (change.type === 'added' || change.type === 'modified') {
-              const payload = change.doc.data();
-              const remoteBy =
-                typeof payload?.updatedBy === 'string' ? normalizeEmail(payload.updatedBy) : '';
-              if (remoteBy && myEmail && remoteBy !== myEmail) {
-                const sid = String(payload.slideId ?? change.doc.id);
-                const peer = presenceListRef.current.find(
-                  (p) => normalizeEmail(p.email) === remoteBy
-                );
-                const actorName = peer?.displayName || remoteBy.split('@')[0];
-                onStatusFlashRef.current(`${actorName} vừa đồng bộ Slide ${sid}`);
-                break;
+        setIsRealtimeConnected(true);
+
+        // Thông báo trực tiếp khi slide thay đổi trên Cloud (tách riêng hiển thị cho Cộng tác viên vs Khách xem không lộ PII)
+        if (slidesInitialLoadedRef.current && !snap.metadata.fromCache) {
+          const docChanges = snap.docChanges();
+          if (canEditRef.current) {
+            for (const change of docChanges) {
+              if (change.type === 'added' || change.type === 'modified') {
+                const payload = change.doc.data();
+                const remoteBy =
+                  typeof payload?.updatedBy === 'string' ? normalizeEmail(payload.updatedBy) : '';
+                if (remoteBy && myEmail && remoteBy !== myEmail) {
+                  const sid = String(payload.slideId ?? change.doc.id);
+                  const peer = presenceListRef.current.find(
+                    (p) => normalizeEmail(p.email) === remoteBy
+                  );
+                  const actorName = peer?.displayName || remoteBy.split('@')[0];
+                  onStatusFlashRef.current(`${actorName} vừa đồng bộ Slide ${sid}`);
+                  break;
+                }
               }
+            }
+          } else if (docChanges.length > 0) {
+            const activeSid = String(currentSlideIdRef.current);
+            const activeSlideUpdated = docChanges.some((change) => {
+              if (change.type !== 'added' && change.type !== 'modified') return false;
+              const payload = change.doc.data();
+              return String(payload?.slideId ?? change.doc.id) === activeSid;
+            });
+            const hasAddOrMod = docChanges.some(
+              (c) => c.type === 'added' || c.type === 'modified'
+            );
+            const hasRemoval = docChanges.some((c) => c.type === 'removed');
+
+            if (activeSlideUpdated) {
+              onStatusFlashRef.current('Slide đang xem vừa được cập nhật trực tiếp');
+            } else if (hasAddOrMod) {
+              onStatusFlashRef.current('Slide vừa được cập nhật trực tiếp');
+            } else if (hasRemoval) {
+              onStatusFlashRef.current('Danh sách slide vừa được cập nhật trực tiếp');
             }
           }
         }
@@ -491,6 +537,7 @@ export function useCollaborativeDeck({
         }
       },
       (err) => {
+        setIsRealtimeConnected(false);
         logFirestoreError(err, OperationType.LIST, `presentations/${DECK_ID}/slides`);
       }
     );
@@ -1577,6 +1624,7 @@ export function useCollaborativeDeck({
     isAdmin,
     isCloudSeeded,
     isSeedingCloud,
+    isRealtimeConnected,
     syncState,
     syncErrorDetail,
     allowedEditors,

@@ -64,6 +64,7 @@ interface EditorWorkspaceBarsProps {
   authError: string | null;
   syncState: CloudSyncState;
   syncErrorDetail?: string | null;
+  isRealtimeConnected?: boolean;
   onRetrySync?: () => void;
   isLocalDemoMode: boolean;
   demoRole: UserRole;
@@ -128,6 +129,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   authError,
   syncState,
   syncErrorDetail,
+  isRealtimeConnected = false,
   onRetrySync,
   isLocalDemoMode,
   demoRole,
@@ -353,10 +355,19 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
           {statusMessage ? (
             <span
               data-testid="workspace-status"
-              className="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold text-[#0DB14B] whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-[#0DB14B] whitespace-nowrap"
             >
               <Check className="w-3.5 h-3.5" />
               {statusMessage}
+            </span>
+          ) : !canEdit && !isLocalDemoMode && isRealtimeConnected ? (
+            <span
+              data-testid="viewer-live-sync-indicator"
+              title="Tự động cập nhật thời gian thực ngay khi bài trình chiếu được chỉnh sửa"
+              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0DB14B] whitespace-nowrap"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0DB14B] animate-pulse" />
+              <span>Trực tiếp</span>
             </span>
           ) : canEdit && !isLocalDemoMode && syncState === 'syncing' ? (
             <span className="hidden lg:inline-flex items-center gap-1 text-[11px] font-medium text-[#0066B3] whitespace-nowrap">

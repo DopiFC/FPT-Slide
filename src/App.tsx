@@ -36,6 +36,7 @@ import {
 } from './utils/editorHelpers';
 import { triggerBlobDownload } from './utils/exportPptx';
 import { autoBalanceSlideLayout } from './utils/smartSlideEngine';
+import { resolvePreservedSlideIndex } from './firebase/rbac';
 import { useCollaborativeDeck } from './firebase/useCollaborativeDeck';
 import { SlideRenderer } from './components/SlideRenderer';
 import { EditorWorkspaceBars } from './components/EditorWorkspaceBars';
@@ -156,12 +157,19 @@ export default function App() {
       customLogoUrl: string | null;
       customImages: Partial<Record<ImageAssetKey, string>>;
     }) => {
+      const preservedIdx = resolvePreservedSlideIndex(
+        slidesRef.current,
+        payload.slides,
+        currentIndexRef.current
+      );
       slidesRef.current = payload.slides;
       logoRef.current = payload.customLogoUrl;
       imagesRef.current = payload.customImages;
+      currentIndexRef.current = preservedIdx;
       setSlides(payload.slides);
       setCustomLogoUrl(payload.customLogoUrl);
       setCustomImages(payload.customImages);
+      setCurrentIndex(preservedIdx);
     },
     []
   );
@@ -989,6 +997,7 @@ export default function App() {
         authError={collab.authError}
         syncState={collab.syncState}
         syncErrorDetail={collab.syncErrorDetail}
+        isRealtimeConnected={collab.isRealtimeConnected}
         onRetrySync={collab.retryLastSync}
         isLocalDemoMode={collab.isLocalDemoMode}
         demoRole={collab.demoRole}

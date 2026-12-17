@@ -24447,8 +24447,8 @@ function encodeSlideMediaRels(layout) {
 	let fs;
 	let https;
 	const loadNodeDeps = isNode ? () => __awaiter(this, void 0, void 0, function* () {
-		({default: fs} = yield __vitePreload(() => import("./__vite-browser-external-BRfD50JF.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url));
-		({default: https} = yield __vitePreload(() => import("./__vite-browser-external-BRfD50JF.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url));
+		({default: fs} = yield __vitePreload(() => import("./__vite-browser-external-DhwJyW70.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url));
+		({default: https} = yield __vitePreload(() => import("./__vite-browser-external-DhwJyW70.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url));
 	}) : () => __awaiter(this, void 0, void 0, function* () {});
 	if (isNode) loadNodeDeps();
 	const imageProms = [];
@@ -26191,7 +26191,7 @@ var PptxGenJS = class {
 				outputType
 			});
 			if (isNode) {
-				const { promises: fs } = yield __vitePreload(() => import("./__vite-browser-external-BRfD50JF.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url);
+				const { promises: fs } = yield __vitePreload(() => import("./__vite-browser-external-DhwJyW70.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url);
 				const { writeFile } = fs;
 				yield writeFile(fileName, data);
 				return fileName;
@@ -29435,6 +29435,325 @@ async function exportSlidesToPptx(slides, options = {}) {
 	const modeSuffix = mode === "visual-fidelity" ? "Chuan-Giao-Dien" : "Chinh-Sua-Duoc";
 	triggerBlobDownload(blob, options.fileName ?? (slides.length === 1 ? `FPT-Slide-${String(slides[0].id).padStart(2, "0")}-${modeSuffix}.pptx` : `FPT-Phan-tich-BCTC-${slides.length}-Slides-${modeSuffix}.pptx`));
 	return blob;
+}
+var PROVISIONED_USER_DOMAIN = "fpt-deck.app";
+var COLLABORATOR_PALETTE = [
+	"#F37021",
+	"#0DB14B",
+	"#7C3AED",
+	"#E11D48",
+	"#0891B2",
+	"#D97706"
+];
+function pickCollaboratorColor(seed, role) {
+	if (role === "admin") return "#0066B3";
+	let hash = 0;
+	for (let i = 0; i < seed.length; i += 1) hash = hash * 31 + seed.charCodeAt(i) >>> 0;
+	return COLLABORATOR_PALETTE[hash % COLLABORATOR_PALETTE.length];
+}
+function describeEditingField(fieldKey) {
+	const key = (fieldKey ?? "").trim();
+	if (!key) return "";
+	if (key === "title") return "Đang sửa Tiêu đề slide";
+	if (key === "subtitle") return "Đang sửa Phụ đề";
+	if (key === "kicker") return "Đang sửa Nhãn đầu mục";
+	if (key.startsWith("kpi")) return "Đang sửa Chỉ số KPI";
+	if (key.startsWith("tab")) return "Đang sửa Nội dung Tab";
+	if (key.startsWith("quote")) return "Đang sửa Trích dẫn";
+	if (key.startsWith("timeline")) return "Đang sửa Mốc thời gian";
+	if (key.startsWith("compare") || key.startsWith("col")) return "Đang sửa Bảng so sánh";
+	if (key.startsWith("drag:")) return "Đang kéo vị trí khối";
+	if (key.startsWith("resize:")) return "Đang đổi kích thước khối";
+	if (key.startsWith("free:") || key.startsWith("block")) return "Đang sửa Khối nội dung";
+	if (key === "drawer:chart") return "Đang chỉnh Biểu đồ & Số liệu";
+	if (key === "drawer:table") return "Đang chỉnh Bảng dữ liệu";
+	if (key === "drawer:notes") return "Đang sửa Ghi chú diễn giả";
+	if (key.startsWith("drawer:")) return "Đang chỉnh Số liệu chi tiết";
+	if (key.startsWith("image:")) return "Đang thay Hình ảnh";
+	return "Đang chỉnh nội dung";
+}
+function shouldAcceptRemoteSlideUpdate(remoteUpdatedBy, localNormalizedEmail, localDirtyUntilMs, nowMs = Date.now()) {
+	const remoteEmail = remoteUpdatedBy ? normalizeEmail(remoteUpdatedBy) : "";
+	if (remoteEmail && localNormalizedEmail && remoteEmail !== localNormalizedEmail) return true;
+	if (!localNormalizedEmail) return true;
+	return nowMs >= localDirtyUntilMs;
+}
+function normalizeEmail(raw) {
+	return raw.trim().toLowerCase();
+}
+function isValidEmailAddress(raw) {
+	const normalized = normalizeEmail(raw);
+	if (normalized.length < 5 || normalized.length > 160) return false;
+	return /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(normalized);
+}
+/**
+* Chấp nhận cả tên đăng nhập ngắn (vd: nhom5_lan) lẫn email đầy đủ (vd: lan@gmail.com).
+* Tên đăng nhập ngắn tự quy đổi thành `<user>@fpt-deck.app` để xác thực an toàn qua Firebase Auth.
+*/
+function resolveLoginIdentifierToEmail(rawInput) {
+	const cleaned = rawInput.trim().toLowerCase();
+	if (!cleaned) return null;
+	if (cleaned.includes("@")) {
+		if (!isValidEmailAddress(cleaned)) return null;
+		const suffix = `@${PROVISIONED_USER_DOMAIN}`;
+		return {
+			email: cleaned,
+			username: cleaned.endsWith(suffix) ? cleaned.slice(0, -suffix.length) : cleaned
+		};
+	}
+	if (!/^[a-z0-9][a-z0-9._-]{1,38}[a-z0-9]$/.test(cleaned) && !/^[a-z0-9]{3,40}$/.test(cleaned)) return null;
+	const email = `${cleaned}@${PROVISIONED_USER_DOMAIN}`;
+	if (!isValidEmailAddress(email)) return null;
+	return {
+		email,
+		username: cleaned
+	};
+}
+function validateProvisionedPassword(password) {
+	if (password.length < 6) return {
+		ok: false,
+		message: "Mật khẩu phải có tối thiểu 6 ký tự."
+	};
+	if (password.length > 128) return {
+		ok: false,
+		message: "Mật khẩu không được vượt quá 128 ký tự."
+	};
+	return { ok: true };
+}
+function generateStrongPassword(length = 10) {
+	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#$%";
+	const targetLen = Math.max(8, Math.min(24, length));
+	const bytes = new Uint8Array(targetLen);
+	if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") crypto.getRandomValues(bytes);
+	else for (let i = 0; i < targetLen; i += 1) bytes[i] = (i * 37 + 19) % 256;
+	let out = "";
+	for (let i = 0; i < targetLen; i += 1) out += alphabet[bytes[i] % 61];
+	return out;
+}
+function isPasswordAuthProvider(user) {
+	if (!user?.providerData || user.providerData.length === 0) return false;
+	return user.providerData.some((p) => p.providerId === "password");
+}
+/**
+* Xác định vai trò 3 cấp (Firebase Email & Password Authentication):
+* - Admin cố định: nhgb2605@gmail.com đăng nhập qua Email/Mật khẩu Firebase Auth
+* - Editor: đăng nhập qua Email/Mật khẩu Firebase Auth và có mặt trong collection allowed_editors/{email}
+* - Viewer / Guest: chưa đăng nhập hoặc không có quyền trong allowed_editors
+*/
+function resolveUserRole(user, isInAllowedEditors) {
+	if (!user || !user.email) return "viewer";
+	const email = normalizeEmail(user.email);
+	if (!isPasswordAuthProvider(user) && user.emailVerified !== true) return "viewer";
+	if (email === "nhgb2605@gmail.com") return "admin";
+	if (isInAllowedEditors) return "editor";
+	return "viewer";
+}
+function canUserEdit(role) {
+	return role === "admin" || role === "editor";
+}
+function canManageEditors(role) {
+	return role === "admin";
+}
+/**
+* Loại bỏ đệ quy mọi thuộc tính undefined để tương thích tuyệt đối với Firestore native Map/List.
+*/
+function stripUndefinedDeep(value) {
+	if (value === null || typeof value !== "object") return value;
+	if (Array.isArray(value)) return value.filter((item) => item !== void 0).map((item) => stripUndefinedDeep(item));
+	const out = {};
+	for (const [key, val] of Object.entries(value)) if (val !== void 0) out[key] = stripUndefinedDeep(val);
+	return out;
+}
+var NESTED_ARRAY_MARKER = "__fsNestedArray";
+function sanitizeAndEncodeValue(value, insideArray) {
+	if (value === null || value === void 0) return null;
+	if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+	if (typeof value === "string" || typeof value === "boolean") return value;
+	if (Array.isArray(value)) {
+		const encodedItems = value.filter((item) => item !== void 0).map((item) => sanitizeAndEncodeValue(item, true));
+		if (insideArray) return {
+			[NESTED_ARRAY_MARKER]: true,
+			items: encodedItems
+		};
+		return encodedItems;
+	}
+	if (typeof value === "object") {
+		const out = {};
+		for (const [key, val] of Object.entries(value)) if (val !== void 0) out[key] = sanitizeAndEncodeValue(val, false);
+		return out;
+	}
+	return String(value);
+}
+function decodeFirestoreValue(value) {
+	if (value === null || typeof value !== "object") return value;
+	if (Array.isArray(value)) return value.map((item) => decodeFirestoreValue(item));
+	const rec = value;
+	if (rec[NESTED_ARRAY_MARKER] === true && Array.isArray(rec.items)) return rec.items.map((item) => decodeFirestoreValue(item));
+	const out = {};
+	for (const [key, val] of Object.entries(rec)) out[key] = decodeFirestoreValue(val);
+	return out;
+}
+/**
+* Chuẩn hóa SlideData trước khi ghi lên Firestore:
+* - Bọc mảng lồng nhau (rows: string[][] trong Bảng & Ma trận) thành Map hợp lệ cho Firestore
+* - Loại bỏ undefined, chuẩn hóa NaN/Infinity thành 0
+* - Đảm bảo title <= 500 ký tự và layout hợp lệ theo firestore.rules
+*/
+function encodeSlideForFirestore(slide) {
+	return sanitizeAndEncodeValue({
+		...slide,
+		title: typeof slide.title === "string" ? slide.title.slice(0, 500) : "",
+		layout: (typeof slide.layout === "string" && slide.layout.trim() ? slide.layout.trim() : "blank").slice(0, 40)
+	}, false);
+}
+/**
+* Giải mã SlideData từ Firestore về đúng cấu trúc gốc (khôi phục string[][] cho Bảng & Ma trận).
+* Tương thích 100% với các document cũ chưa bọc __fsNestedArray.
+*/
+function decodeSlideFromFirestore(raw) {
+	return decodeFirestoreValue(raw);
+}
+/** Ước lượng dung lượng UTF-8 (byte) của payload trước khi ghi Firestore (giới hạn 1 MiB / doc). */
+function estimateFirestoreDocBytes(payload) {
+	try {
+		const str = JSON.stringify(payload);
+		if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(str).length;
+		return str.length * 2;
+	} catch {
+		return 0;
+	}
+}
+var TIMELINE_METRIC_REPLACEMENTS = {
+	"Mục 1.1 – 1.3": "Nền tảng & Quy mô",
+	"Mục 2.1 – 2.3": "Cơ cấu & Xu hướng",
+	"Mục 3.1 – 3.7": "6 Nhóm Chỉ tiêu",
+	"Mục 4.1 – 4.6": "Ngành & Cập nhật 2026",
+	"Mục 5.1 – 5.8": "Rủi ro & Hành động"
+};
+/**
+* Lược bỏ tiền tố đánh số tiểu mục dạng "3.1.", "4.1.1.", "3.1 & 3.2.", "5.3 – 5.5."
+* mà vẫn giữ nguyên tuyệt đối tên Bảng/Biểu đồ (VD: "Bảng 3.1") và toàn bộ số liệu tài chính.
+*/
+function stripSectionNumberPrefix(raw) {
+	if (!raw) return raw;
+	const trimmed = raw.trim();
+	if (TIMELINE_METRIC_REPLACEMENTS[trimmed]) return TIMELINE_METRIC_REPLACEMENTS[trimmed];
+	return raw.replace(/^\s*[1-5]\.\d+(?:\.\d+)?(?:\s*(?:&|–|-)\s*[1-5]\.\d+(?:\.\d+)?)?\.?\s+/u, "").replace(/([&·]\s*)[1-5]\.\d+(?:\.\d+)?\.\s+/gu, "$1").replace(/\bĐ đặc thù\b/g, "Đặc thù").trim();
+}
+function normalizeCloudSlideHeadings(slide) {
+	let changed = false;
+	const nextKicker = slide.kicker ? stripSectionNumberPrefix(slide.kicker) : slide.kicker;
+	if (nextKicker !== slide.kicker) changed = true;
+	let nextSectionMeta = slide.sectionMeta;
+	if (slide.sectionMeta?.topics?.length) {
+		const cleanedTopics = slide.sectionMeta.topics.map((t) => stripSectionNumberPrefix(t));
+		if (cleanedTopics.some((t, i) => t !== slide.sectionMeta.topics[i])) {
+			nextSectionMeta = {
+				...slide.sectionMeta,
+				topics: cleanedTopics
+			};
+			changed = true;
+		}
+	}
+	let nextTabs = slide.tabs;
+	if (slide.tabs?.length) {
+		const cleanedTabs = slide.tabs.map((tab) => {
+			const cleanedLabel = stripSectionNumberPrefix(tab.label);
+			const cleanedBullets = tab.bullets.map((b) => b.replace(/\bĐ đặc thù\b/g, "Đặc thù"));
+			if (!(cleanedLabel !== tab.label || cleanedBullets.some((b, i) => b !== tab.bullets[i]))) return tab;
+			changed = true;
+			return {
+				...tab,
+				label: cleanedLabel,
+				bullets: cleanedBullets
+			};
+		});
+		if (changed) nextTabs = cleanedTabs;
+	}
+	let nextTimeline = slide.timeline;
+	if (slide.timeline?.steps?.length) {
+		let stepsChanged = false;
+		const cleanedSteps = slide.timeline.steps.map((st) => {
+			if (!st.metric) return st;
+			const cleanedMetric = stripSectionNumberPrefix(st.metric);
+			if (cleanedMetric === st.metric) return st;
+			stepsChanged = true;
+			return {
+				...st,
+				metric: cleanedMetric
+			};
+		});
+		if (stepsChanged) {
+			nextTimeline = {
+				...slide.timeline,
+				steps: cleanedSteps
+			};
+			changed = true;
+		}
+	}
+	if (!changed) return slide;
+	return {
+		...slide,
+		kicker: nextKicker,
+		...nextSectionMeta ? { sectionMeta: nextSectionMeta } : {},
+		...nextTabs ? { tabs: nextTabs } : {},
+		...nextTimeline ? { timeline: nextTimeline } : {}
+	};
+}
+/**
+* Ghép danh sách slide từ Firestore subcollection với mảng slideOrder của deck metadata.
+*/
+function mergeCloudSlidesWithOrder(cloudSlidesById, slideOrder, fallbackSlides) {
+	if (Object.values(cloudSlidesById).length === 0 && (!slideOrder || slideOrder.length === 0)) return fallbackSlides;
+	const fallbackById = new Map(fallbackSlides.map((s) => [String(s.id), s]));
+	const orderedIds = slideOrder && slideOrder.length > 0 ? slideOrder : Object.keys(cloudSlidesById).sort((a, b) => Number(a) - Number(b));
+	const seen = /* @__PURE__ */ new Set();
+	const result = [];
+	for (const rawId of orderedIds) {
+		const id = String(rawId);
+		if (seen.has(id)) continue;
+		const matched = cloudSlidesById[id] ?? fallbackById.get(id);
+		if (matched) {
+			seen.add(id);
+			result.push(normalizeCloudSlideHeadings(matched));
+		}
+	}
+	for (const [id, slide] of Object.entries(cloudSlidesById)) if (!seen.has(id)) {
+		seen.add(id);
+		result.push(normalizeCloudSlideHeadings(slide));
+	}
+	return result.length > 0 ? result : fallbackSlides;
+}
+/**
+* Tạo liên kết chỉ xem (xóa query param nội bộ không cần thiết, giữ URL sạch).
+*/
+function buildViewOnlyShareUrl(currentHref) {
+	try {
+		const url = new URL(currentHref);
+		url.searchParams.delete("demoRole");
+		url.searchParams.delete("mode");
+		url.hash = "";
+		return url.toString();
+	} catch {
+		return currentHref;
+	}
+}
+function isPresenceFresh(lastActiveMs, nowMs = Date.now(), ttlMs = 12e4) {
+	if (!Number.isFinite(lastActiveMs) || lastActiveMs <= 0) return true;
+	return nowMs - lastActiveMs <= ttlMs;
+}
+/**
+* Giữ nguyên slide mà người xem đang đứng khi Admin/Editor chèn thêm hoặc đổi thứ tự slide khác.
+* Nếu slide hiện tại không còn tồn tại (đã bị xóa), tự kẹp an toàn về phạm vi danh sách mới.
+*/
+function resolvePreservedSlideIndex(prevSlides, nextSlides, currentIndex) {
+	if (nextSlides.length === 0) return 0;
+	const activeSlide = prevSlides[currentIndex];
+	if (activeSlide) {
+		const matchedIdx = nextSlides.findIndex((s) => s.id === activeSlide.id);
+		if (matchedIdx >= 0) return matchedIdx;
+	}
+	return Math.max(0, Math.min(currentIndex, nextSlides.length - 1));
 }
 // node_modules/@firebase/util/dist/postinstall.mjs
 /**
@@ -67172,312 +67491,6 @@ function logFirestoreError(error, operationType, path) {
 	console.error("Firestore Error: ", JSON.stringify(errInfo));
 	return errInfo;
 }
-var PROVISIONED_USER_DOMAIN = "fpt-deck.app";
-var COLLABORATOR_PALETTE = [
-	"#F37021",
-	"#0DB14B",
-	"#7C3AED",
-	"#E11D48",
-	"#0891B2",
-	"#D97706"
-];
-function pickCollaboratorColor(seed, role) {
-	if (role === "admin") return "#0066B3";
-	let hash = 0;
-	for (let i = 0; i < seed.length; i += 1) hash = hash * 31 + seed.charCodeAt(i) >>> 0;
-	return COLLABORATOR_PALETTE[hash % COLLABORATOR_PALETTE.length];
-}
-function describeEditingField(fieldKey) {
-	const key = (fieldKey ?? "").trim();
-	if (!key) return "";
-	if (key === "title") return "Đang sửa Tiêu đề slide";
-	if (key === "subtitle") return "Đang sửa Phụ đề";
-	if (key === "kicker") return "Đang sửa Nhãn đầu mục";
-	if (key.startsWith("kpi")) return "Đang sửa Chỉ số KPI";
-	if (key.startsWith("tab")) return "Đang sửa Nội dung Tab";
-	if (key.startsWith("quote")) return "Đang sửa Trích dẫn";
-	if (key.startsWith("timeline")) return "Đang sửa Mốc thời gian";
-	if (key.startsWith("compare") || key.startsWith("col")) return "Đang sửa Bảng so sánh";
-	if (key.startsWith("drag:")) return "Đang kéo vị trí khối";
-	if (key.startsWith("resize:")) return "Đang đổi kích thước khối";
-	if (key.startsWith("free:") || key.startsWith("block")) return "Đang sửa Khối nội dung";
-	if (key === "drawer:chart") return "Đang chỉnh Biểu đồ & Số liệu";
-	if (key === "drawer:table") return "Đang chỉnh Bảng dữ liệu";
-	if (key === "drawer:notes") return "Đang sửa Ghi chú diễn giả";
-	if (key.startsWith("drawer:")) return "Đang chỉnh Số liệu chi tiết";
-	if (key.startsWith("image:")) return "Đang thay Hình ảnh";
-	return "Đang chỉnh nội dung";
-}
-function shouldAcceptRemoteSlideUpdate(remoteUpdatedBy, localNormalizedEmail, localDirtyUntilMs, nowMs = Date.now()) {
-	const remoteEmail = remoteUpdatedBy ? normalizeEmail(remoteUpdatedBy) : "";
-	if (remoteEmail && localNormalizedEmail && remoteEmail !== localNormalizedEmail) return true;
-	if (!localNormalizedEmail) return true;
-	return nowMs >= localDirtyUntilMs;
-}
-function normalizeEmail(raw) {
-	return raw.trim().toLowerCase();
-}
-function isValidEmailAddress(raw) {
-	const normalized = normalizeEmail(raw);
-	if (normalized.length < 5 || normalized.length > 160) return false;
-	return /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(normalized);
-}
-/**
-* Chấp nhận cả tên đăng nhập ngắn (vd: nhom5_lan) lẫn email đầy đủ (vd: lan@gmail.com).
-* Tên đăng nhập ngắn tự quy đổi thành `<user>@fpt-deck.app` để xác thực an toàn qua Firebase Auth.
-*/
-function resolveLoginIdentifierToEmail(rawInput) {
-	const cleaned = rawInput.trim().toLowerCase();
-	if (!cleaned) return null;
-	if (cleaned.includes("@")) {
-		if (!isValidEmailAddress(cleaned)) return null;
-		const suffix = `@${PROVISIONED_USER_DOMAIN}`;
-		return {
-			email: cleaned,
-			username: cleaned.endsWith(suffix) ? cleaned.slice(0, -suffix.length) : cleaned
-		};
-	}
-	if (!/^[a-z0-9][a-z0-9._-]{1,38}[a-z0-9]$/.test(cleaned) && !/^[a-z0-9]{3,40}$/.test(cleaned)) return null;
-	const email = `${cleaned}@${PROVISIONED_USER_DOMAIN}`;
-	if (!isValidEmailAddress(email)) return null;
-	return {
-		email,
-		username: cleaned
-	};
-}
-function validateProvisionedPassword(password) {
-	if (password.length < 6) return {
-		ok: false,
-		message: "Mật khẩu phải có tối thiểu 6 ký tự."
-	};
-	if (password.length > 128) return {
-		ok: false,
-		message: "Mật khẩu không được vượt quá 128 ký tự."
-	};
-	return { ok: true };
-}
-function generateStrongPassword(length = 10) {
-	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#$%";
-	const targetLen = Math.max(8, Math.min(24, length));
-	const bytes = new Uint8Array(targetLen);
-	if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") crypto.getRandomValues(bytes);
-	else for (let i = 0; i < targetLen; i += 1) bytes[i] = (i * 37 + 19) % 256;
-	let out = "";
-	for (let i = 0; i < targetLen; i += 1) out += alphabet[bytes[i] % 61];
-	return out;
-}
-function isPasswordAuthProvider(user) {
-	if (!user?.providerData || user.providerData.length === 0) return false;
-	return user.providerData.some((p) => p.providerId === "password");
-}
-/**
-* Xác định vai trò 3 cấp (Firebase Email & Password Authentication):
-* - Admin cố định: nhgb2605@gmail.com đăng nhập qua Email/Mật khẩu Firebase Auth
-* - Editor: đăng nhập qua Email/Mật khẩu Firebase Auth và có mặt trong collection allowed_editors/{email}
-* - Viewer / Guest: chưa đăng nhập hoặc không có quyền trong allowed_editors
-*/
-function resolveUserRole(user, isInAllowedEditors) {
-	if (!user || !user.email) return "viewer";
-	const email = normalizeEmail(user.email);
-	if (!isPasswordAuthProvider(user) && user.emailVerified !== true) return "viewer";
-	if (email === "nhgb2605@gmail.com") return "admin";
-	if (isInAllowedEditors) return "editor";
-	return "viewer";
-}
-function canUserEdit(role) {
-	return role === "admin" || role === "editor";
-}
-function canManageEditors(role) {
-	return role === "admin";
-}
-/**
-* Loại bỏ đệ quy mọi thuộc tính undefined để tương thích tuyệt đối với Firestore native Map/List.
-*/
-function stripUndefinedDeep(value) {
-	if (value === null || typeof value !== "object") return value;
-	if (Array.isArray(value)) return value.filter((item) => item !== void 0).map((item) => stripUndefinedDeep(item));
-	const out = {};
-	for (const [key, val] of Object.entries(value)) if (val !== void 0) out[key] = stripUndefinedDeep(val);
-	return out;
-}
-var NESTED_ARRAY_MARKER = "__fsNestedArray";
-function sanitizeAndEncodeValue(value, insideArray) {
-	if (value === null || value === void 0) return null;
-	if (typeof value === "number") return Number.isFinite(value) ? value : 0;
-	if (typeof value === "string" || typeof value === "boolean") return value;
-	if (Array.isArray(value)) {
-		const encodedItems = value.filter((item) => item !== void 0).map((item) => sanitizeAndEncodeValue(item, true));
-		if (insideArray) return {
-			[NESTED_ARRAY_MARKER]: true,
-			items: encodedItems
-		};
-		return encodedItems;
-	}
-	if (typeof value === "object") {
-		const out = {};
-		for (const [key, val] of Object.entries(value)) if (val !== void 0) out[key] = sanitizeAndEncodeValue(val, false);
-		return out;
-	}
-	return String(value);
-}
-function decodeFirestoreValue(value) {
-	if (value === null || typeof value !== "object") return value;
-	if (Array.isArray(value)) return value.map((item) => decodeFirestoreValue(item));
-	const rec = value;
-	if (rec[NESTED_ARRAY_MARKER] === true && Array.isArray(rec.items)) return rec.items.map((item) => decodeFirestoreValue(item));
-	const out = {};
-	for (const [key, val] of Object.entries(rec)) out[key] = decodeFirestoreValue(val);
-	return out;
-}
-/**
-* Chuẩn hóa SlideData trước khi ghi lên Firestore:
-* - Bọc mảng lồng nhau (rows: string[][] trong Bảng & Ma trận) thành Map hợp lệ cho Firestore
-* - Loại bỏ undefined, chuẩn hóa NaN/Infinity thành 0
-* - Đảm bảo title <= 500 ký tự và layout hợp lệ theo firestore.rules
-*/
-function encodeSlideForFirestore(slide) {
-	return sanitizeAndEncodeValue({
-		...slide,
-		title: typeof slide.title === "string" ? slide.title.slice(0, 500) : "",
-		layout: (typeof slide.layout === "string" && slide.layout.trim() ? slide.layout.trim() : "blank").slice(0, 40)
-	}, false);
-}
-/**
-* Giải mã SlideData từ Firestore về đúng cấu trúc gốc (khôi phục string[][] cho Bảng & Ma trận).
-* Tương thích 100% với các document cũ chưa bọc __fsNestedArray.
-*/
-function decodeSlideFromFirestore(raw) {
-	return decodeFirestoreValue(raw);
-}
-/** Ước lượng dung lượng UTF-8 (byte) của payload trước khi ghi Firestore (giới hạn 1 MiB / doc). */
-function estimateFirestoreDocBytes(payload) {
-	try {
-		const str = JSON.stringify(payload);
-		if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(str).length;
-		return str.length * 2;
-	} catch {
-		return 0;
-	}
-}
-var TIMELINE_METRIC_REPLACEMENTS = {
-	"Mục 1.1 – 1.3": "Nền tảng & Quy mô",
-	"Mục 2.1 – 2.3": "Cơ cấu & Xu hướng",
-	"Mục 3.1 – 3.7": "6 Nhóm Chỉ tiêu",
-	"Mục 4.1 – 4.6": "Ngành & Cập nhật 2026",
-	"Mục 5.1 – 5.8": "Rủi ro & Hành động"
-};
-/**
-* Lược bỏ tiền tố đánh số tiểu mục dạng "3.1.", "4.1.1.", "3.1 & 3.2.", "5.3 – 5.5."
-* mà vẫn giữ nguyên tuyệt đối tên Bảng/Biểu đồ (VD: "Bảng 3.1") và toàn bộ số liệu tài chính.
-*/
-function stripSectionNumberPrefix(raw) {
-	if (!raw) return raw;
-	const trimmed = raw.trim();
-	if (TIMELINE_METRIC_REPLACEMENTS[trimmed]) return TIMELINE_METRIC_REPLACEMENTS[trimmed];
-	return raw.replace(/^\s*[1-5]\.\d+(?:\.\d+)?(?:\s*(?:&|–|-)\s*[1-5]\.\d+(?:\.\d+)?)?\.?\s+/u, "").replace(/([&·]\s*)[1-5]\.\d+(?:\.\d+)?\.\s+/gu, "$1").replace(/\bĐ đặc thù\b/g, "Đặc thù").trim();
-}
-function normalizeCloudSlideHeadings(slide) {
-	let changed = false;
-	const nextKicker = slide.kicker ? stripSectionNumberPrefix(slide.kicker) : slide.kicker;
-	if (nextKicker !== slide.kicker) changed = true;
-	let nextSectionMeta = slide.sectionMeta;
-	if (slide.sectionMeta?.topics?.length) {
-		const cleanedTopics = slide.sectionMeta.topics.map((t) => stripSectionNumberPrefix(t));
-		if (cleanedTopics.some((t, i) => t !== slide.sectionMeta.topics[i])) {
-			nextSectionMeta = {
-				...slide.sectionMeta,
-				topics: cleanedTopics
-			};
-			changed = true;
-		}
-	}
-	let nextTabs = slide.tabs;
-	if (slide.tabs?.length) {
-		const cleanedTabs = slide.tabs.map((tab) => {
-			const cleanedLabel = stripSectionNumberPrefix(tab.label);
-			const cleanedBullets = tab.bullets.map((b) => b.replace(/\bĐ đặc thù\b/g, "Đặc thù"));
-			if (!(cleanedLabel !== tab.label || cleanedBullets.some((b, i) => b !== tab.bullets[i]))) return tab;
-			changed = true;
-			return {
-				...tab,
-				label: cleanedLabel,
-				bullets: cleanedBullets
-			};
-		});
-		if (changed) nextTabs = cleanedTabs;
-	}
-	let nextTimeline = slide.timeline;
-	if (slide.timeline?.steps?.length) {
-		let stepsChanged = false;
-		const cleanedSteps = slide.timeline.steps.map((st) => {
-			if (!st.metric) return st;
-			const cleanedMetric = stripSectionNumberPrefix(st.metric);
-			if (cleanedMetric === st.metric) return st;
-			stepsChanged = true;
-			return {
-				...st,
-				metric: cleanedMetric
-			};
-		});
-		if (stepsChanged) {
-			nextTimeline = {
-				...slide.timeline,
-				steps: cleanedSteps
-			};
-			changed = true;
-		}
-	}
-	if (!changed) return slide;
-	return {
-		...slide,
-		kicker: nextKicker,
-		...nextSectionMeta ? { sectionMeta: nextSectionMeta } : {},
-		...nextTabs ? { tabs: nextTabs } : {},
-		...nextTimeline ? { timeline: nextTimeline } : {}
-	};
-}
-/**
-* Ghép danh sách slide từ Firestore subcollection với mảng slideOrder của deck metadata.
-*/
-function mergeCloudSlidesWithOrder(cloudSlidesById, slideOrder, fallbackSlides) {
-	if (Object.values(cloudSlidesById).length === 0 && (!slideOrder || slideOrder.length === 0)) return fallbackSlides;
-	const fallbackById = new Map(fallbackSlides.map((s) => [String(s.id), s]));
-	const orderedIds = slideOrder && slideOrder.length > 0 ? slideOrder : Object.keys(cloudSlidesById).sort((a, b) => Number(a) - Number(b));
-	const seen = /* @__PURE__ */ new Set();
-	const result = [];
-	for (const rawId of orderedIds) {
-		const id = String(rawId);
-		if (seen.has(id)) continue;
-		const matched = cloudSlidesById[id] ?? fallbackById.get(id);
-		if (matched) {
-			seen.add(id);
-			result.push(normalizeCloudSlideHeadings(matched));
-		}
-	}
-	for (const [id, slide] of Object.entries(cloudSlidesById)) if (!seen.has(id)) {
-		seen.add(id);
-		result.push(normalizeCloudSlideHeadings(slide));
-	}
-	return result.length > 0 ? result : fallbackSlides;
-}
-/**
-* Tạo liên kết chỉ xem (xóa query param nội bộ không cần thiết, giữ URL sạch).
-*/
-function buildViewOnlyShareUrl(currentHref) {
-	try {
-		const url = new URL(currentHref);
-		url.searchParams.delete("demoRole");
-		url.searchParams.delete("mode");
-		url.hash = "";
-		return url.toString();
-	} catch {
-		return currentHref;
-	}
-}
-function isPresenceFresh(lastActiveMs, nowMs = Date.now(), ttlMs = 12e4) {
-	if (!Number.isFinite(lastActiveMs) || lastActiveMs <= 0) return true;
-	return nowMs - lastActiveMs <= ttlMs;
-}
 // src/firebase/useCollaborativeDeck.ts
 var SLIDE_DEBOUNCE_MS = 350;
 var PRESENCE_HEARTBEAT_MS = 25e3;
@@ -67518,6 +67531,7 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 	const [syncState, setSyncState] = (0, import_react.useState)(isFirebaseConfigured ? "idle" : "offline");
 	const [syncErrorDetail, setSyncErrorDetail] = (0, import_react.useState)(null);
 	const [isSeedingCloud, setIsSeedingCloud] = (0, import_react.useState)(false);
+	const [isRealtimeConnected, setIsRealtimeConnected] = (0, import_react.useState)(false);
 	const [presenceList, setPresenceList] = (0, import_react.useState)([]);
 	const cloudMetaRef = (0, import_react.useRef)({
 		slideOrder: null,
@@ -67536,6 +67550,9 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 	const deckDirtyUntilRef = (0, import_react.useRef)(0);
 	const lastFailedActionRef = (0, import_react.useRef)(null);
 	const normalizedUserEmailRef = (0, import_react.useRef)(null);
+	const canEditRef = (0, import_react.useRef)(false);
+	const currentSlideIdRef = (0, import_react.useRef)(currentSlideId);
+	currentSlideIdRef.current = currentSlideId;
 	const presenceListRef = (0, import_react.useRef)([]);
 	const activeFieldRef = (0, import_react.useRef)("");
 	const activeLabelRef = (0, import_react.useRef)("");
@@ -67626,6 +67643,7 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 		isEmailAllowed
 	]);
 	const canEdit = canUserEdit(role);
+	canEditRef.current = canEdit;
 	const isAdmin = canManageEditors(role);
 	const userProfile = (0, import_react.useMemo)(() => {
 		if (isLocalDemoMode) {
@@ -67662,6 +67680,7 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 		if (isLocalDemoMode || !db) return;
 		const unsub = onSnapshot(Ye(db, "presentations", DECK_ID), (snap) => {
 			setDeckDocChecked(true);
+			setIsRealtimeConnected(true);
 			if (!snap.exists()) {
 				cloudMetaRef.current.exists = false;
 				setIsCloudSeeded(false);
@@ -67676,16 +67695,25 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 				setIsCloudSeeded(true);
 				return;
 			}
+			const prevMeta = cloudMetaRef.current;
+			const nextSlideOrder = Array.isArray(raw.slideOrder) ? raw.slideOrder.map(String) : null;
+			const nextLogoUrl = typeof raw.logoUrl === "string" && raw.logoUrl.length > 0 ? raw.logoUrl : null;
+			const nextCustomImages = raw.customImages && typeof raw.customImages === "object" ? raw.customImages : {};
+			const metaChanged = prevMeta.exists && (JSON.stringify(prevMeta.slideOrder) !== JSON.stringify(nextSlideOrder) || prevMeta.logoUrl !== nextLogoUrl || JSON.stringify(prevMeta.customImages) !== JSON.stringify(nextCustomImages));
 			cloudMetaRef.current = {
 				exists: true,
-				slideOrder: Array.isArray(raw.slideOrder) ? raw.slideOrder.map(String) : null,
-				logoUrl: typeof raw.logoUrl === "string" && raw.logoUrl.length > 0 ? raw.logoUrl : null,
-				customImages: raw.customImages && typeof raw.customImages === "object" ? raw.customImages : {}
+				slideOrder: nextSlideOrder,
+				logoUrl: nextLogoUrl,
+				customImages: nextCustomImages
 			};
 			setIsCloudSeeded(true);
-			if (slidesInitialLoadedRef.current) applyMergedCloudState();
+			if (slidesInitialLoadedRef.current) {
+				applyMergedCloudState();
+				if (metaChanged && !canEditRef.current && !snap.metadata.fromCache) onStatusFlashRef.current("Bài trình chiếu vừa được cập nhật trực tiếp");
+			}
 		}, (err) => {
 			setDeckDocChecked(true);
+			setIsRealtimeConnected(false);
 			logFirestoreError(err, OperationType.GET, `presentations/${DECK_ID}`);
 		});
 		return () => unsub();
@@ -67740,22 +67768,39 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 				}
 			});
 			for (const pendingSid of [...pendingSlideTimersRef.current.keys(), ...inFlightSlideWritesRef.current.values()]) if (!nextMap[pendingSid] && cloudSlidesMapRef.current[pendingSid]) nextMap[pendingSid] = cloudSlidesMapRef.current[pendingSid];
-			if (slidesInitialLoadedRef.current) {
-				for (const change of snap.docChanges()) if (change.type === "added" || change.type === "modified") {
-					const payload = change.doc.data();
-					const remoteBy = typeof payload?.updatedBy === "string" ? normalizeEmail(payload.updatedBy) : "";
-					if (remoteBy && myEmail && remoteBy !== myEmail) {
-						const sid = String(payload.slideId ?? change.doc.id);
-						const actorName = presenceListRef.current.find((p) => normalizeEmail(p.email) === remoteBy)?.displayName || remoteBy.split("@")[0];
-						onStatusFlashRef.current(`${actorName} vừa đồng bộ Slide ${sid}`);
-						break;
+			setIsRealtimeConnected(true);
+			if (slidesInitialLoadedRef.current && !snap.metadata.fromCache) {
+				const docChanges = snap.docChanges();
+				if (canEditRef.current) {
+					for (const change of docChanges) if (change.type === "added" || change.type === "modified") {
+						const payload = change.doc.data();
+						const remoteBy = typeof payload?.updatedBy === "string" ? normalizeEmail(payload.updatedBy) : "";
+						if (remoteBy && myEmail && remoteBy !== myEmail) {
+							const sid = String(payload.slideId ?? change.doc.id);
+							const actorName = presenceListRef.current.find((p) => normalizeEmail(p.email) === remoteBy)?.displayName || remoteBy.split("@")[0];
+							onStatusFlashRef.current(`${actorName} vừa đồng bộ Slide ${sid}`);
+							break;
+						}
 					}
+				} else if (docChanges.length > 0) {
+					const activeSid = String(currentSlideIdRef.current);
+					const activeSlideUpdated = docChanges.some((change) => {
+						if (change.type !== "added" && change.type !== "modified") return false;
+						const payload = change.doc.data();
+						return String(payload?.slideId ?? change.doc.id) === activeSid;
+					});
+					const hasAddOrMod = docChanges.some((c) => c.type === "added" || c.type === "modified");
+					const hasRemoval = docChanges.some((c) => c.type === "removed");
+					if (activeSlideUpdated) onStatusFlashRef.current("Slide đang xem vừa được cập nhật trực tiếp");
+					else if (hasAddOrMod) onStatusFlashRef.current("Slide vừa được cập nhật trực tiếp");
+					else if (hasRemoval) onStatusFlashRef.current("Danh sách slide vừa được cập nhật trực tiếp");
 				}
 			}
 			slidesInitialLoadedRef.current = true;
 			cloudSlidesMapRef.current = nextMap;
 			if (Object.keys(nextMap).length > 0 || cloudMetaRef.current.exists) applyMergedCloudState();
 		}, (err) => {
+			setIsRealtimeConnected(false);
 			logFirestoreError(err, OperationType.LIST, `presentations/${DECK_ID}/slides`);
 		});
 		return () => unsub();
@@ -68639,6 +68684,7 @@ function useCollaborativeDeck({ defaultSlides, currentSlideId, isEditMode, onClo
 		isAdmin,
 		isCloudSeeded,
 		isSeedingCloud,
+		isRealtimeConnected,
 		syncState,
 		syncErrorDetail,
 		allowedEditors,
@@ -71710,9 +71756,12 @@ var EditableImageFrame = ({ imageKey, customUrl, caption, fit = "cover", compact
 	const [menuOpen, setMenuOpen] = (0, import_react.useState)(false);
 	const [urlDraft, setUrlDraft] = (0, import_react.useState)("");
 	const [localFit, setLocalFit] = (0, import_react.useState)(fit);
-	const effectiveFit = onChangeFit ? fit : localFit;
+	const effectiveFit = !canEditImage || onChangeFit ? fit : localFit;
 	const defaultAsset = DEFAULT_IMAGE_ASSETS[imageKey] ?? DEFAULT_IMAGE_ASSETS.campus;
 	const resolvedSrc = customUrl || defaultAsset.src;
+	(0, import_react.useEffect)(() => {
+		setImgFailed(false);
+	}, [resolvedSrc]);
 	const handleFileChange = async (e) => {
 		const file = e.target.files?.[0];
 		if (!file || !canEditImage) return;
@@ -71784,7 +71833,6 @@ var EditableImageFrame = ({ imageKey, customUrl, caption, fit = "cover", compact
 						src: resolvedSrc,
 						alt: defaultAsset.alt,
 						draggable: false,
-						crossOrigin: "anonymous",
 						referrerPolicy: "no-referrer",
 						onError: () => setImgFailed(true),
 						className: `absolute inset-0 w-full h-full pointer-events-none select-none ${effectiveFit === "contain" ? "object-contain bg-slate-50 p-1.5" : "object-cover"}`
@@ -72383,6 +72431,7 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activ
 	}, [isEditMode, slide.id]);
 	if (blocks.length === 0) return null;
 	const updateBlock = (nextBlock) => {
+		if (!canEdit || !onUpdateSlide) return;
 		const nextBlocks = blocks.map((b) => b.id === nextBlock.id ? nextBlock : b);
 		onUpdateSlide({
 			...slide,
@@ -72390,6 +72439,7 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activ
 		});
 	};
 	const removeBlock = (id) => {
+		if (!canEdit || !onUpdateSlide) return;
 		if (editingChartId === id) setEditingChartId(null);
 		const nextBlocks = blocks.filter((b) => b.id !== id);
 		onUpdateSlide({
@@ -72402,6 +72452,22 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activ
 			...block,
 			tableData
 		});
+	};
+	const scheduleDebouncedCommit = (timerKey, commitFn) => {
+		const prev = textTimersRef.current.get(timerKey);
+		if (prev !== void 0) window.clearTimeout(prev);
+		const tId = window.setTimeout(() => {
+			textTimersRef.current.delete(timerKey);
+			commitFn();
+		}, 320);
+		textTimersRef.current.set(timerKey, tId);
+	};
+	const clearDebouncedCommit = (timerKey) => {
+		const prev = textTimersRef.current.get(timerKey);
+		if (prev !== void 0) {
+			window.clearTimeout(prev);
+			textTimersRef.current.delete(timerKey);
+		}
 	};
 	const startDrag = (block, e) => {
 		if (!isEditMode || isLocked) return;
@@ -72593,31 +72659,23 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activ
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "flex-1 min-h-0 p-3 overflow-auto flex flex-col",
 						children: [
-							block.kind === "text" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								contentEditable: isEditMode,
+							block.kind === "text" && (isEditMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								contentEditable: true,
 								suppressContentEditableWarning: true,
 								spellCheck: false,
 								onFocus: () => onReportActivity?.(`free:${block.id}`, "Đang gõ ô văn bản tự do"),
 								onInput: (e) => {
 									const txt = (e.currentTarget.textContent ?? "").trim();
 									if (!txt) return;
-									const prev = textTimersRef.current.get(block.id);
-									if (prev !== void 0) window.clearTimeout(prev);
-									const tId = window.setTimeout(() => {
-										textTimersRef.current.delete(block.id);
+									scheduleDebouncedCommit(`text:${block.id}`, () => {
 										if (txt !== block.text) updateBlock({
 											...block,
 											text: txt
 										});
-									}, 320);
-									textTimersRef.current.set(block.id, tId);
+									});
 								},
 								onBlur: (e) => {
-									const prev = textTimersRef.current.get(block.id);
-									if (prev !== void 0) {
-										window.clearTimeout(prev);
-										textTimersRef.current.delete(block.id);
-									}
+									clearDebouncedCommit(`text:${block.id}`);
 									const txt = (e.currentTarget.textContent ?? "").trim();
 									if (txt && txt !== block.text) updateBlock({
 										...block,
@@ -72630,9 +72688,17 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activ
 									fontWeight: block.textStyle?.bold ? 700 : 500,
 									textAlign: block.textStyle?.align ?? "left"
 								},
-								className: `w-full h-full text-base leading-relaxed outline-none ${isEditMode ? "cursor-text" : ""}`,
+								className: "w-full h-full text-base leading-relaxed outline-none cursor-text",
 								children: block.text
-							}),
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								style: {
+									color: block.textStyle?.color ?? "#061B3A",
+									fontWeight: block.textStyle?.bold ? 700 : 500,
+									textAlign: block.textStyle?.align ?? "left"
+								},
+								className: "w-full h-full text-base leading-relaxed whitespace-pre-wrap",
+								children: block.text
+							})),
 							block.kind === "image" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EditableImageFrame, {
 								imageKey: block.imageKey ?? "boardroom",
 								customUrl: block.customImageUrl !== void 0 ? block.customImageUrl : block.imageKey ? customImages[block.imageKey] : void 0,
@@ -72662,12 +72728,22 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activ
 							}),
 							block.kind === "table" && block.tableData && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex-1 min-h-0 flex flex-col gap-2",
-								children: [(block.tableData.title || isEditMode) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									contentEditable: isEditMode,
+								children: [(block.tableData.title || isEditMode) && (isEditMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									contentEditable: true,
 									suppressContentEditableWarning: true,
 									spellCheck: false,
 									onFocus: () => onReportActivity?.(`free:${block.id}`, "Đang sửa tiêu đề bảng"),
+									onInput: (e) => {
+										const title = (e.currentTarget.textContent ?? "").trim();
+										scheduleDebouncedCommit(`tbl-title:${block.id}`, () => {
+											if (title !== (block.tableData?.title ?? "")) updateTableData(block, {
+												...block.tableData,
+												title
+											});
+										});
+									},
 									onBlur: (e) => {
+										clearDebouncedCommit(`tbl-title:${block.id}`);
 										const title = (e.currentTarget.textContent ?? "").trim();
 										if (title !== (block.tableData?.title ?? "")) updateTableData(block, {
 											...block.tableData,
@@ -72675,9 +72751,12 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activ
 										});
 										onReportActivity?.(null);
 									},
-									className: "font-display font-bold text-sm text-[#061B3A] outline-none px-1",
+									className: "font-display font-bold text-sm text-[#061B3A] outline-none px-1 cursor-text",
 									children: block.tableData.title || "Tiêu đề bảng"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "font-display font-bold text-sm text-[#061B3A] px-1",
+									children: block.tableData.title
+								})), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									className: "flex-1 min-h-0 overflow-auto rounded-xl border border-[#0066B3]/25",
 									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", {
 										className: "w-full border-collapse text-xs",
@@ -72685,12 +72764,25 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activ
 											className: "bg-[#061B3A] text-white",
 											children: block.tableData.headers.map((header, colIdx) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
 												className: "px-2.5 py-2 text-left font-bold border-r border-white/15 last:border-r-0 whitespace-nowrap",
-												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													contentEditable: isEditMode,
+												children: isEditMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													contentEditable: true,
 													suppressContentEditableWarning: true,
 													spellCheck: false,
 													onFocus: () => onReportActivity?.(`free:${block.id}`, "Đang sửa tiêu đề cột bảng"),
+													onInput: (e) => {
+														const nextVal = (e.currentTarget.textContent ?? "").trim();
+														scheduleDebouncedCommit(`tbl-h:${block.id}:${colIdx}`, () => {
+															if (nextVal !== header) {
+																const headers = block.tableData.headers.map((h, i) => i === colIdx ? nextVal : h);
+																updateTableData(block, {
+																	...block.tableData,
+																	headers
+																});
+															}
+														});
+													},
 													onBlur: (e) => {
+														clearDebouncedCommit(`tbl-h:${block.id}:${colIdx}`);
 														const nextVal = (e.currentTarget.textContent ?? "").trim();
 														if (nextVal !== header) {
 															const headers = block.tableData.headers.map((h, i) => i === colIdx ? nextVal : h);
@@ -72701,7 +72793,10 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activ
 														}
 														onReportActivity?.(null);
 													},
-													className: "outline-none min-w-[28px]",
+													className: "outline-none min-w-[28px] cursor-text",
+													children: header
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "min-w-[28px]",
 													children: header
 												})
 											}, `th-${colIdx}`))
@@ -72711,31 +72806,41 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activ
 												className: rowIdx % 2 === 0 ? "bg-white" : "bg-[#F4F6F9]/80",
 												children: block.tableData.headers.map((_, colIdx) => {
 													const cellVal = row[colIdx] ?? "";
+													const commitCell = (nextVal) => {
+														if (nextVal === cellVal) return;
+														const nextRows = block.tableData.rows.map((r, rI) => {
+															if (rI !== rowIdx) return r;
+															const padded = [...r];
+															while (padded.length < block.tableData.headers.length) padded.push("");
+															padded[colIdx] = nextVal;
+															return padded;
+														});
+														updateTableData(block, {
+															...block.tableData,
+															rows: nextRows
+														});
+													};
 													return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
 														className: `px-2.5 py-1.5 border-r border-slate-200/75 last:border-r-0 align-top text-slate-800 ${colIdx === 0 ? "font-mono font-semibold text-[#061B3A] w-10" : ""} ${colIdx === 2 ? "font-mono tabular-nums" : ""}`,
-														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-															contentEditable: isEditMode,
+														children: isEditMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															contentEditable: true,
 															suppressContentEditableWarning: true,
 															spellCheck: false,
 															onFocus: () => onReportActivity?.(`free:${block.id}`, "Đang nhập dữ liệu bảng"),
-															onBlur: (e) => {
+															onInput: (e) => {
 																const nextVal = (e.currentTarget.textContent ?? "").trim();
-																if (nextVal !== cellVal) {
-																	const nextRows = block.tableData.rows.map((r, rI) => {
-																		if (rI !== rowIdx) return r;
-																		const padded = [...r];
-																		while (padded.length < block.tableData.headers.length) padded.push("");
-																		padded[colIdx] = nextVal;
-																		return padded;
-																	});
-																	updateTableData(block, {
-																		...block.tableData,
-																		rows: nextRows
-																	});
-																}
+																scheduleDebouncedCommit(`tbl-c:${block.id}:${rowIdx}:${colIdx}`, () => commitCell(nextVal));
+															},
+															onBlur: (e) => {
+																clearDebouncedCommit(`tbl-c:${block.id}:${rowIdx}:${colIdx}`);
+																const nextVal = (e.currentTarget.textContent ?? "").trim();
+																commitCell(nextVal);
 																onReportActivity?.(null);
 															},
-															className: `outline-none min-h-[18px] leading-snug ${isEditMode ? "cursor-text focus:bg-blue-50/70 rounded px-0.5" : ""}`,
+															className: "outline-none min-h-[18px] leading-snug cursor-text focus:bg-blue-50/70 rounded px-0.5",
+															children: cellVal
+														}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "min-h-[18px] leading-snug",
 															children: cellVal
 														})
 													}, `td-${rowIdx}-${colIdx}`);
@@ -72932,27 +73037,40 @@ var FreeformBlocksLayer = ({ slide, isEditMode, isLocked, canEdit = false, activ
 										size: Math.max(32, Math.min(72, Math.round(Math.min(block.width, block.height) * .4))),
 										animated: block.iconAnimated ?? true
 									})
-								}), (block.iconLabel || isEditMode) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									contentEditable: isEditMode,
+								}), (block.iconLabel || isEditMode) && (isEditMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									contentEditable: true,
 									suppressContentEditableWarning: true,
 									spellCheck: false,
+									onInput: (e) => {
+										const txt = (e.currentTarget.textContent ?? "").trim();
+										scheduleDebouncedCommit(`icon:${block.id}`, () => {
+											if (txt !== (block.iconLabel ?? "")) updateBlock({
+												...block,
+												iconLabel: txt
+											});
+										});
+									},
 									onBlur: (e) => {
+										clearDebouncedCommit(`icon:${block.id}`);
 										const txt = (e.currentTarget.textContent ?? "").trim();
 										if (txt !== (block.iconLabel ?? "")) updateBlock({
 											...block,
 											iconLabel: txt
 										});
 									},
-									className: "text-xs font-bold text-[#061B3A] leading-tight outline-none px-1",
+									className: "text-xs font-bold text-[#061B3A] leading-tight outline-none px-1 cursor-text",
 									children: block.iconLabel || "Nhãn Icon"
-								})]
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "text-xs font-bold text-[#061B3A] leading-tight px-1",
+									children: block.iconLabel
+								}))]
 							}),
 							block.kind === "gif" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex-1 min-h-0 flex flex-col items-center justify-center gap-1.5",
 								children: [block.gifUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
 									src: block.gifUrl,
 									alt: block.imageCaption || "GIF minh họa FPT",
-									crossOrigin: "anonymous",
+									referrerPolicy: "no-referrer",
 									draggable: false,
 									onContextMenu: (e) => {
 										if (!canEdit) e.preventDefault();
@@ -76022,7 +76140,7 @@ var SlideRenderer = ({ slide, slideIndex, totalSlides, direction, transitionMode
 					className: `relative flex-1 min-h-0 overflow-y-auto ${isCover ? "" : "px-8 lg:px-10 py-3.5 lg:py-4"}`,
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "relative h-full max-w-[1340px] mx-auto",
-						children: [renderBody(), onUpdateSlide && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FreeformBlocksLayer, {
+						children: [renderBody(), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FreeformBlocksLayer, {
 							slide,
 							isEditMode: effectiveEditMode,
 							isLocked: !canEdit || isLocked || Boolean(slide.positionsLocked),
@@ -76099,7 +76217,7 @@ var FPT_TEXT_COLORS = [
 		hex: "#475569"
 	}
 ];
-var EditorWorkspaceBars = ({ slide, slides, slideIndex, totalSlides, role, canEdit, isAdmin, userProfile, isSigningIn, authError, syncState, syncErrorDetail, onRetrySync, isLocalDemoMode, demoRole, presenceList, otherPeers, isEditMode, isEditorDrawerOpen, hasCustomLogo, customLogoUrl, activeStyleKey, statusMessage, onSetEditMode, onToggleEditorDrawer, onToggleExport, onSignIn, onSignOut, onOpenShareModal, onChangeDemoRole, onJumpToSlideId, onUploadLogo, onResetLogo, canUndo, canRedo, onUndo, onRedo, onAddBlankSlide, onInsertBlock, onInsertTable, onInsertChartPreset, onRestoreHiddenElements, onOpenIconGifPicker, onSwitchLayout, onAutoBalanceSlide, onUpdateSlide, onExportProjectJson, onImportProjectJson, onResetAllProject }) => {
+var EditorWorkspaceBars = ({ slide, slides, slideIndex, totalSlides, role, canEdit, isAdmin, userProfile, isSigningIn, authError, syncState, syncErrorDetail, isRealtimeConnected = false, onRetrySync, isLocalDemoMode, demoRole, presenceList, otherPeers, isEditMode, isEditorDrawerOpen, hasCustomLogo, customLogoUrl, activeStyleKey, statusMessage, onSetEditMode, onToggleEditorDrawer, onToggleExport, onSignIn, onSignOut, onOpenShareModal, onChangeDemoRole, onJumpToSlideId, onUploadLogo, onResetLogo, canUndo, canRedo, onUndo, onRedo, onAddBlankSlide, onInsertBlock, onInsertTable, onInsertChartPreset, onRestoreHiddenElements, onOpenIconGifPicker, onSwitchLayout, onAutoBalanceSlide, onUpdateSlide, onExportProjectJson, onImportProjectJson, onResetAllProject }) => {
 	const [layoutMenuOpen, setLayoutMenuOpen] = (0, import_react.useState)(false);
 	const [boxStyleMenuOpen, setBoxStyleMenuOpen] = (0, import_react.useState)(false);
 	const [tableMenuOpen, setTableMenuOpen] = (0, import_react.useState)(false);
@@ -76260,8 +76378,13 @@ var EditorWorkspaceBars = ({ slide, slides, slideIndex, totalSlides, role, canEd
 							}),
 							statusMessage ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 								"data-testid": "workspace-status",
-								className: "hidden md:inline-flex items-center gap-1 text-[11px] font-semibold text-[#0DB14B] whitespace-nowrap",
+								className: "hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-[#0DB14B] whitespace-nowrap",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" }), statusMessage]
+							}) : !canEdit && !isLocalDemoMode && isRealtimeConnected ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								"data-testid": "viewer-live-sync-indicator",
+								title: "Tự động cập nhật thời gian thực ngay khi bài trình chiếu được chỉnh sửa",
+								className: "hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0DB14B] whitespace-nowrap",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-[#0DB14B] animate-pulse" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Trực tiếp" })]
 							}) : canEdit && !isLocalDemoMode && syncState === "syncing" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 								className: "hidden lg:inline-flex items-center gap-1 text-[11px] font-medium text-[#0066B3] whitespace-nowrap",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-3 h-3 animate-spin" }), "Đang đồng bộ..."]
@@ -98964,7 +99087,7 @@ function le() {
 	}, t.allowFsRead = void 0, t.loadImageFile = t.loadFile;
 }(E.API), function(e) {
 	function r() {
-		return (i.html2canvas ? Promise.resolve(i.html2canvas) : __vitePreload(() => import("./html2canvas-BioDTRSj.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url)).catch(function(t) {
+		return (i.html2canvas ? Promise.resolve(i.html2canvas) : __vitePreload(() => import("./html2canvas-t-i4nklG.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [], import.meta.url)).catch(function(t) {
 			return Promise.reject(/* @__PURE__ */ new Error("Could not load html2canvas: " + t));
 		}).then(function(t) {
 			return t.default ? t.default : t;
@@ -100131,7 +100254,7 @@ function le() {
 		ignoreAnimation: !0,
 		ignoreDimensions: !0
 	}, d = this;
-	return (i.canvg ? Promise.resolve(i.canvg) : __vitePreload(() => import("./index.es-C7UphS8x.js"), [], import.meta.url)).catch(function(t) {
+	return (i.canvg ? Promise.resolve(i.canvg) : __vitePreload(() => import("./index.es-41hlUMua.js"), [], import.meta.url)).catch(function(t) {
 		return Promise.reject(/* @__PURE__ */ new Error("Could not load canvg: " + t));
 	}).then(function(t) {
 		return t.default ? t.default : t;
@@ -104701,12 +104824,15 @@ function App() {
 	}, []);
 	const currentSlide = slides[currentIndex] ?? slides[0];
 	const handleCloudStateApplied = (0, import_react.useCallback)((payload) => {
+		const preservedIdx = resolvePreservedSlideIndex(slidesRef.current, payload.slides, currentIndexRef.current);
 		slidesRef.current = payload.slides;
 		logoRef.current = payload.customLogoUrl;
 		imagesRef.current = payload.customImages;
+		currentIndexRef.current = preservedIdx;
 		setSlides(payload.slides);
 		setCustomLogoUrl(payload.customLogoUrl);
 		setCustomImages(payload.customImages);
+		setCurrentIndex(preservedIdx);
 	}, []);
 	const collab = useCollaborativeDeck({
 		defaultSlides: slidesData,
@@ -105436,6 +105562,7 @@ function App() {
 				authError: collab.authError,
 				syncState: collab.syncState,
 				syncErrorDetail: collab.syncErrorDetail,
+				isRealtimeConnected: collab.isRealtimeConnected,
 				onRetrySync: collab.retryLastSync,
 				isLocalDemoMode: collab.isLocalDemoMode,
 				demoRole: collab.demoRole,

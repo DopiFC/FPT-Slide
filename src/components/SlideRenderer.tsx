@@ -416,21 +416,19 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         >
           <div className="relative h-full max-w-[1340px] mx-auto">
             {renderBody()}
-            {onUpdateSlide && (
-              <FreeformBlocksLayer
-                slide={slide}
-                isEditMode={effectiveEditMode}
-                isLocked={!canEdit || isLocked || Boolean(slide.positionsLocked)}
-                canEdit={canEdit}
-                activeSlidePeers={activeSlidePeers}
-                customImages={customImages}
-                onUpdateSlide={onUpdateSlide}
-                onReplaceImage={onReplaceImage}
-                onResetImage={onResetImage}
-                onDraggingChange={setIsDraggingBlock}
-                onReportActivity={onReportActivity}
-              />
-            )}
+            <FreeformBlocksLayer
+              slide={slide}
+              isEditMode={effectiveEditMode}
+              isLocked={!canEdit || isLocked || Boolean(slide.positionsLocked)}
+              canEdit={canEdit}
+              activeSlidePeers={activeSlidePeers}
+              customImages={customImages}
+              onUpdateSlide={onUpdateSlide}
+              onReplaceImage={onReplaceImage}
+              onResetImage={onResetImage}
+              onDraggingChange={setIsDraggingBlock}
+              onReportActivity={onReportActivity}
+            />
           </div>
         </div>
 

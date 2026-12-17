@@ -966,3 +966,84 @@ test('Firestore slide codec losslessly encodes nested arrays (tables & matrices)
   assert.deepEqual(decodedEdge.chart?.config.series[0].values, [0, 0, 42]);
 });
 
+test('Viewer real-time sync accepts all Admin/Editor edits immediately, merges freeform/blank slides, and preserves active slide position', async () => {
+  const {
+    decodeSlideFromFirestore,
+    encodeSlideForFirestore,
+    FIXED_ADMIN_EMAIL,
+    mergeCloudSlidesWithOrder,
+    resolvePreservedSlideIndex,
+    shouldAcceptRemoteSlideUpdate,
+  } = await import('../firebase/rbac');
+  const {
+    createBlankSlideAfter,
+    createChartFreeformBlock,
+    createFreeformBlock,
+    createTableFreeformBlock,
+    hideSlideElement,
+  } = await import('./editorHelpers');
+
+  const now = 1_750_000_000_000;
+
+  // Unauthenticated Viewer (localNormalizedEmail === null) ALWAYS accepts live edits from Admin or Editor
+  assert.equal(shouldAcceptRemoteSlideUpdate(FIXED_ADMIN_EMAIL, null, now + 5000, now), true);
+  assert.equal(shouldAcceptRemoteSlideUpdate('editor@fpt-deck.app', null, now + 5000, now), true);
+  assert.equal(shouldAcceptRemoteSlideUpdate(undefined, null, now + 5000, now), true);
+
+  // Logged-in non-editor Viewer (dirtyUntil === 0) also accepts live edits from Admin or Editor immediately
+  assert.equal(shouldAcceptRemoteSlideUpdate(FIXED_ADMIN_EMAIL, 'guest@example.com', 0, now), true);
+  assert.equal(shouldAcceptRemoteSlideUpdate('editor@fpt-deck.app', 'guest@example.com', 0, now), true);
+
+  // Admin edits Slide 1 with freeform table + chart + text + hidden element, and adds a new Blank Slide after Slide 1
+  const baseThree = slidesData.slice(0, 3);
+  const editedSlide1 = hideSlideElement(
+    {
+      ...baseThree[0],
+      title: 'Tiêu đề vừa sửa trực tiếp bởi Admin',
+      freeBlocks: [
+        createTableFreeformBlock('group-roster'),
+        createChartFreeformBlock('donut'),
+        createFreeformBlock('text'),
+      ],
+    },
+    'cover-hero'
+  );
+  const withBlank = createBlankSlideAfter([editedSlide1, baseThree[1], baseThree[2]], 0);
+  const newBlankSlide = {
+    ...withBlank[1],
+    title: 'Slide trắng mới đồng bộ trực tiếp',
+    freeBlocks: [createTableFreeformBlock('blank')],
+  };
+
+  // Round-trip both edited slides through Firestore codec as Cloud would deliver to Viewer
+  const cloudMap = {
+    [String(editedSlide1.id)]: decodeSlideFromFirestore(encodeSlideForFirestore(editedSlide1)),
+    [String(newBlankSlide.id)]: decodeSlideFromFirestore(encodeSlideForFirestore(newBlankSlide)),
+  };
+  const nextOrder = [
+    String(editedSlide1.id),
+    String(newBlankSlide.id),
+    String(baseThree[1].id),
+    String(baseThree[2].id),
+  ];
+
+  const viewerSlides = mergeCloudSlidesWithOrder(cloudMap, nextOrder, baseThree);
+  assert.equal(viewerSlides.length, 4);
+  assert.equal(viewerSlides[0].title, 'Tiêu đề vừa sửa trực tiếp bởi Admin');
+  assert.equal(viewerSlides[0].freeBlocks?.length, 3);
+  assert.equal(viewerSlides[0].freeBlocks?.[0].tableData?.rows.length, 8);
+  assert.ok(viewerSlides[0].hiddenElements?.includes('cover-hero'));
+  assert.equal(viewerSlides[1].layout, 'blank');
+  assert.equal(viewerSlides[1].title, 'Slide trắng mới đồng bộ trực tiếp');
+  assert.equal(viewerSlides[1].freeBlocks?.length, 1);
+
+  // Viewer was watching baseThree[1] (index 1). After Admin inserts newBlankSlide at index 1, Viewer stays on baseThree[1] (now index 2)!
+  const preservedIdx = resolvePreservedSlideIndex(baseThree, viewerSlides, 1);
+  assert.equal(preservedIdx, 2);
+  assert.equal(viewerSlides[preservedIdx].id, baseThree[1].id);
+
+  // If the slide Viewer was watching gets deleted, index clamps safely within bounds
+  const afterDelete = [viewerSlides[0], viewerSlides[1]];
+  assert.equal(resolvePreservedSlideIndex(viewerSlides, afterDelete, 3), 1);
+  assert.equal(resolvePreservedSlideIndex(viewerSlides, [], 2), 0);
+});

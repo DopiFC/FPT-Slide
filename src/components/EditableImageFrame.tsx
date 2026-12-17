@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Link2, Maximize, Minimize, RotateCcw, Trash2, X } from 'lucide-react';
 import type { ImageAssetKey, ImageFitMode } from '../types/presentation';
 import { ALL_IMAGE_KEYS, DEFAULT_IMAGE_ASSETS } from '../data/assets';
@@ -40,9 +40,13 @@ export const EditableImageFrame: React.FC<EditableImageFrameProps> = ({
   const [urlDraft, setUrlDraft] = useState('');
   const [localFit, setLocalFit] = useState<ImageFitMode>(fit);
 
-  const effectiveFit = onChangeFit ? fit : localFit;
+  const effectiveFit = !canEditImage || onChangeFit ? fit : localFit;
   const defaultAsset = DEFAULT_IMAGE_ASSETS[imageKey] ?? DEFAULT_IMAGE_ASSETS.campus;
   const resolvedSrc = customUrl || defaultAsset.src;
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedSrc]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -129,7 +133,6 @@ export const EditableImageFrame: React.FC<EditableImageFrameProps> = ({
                 src={resolvedSrc}
                 alt={defaultAsset.alt}
                 draggable={false}
-                crossOrigin="anonymous"
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
                 className={`absolute inset-0 w-full h-full pointer-events-none select-none ${

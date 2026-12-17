@@ -2903,6 +2903,10 @@
     white-space: nowrap;
   }
 
+  .whitespace-pre-wrap {
+    white-space: pre-wrap;
+  }
+
   .text-\[\#0DB14B\] {
     color: #0db14b;
   }
