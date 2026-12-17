@@ -63,8 +63,6 @@ function useVisualStripUpdater(slide: SlideData) {
 export const BigKpiLayout: React.FC<MediaCapableProps> = ({
   slide,
   customImages,
-  onReplaceImage,
-  onResetImage,
 }) => {
   const ctx = useCanvasEditor();
   const kpis = slide.kpis ?? [];
@@ -216,21 +214,15 @@ export const BigKpiLayout: React.FC<MediaCapableProps> = ({
             >
               <EditableImageFrame
                 imageKey={slot.imageKey}
-                customUrl={slot.customUrl ?? customImages[slot.imageKey]}
+                customUrl={slot.customUrl !== undefined ? slot.customUrl : customImages[slot.imageKey]}
                 caption={slot.caption}
                 fit={slot.fit}
                 compact
-                onReplaceImage={(k, url) => {
-                  onReplaceImage(k, url);
-                  updateSlot(idx, { customUrl: url });
-                }}
-                onResetImage={(k) => {
-                  onResetImage(k);
-                  updateSlot(idx, { customUrl: undefined });
-                }}
+                onReplaceImage={(_, url) => updateSlot(idx, { customUrl: url })}
+                onResetImage={() => updateSlot(idx, { customUrl: '' })}
                 onChangeFit={(fit) => updateSlot(idx, { fit })}
                 onChangeAssetKey={(imageKey) =>
-                  updateSlot(idx, { imageKey, customUrl: undefined })
+                  updateSlot(idx, { imageKey, customUrl: '' })
                 }
                 onRemoveSlot={ctx?.isEditMode ? () => removeSlot(idx) : undefined}
               />
@@ -245,8 +237,6 @@ export const BigKpiLayout: React.FC<MediaCapableProps> = ({
 export const SplitImageLayout: React.FC<MediaCapableProps> = ({
   slide,
   customImages,
-  onReplaceImage,
-  onResetImage,
 }) => {
   const ctx = useCanvasEditor();
   const media = slide.splitMedia;
@@ -262,21 +252,21 @@ export const SplitImageLayout: React.FC<MediaCapableProps> = ({
     >
       <EditableImageFrame
         imageKey={media.imageKey}
-        customUrl={media.customImageUrl ?? customImages[media.imageKey]}
+        customUrl={
+          media.customImageUrl !== undefined ? media.customImageUrl : customImages[media.imageKey]
+        }
         caption={media.imageCaption}
         fit={media.imageFit ?? 'cover'}
-        onReplaceImage={(k, url) => {
-          onReplaceImage(k, url);
+        onReplaceImage={(_, url) => {
           ctx?.onUpdateSlide({
             ...slide,
             splitMedia: { ...media, customImageUrl: url },
           });
         }}
-        onResetImage={(k) => {
-          onResetImage(k);
+        onResetImage={() => {
           ctx?.onUpdateSlide({
             ...slide,
-            splitMedia: { ...media, customImageUrl: undefined },
+            splitMedia: { ...media, customImageUrl: '' },
           });
         }}
         onChangeFit={(imageFit) =>
@@ -285,7 +275,7 @@ export const SplitImageLayout: React.FC<MediaCapableProps> = ({
         onChangeAssetKey={(imageKey) =>
           ctx?.onUpdateSlide({
             ...slide,
-            splitMedia: { ...media, imageKey, customImageUrl: undefined },
+            splitMedia: { ...media, imageKey, customImageUrl: '' },
           })
         }
       />
@@ -448,8 +438,6 @@ export const SplitImageLayout: React.FC<MediaCapableProps> = ({
 export const ProcessTimelineLayout: React.FC<MediaCapableProps> = ({
   slide,
   customImages,
-  onReplaceImage,
-  onResetImage,
 }) => {
   const ctx = useCanvasEditor();
   const tl = slide.timeline;
@@ -601,21 +589,15 @@ export const ProcessTimelineLayout: React.FC<MediaCapableProps> = ({
                 <EditableImageFrame
                   key={slot.id}
                   imageKey={slot.imageKey}
-                  customUrl={slot.customUrl ?? customImages[slot.imageKey]}
+                  customUrl={slot.customUrl !== undefined ? slot.customUrl : customImages[slot.imageKey]}
                   caption={slot.caption}
                   fit={slot.fit}
                   compact
-                  onReplaceImage={(k, url) => {
-                    onReplaceImage(k, url);
-                    updateSlot(idx, { customUrl: url });
-                  }}
-                  onResetImage={(k) => {
-                    onResetImage(k);
-                    updateSlot(idx, { customUrl: undefined });
-                  }}
+                  onReplaceImage={(_, url) => updateSlot(idx, { customUrl: url })}
+                  onResetImage={() => updateSlot(idx, { customUrl: '' })}
                   onChangeFit={(fit) => updateSlot(idx, { fit })}
                   onChangeAssetKey={(imageKey) =>
-                    updateSlot(idx, { imageKey, customUrl: undefined })
+                    updateSlot(idx, { imageKey, customUrl: '' })
                   }
                   onRemoveSlot={ctx?.isEditMode ? () => removeSlot(idx) : undefined}
                 />
@@ -657,8 +639,6 @@ export const ProcessTimelineLayout: React.FC<MediaCapableProps> = ({
 export const QuoteLayout: React.FC<MediaCapableProps> = ({
   slide,
   customImages,
-  onReplaceImage,
-  onResetImage,
 }) => {
   const ctx = useCanvasEditor();
   const q = slide.quote;
@@ -716,21 +696,15 @@ export const QuoteLayout: React.FC<MediaCapableProps> = ({
           <div className="lg:col-span-4 grid grid-cols-1 gap-3 h-[175px]">
             <EditableImageFrame
               imageKey={slots[0].imageKey}
-              customUrl={slots[0].customUrl ?? customImages[slots[0].imageKey]}
+              customUrl={slots[0].customUrl !== undefined ? slots[0].customUrl : customImages[slots[0].imageKey]}
               caption={slots[0].caption}
               fit={slots[0].fit}
               compact
-              onReplaceImage={(k, url) => {
-                onReplaceImage(k, url);
-                updateSlot(0, { customUrl: url });
-              }}
-              onResetImage={(k) => {
-                onResetImage(k);
-                updateSlot(0, { customUrl: undefined });
-              }}
+              onReplaceImage={(_, url) => updateSlot(0, { customUrl: url })}
+              onResetImage={() => updateSlot(0, { customUrl: '' })}
               onChangeFit={(fit) => updateSlot(0, { fit })}
               onChangeAssetKey={(imageKey) =>
-                updateSlot(0, { imageKey, customUrl: undefined })
+                updateSlot(0, { imageKey, customUrl: '' })
               }
               onRemoveSlot={ctx?.isEditMode ? () => removeSlot(0) : undefined}
             />

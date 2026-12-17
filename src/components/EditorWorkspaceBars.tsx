@@ -12,6 +12,7 @@ import {
   Download,
   Eye,
   FileJson,
+  FilePlus2,
   ImagePlus,
   Layers,
   LayoutTemplate,
@@ -21,17 +22,21 @@ import {
   LogOut,
   Move,
   Pencil,
+  Redo2,
   RotateCcw,
   Share2,
   SlidersHorizontal,
   Sparkles,
+  Table2,
   Type,
+  Undo2,
   Unlock,
   Upload,
   Users,
 } from 'lucide-react';
 import type {
   BoxStyleVariant,
+  ChartKind,
   InlineTextStyle,
   SlideData,
   SlideLayout,
@@ -78,7 +83,15 @@ interface EditorWorkspaceBarsProps {
   onJumpToSlideId: (slideId: number) => void;
   onUploadLogo: (dataUrl: string) => void;
   onResetLogo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  onAddBlankSlide: () => void;
   onInsertBlock: (kind: 'text' | 'image' | 'chart') => void;
+  onInsertTable: (preset: 'group-roster' | 'blank') => void;
+  onInsertChartPreset: (kind: ChartKind) => void;
+  onRestoreHiddenElements: () => void;
   onOpenIconGifPicker: () => void;
   onSwitchLayout: (
     layout: SlideLayout,
@@ -132,7 +145,15 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   onJumpToSlideId,
   onUploadLogo,
   onResetLogo,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  onAddBlankSlide,
   onInsertBlock,
+  onInsertTable,
+  onInsertChartPreset,
+  onRestoreHiddenElements,
   onOpenIconGifPicker,
   onSwitchLayout,
   onAutoBalanceSlide,
@@ -143,12 +164,16 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
 }) => {
   const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
   const [boxStyleMenuOpen, setBoxStyleMenuOpen] = useState(false);
+  const [tableMenuOpen, setTableMenuOpen] = useState(false);
+  const [chartMenuOpen, setChartMenuOpen] = useState(false);
   const [presenceMenuOpen, setPresenceMenuOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const layoutMenuRef = useRef<HTMLDivElement>(null);
   const boxStyleMenuRef = useRef<HTMLDivElement>(null);
+  const tableMenuRef = useRef<HTMLDivElement>(null);
+  const chartMenuRef = useRef<HTMLDivElement>(null);
   const presenceMenuRef = useRef<HTMLDivElement>(null);
 
   const composition = useMemo(() => analyzeSlideComposition(slide), [slide]);
@@ -176,6 +201,28 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   }, [boxStyleMenuOpen]);
 
   useEffect(() => {
+    if (!tableMenuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (tableMenuRef.current && !tableMenuRef.current.contains(e.target as Node)) {
+        setTableMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onOutside);
+    return () => window.removeEventListener('mousedown', onOutside);
+  }, [tableMenuOpen]);
+
+  useEffect(() => {
+    if (!chartMenuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (chartMenuRef.current && !chartMenuRef.current.contains(e.target as Node)) {
+        setChartMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onOutside);
+    return () => window.removeEventListener('mousedown', onOutside);
+  }, [chartMenuOpen]);
+
+  useEffect(() => {
     if (!presenceMenuOpen) return;
     const onOutside = (e: MouseEvent) => {
       if (presenceMenuRef.current && !presenceMenuRef.current.contains(e.target as Node)) {
@@ -189,11 +236,14 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
   useEffect(() => {
     setConfirmReset(false);
     setBoxStyleMenuOpen(false);
+    setTableMenuOpen(false);
+    setChartMenuOpen(false);
   }, [slide.id, isEditMode]);
 
   const targetStyleKey = activeStyleKey || 'title';
   const currentStyle: InlineTextStyle = slide.textStyles?.[targetStyleKey] ?? {};
   const isPositionsLocked = Boolean(slide.positionsLocked);
+  const hiddenElementsCount = slide.hiddenElements?.length ?? 0;
   const hasBlockTransforms = Boolean(
     slide.blockTransforms && Object.keys(slide.blockTransforms).length > 0
   );
@@ -241,7 +291,7 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
       (p) =>
         p.layout === slide.layout &&
         (!p.imagePosition || p.imagePosition === (slide.splitMedia?.imagePosition ?? 'right'))
-    )?.label ?? 'Đổi bố cục (10 mẫu)';
+    )?.label ?? 'Đổi bố cục (11 mẫu)';
 
   const roleBadgeLabel =
     role === 'admin' ? 'Admin' : role === 'editor' ? 'Cộng tác viên' : 'Chỉ xem';
@@ -656,8 +706,48 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
           data-testid="edit-mode-toolbar"
           className="px-4 lg:px-6 h-10 bg-[#F4F6F9] border-t border-[#E2E8F0] flex items-center justify-between gap-2 overflow-x-auto"
         >
-          {/* Group 1: Insert Freeform Blocks + Icon/GIF + Layout + Box Styles */}
+          {/* Group 1: Undo/Redo + Blank Slide + Insert Freeform Blocks + Icon/GIF + Layout + Box Styles */}
           <div className="flex items-center gap-1.5 shrink-0">
+            <div className="inline-flex items-center rounded-lg border border-[#E2E8F0] bg-white overflow-hidden shrink-0">
+              <button
+                type="button"
+                data-testid="undo-btn"
+                disabled={!canUndo}
+                onClick={onUndo}
+                title="Hoàn tác chỉnh sửa trước đó (Ctrl + Z)"
+                aria-label="Hoàn tác (Ctrl+Z)"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#061B3A] hover:bg-[#F4F6F9] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <Undo2 className="w-3.5 h-3.5 text-[#0066B3]" />
+                <span className="hidden xl:inline">Hoàn tác</span>
+              </button>
+              <span className="h-4 w-px bg-[#E2E8F0]" aria-hidden="true" />
+              <button
+                type="button"
+                data-testid="redo-btn"
+                disabled={!canRedo}
+                onClick={onRedo}
+                title="Làm lại chỉnh sửa vừa hoàn tác (Ctrl + Y)"
+                aria-label="Làm lại (Ctrl+Y)"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#061B3A] hover:bg-[#F4F6F9] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <Redo2 className="w-3.5 h-3.5 text-[#0066B3]" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              data-testid="toolbar-add-blank-slide-btn"
+              onClick={onAddBlankSlide}
+              title="Tạo ngay 1 slide trắng mới sau slide hiện tại"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-[#F37021]/45 hover:bg-[#F37021] hover:text-white text-[11px] font-semibold text-[#061B3A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <FilePlus2 className="w-3.5 h-3.5 text-[#F37021]" />
+              <span>+ Slide trắng</span>
+            </button>
+
+            <span className="h-4 w-px bg-slate-300 mx-0.5" aria-hidden="true" />
+
             <button
               type="button"
               data-testid="insert-text-btn"
@@ -667,6 +757,65 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
               <Type className="w-3.5 h-3.5 text-[#0066B3]" />
               <span>+ Văn bản</span>
             </button>
+
+            {/* + Bảng Dropdown (Danh sách Nhóm 5 / Bảng trống) */}
+            <div ref={tableMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="insert-table-btn"
+                onClick={() => {
+                  setChartMenuOpen(false);
+                  setLayoutMenuOpen(false);
+                  setBoxStyleMenuOpen(false);
+                  setTableMenuOpen((o) => !o);
+                }}
+                aria-expanded={tableMenuOpen}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  tableMenuOpen
+                    ? 'bg-[#0066B3] text-white border-[#0066B3]'
+                    : 'bg-white border-[#E2E8F0] hover:border-[#0066B3] text-[#061B3A]'
+                }`}
+              >
+                <Table2 className="w-3.5 h-3.5" />
+                <span>+ Bảng</span>
+              </button>
+
+              {tableMenuOpen && (
+                <div
+                  data-testid="insert-table-menu"
+                  className="fixed left-4 sm:left-72 top-[92px] z-50 w-[264px] rounded-2xl bg-white border border-[#E2E8F0] shadow-xl p-2 space-y-1"
+                >
+                  <button
+                    type="button"
+                    data-testid="insert-table-group-roster"
+                    onClick={() => {
+                      onInsertTable('group-roster');
+                      setTableMenuOpen(false);
+                    }}
+                    className="w-full text-left p-2.5 rounded-xl hover:bg-[#0066B3]/8 border border-transparent hover:border-[#0066B3]/30 cursor-pointer"
+                  >
+                    <p className="text-xs font-bold text-[#061B3A]">Bảng Danh sách Nhóm 5</p>
+                    <p className="text-[10.5px] text-slate-500 mt-0.5">
+                      Điền sẵn 8 thành viên & MSSV, sửa trực tiếp nhiệm vụ
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="insert-table-blank"
+                    onClick={() => {
+                      onInsertTable('blank');
+                      setTableMenuOpen(false);
+                    }}
+                    className="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200 cursor-pointer"
+                  >
+                    <p className="text-xs font-bold text-[#061B3A]">Bảng trống tùy chỉnh</p>
+                    <p className="text-[10.5px] text-slate-500 mt-0.5">
+                      4 cột × 3 hàng, thêm/xóa hàng & cột ngay trên slide
+                    </p>
+                  </button>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -678,15 +827,59 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
               <span>+ Ảnh</span>
             </button>
 
-            <button
-              type="button"
-              data-testid="insert-chart-btn"
-              onClick={() => onInsertBlock('chart')}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#0DB14B] text-[11px] font-semibold text-[#061B3A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <BarChart3 className="w-3.5 h-3.5 text-[#0DB14B]" />
-              <span>+ Biểu đồ</span>
-            </button>
+            {/* + Biểu đồ Dropdown (5 chart types) */}
+            <div ref={chartMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="insert-chart-btn"
+                onClick={() => {
+                  setTableMenuOpen(false);
+                  setLayoutMenuOpen(false);
+                  setBoxStyleMenuOpen(false);
+                  setChartMenuOpen((o) => !o);
+                }}
+                aria-expanded={chartMenuOpen}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  chartMenuOpen
+                    ? 'bg-[#0DB14B] text-white border-[#0DB14B]'
+                    : 'bg-white border-[#E2E8F0] hover:border-[#0DB14B] text-[#061B3A]'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>+ Biểu đồ</span>
+              </button>
+
+              {chartMenuOpen && (
+                <div
+                  data-testid="insert-chart-menu"
+                  className="fixed left-4 sm:left-96 top-[92px] z-50 w-[240px] rounded-2xl bg-white border border-[#E2E8F0] shadow-xl p-2 space-y-1"
+                >
+                  {(
+                    [
+                      { kind: 'grouped-bar', label: 'Biểu đồ Cột nhóm', desc: 'So sánh nhiều chuỗi theo năm' },
+                      { kind: 'line', label: 'Biểu đồ Đường xu hướng', desc: 'Theo dõi biên LN, tỷ suất' },
+                      { kind: 'donut', label: 'Biểu đồ Donut tỷ trọng', desc: 'Cơ cấu phần trăm từng mảng' },
+                      { kind: 'horizontal-bar', label: 'Biểu đồ Cột ngang', desc: 'Xếp hạng doanh thu/chỉ tiêu' },
+                      { kind: 'waterfall', label: 'Biểu đồ Thác nước', desc: 'Cầu nối biến động LNTT' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.kind}
+                      type="button"
+                      data-testid={`insert-chart-${item.kind}`}
+                      onClick={() => {
+                        onInsertChartPreset(item.kind);
+                        setChartMenuOpen(false);
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-emerald-50/70 border border-transparent hover:border-[#0DB14B]/30 cursor-pointer"
+                    >
+                      <p className="text-xs font-bold text-[#061B3A]">{item.label}</p>
+                      <p className="text-[10px] text-slate-500">{item.desc}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -777,11 +970,11 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
                     </div>
                   </div>
 
-                  {/* Full 10 Corporate Clean Presets */}
+                  {/* Full 11 Corporate Clean Presets */}
                   <div>
                     <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-100">
                       <p className="text-xs font-bold text-[#061B3A]">
-                        Tất cả 10 mẫu bố cục Corporate Clean
+                        Tất cả 11 mẫu bố cục Corporate Clean
                       </p>
                       <span className="text-[11px] text-slate-500">Giữ nguyên nội dung</span>
                     </div>
@@ -1036,6 +1229,19 @@ export const EditorWorkspaceBars: React.FC<EditorWorkspaceBarsProps> = ({
               )}
               <span>{isPositionsLocked ? 'Đã khóa' : 'Khóa'}</span>
             </button>
+
+            {hiddenElementsCount > 0 && (
+              <button
+                type="button"
+                data-testid="restore-hidden-elements-btn"
+                onClick={onRestoreHiddenElements}
+                title="Khôi phục tất cả phần tử đã xóa trên slide này"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-orange-50 border border-[#F37021]/40 hover:bg-[#F37021] hover:text-white text-[11px] font-semibold text-[#C84E0E] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Hiện lại ({hiddenElementsCount})</span>
+              </button>
+            )}
 
             {hasBlockTransforms && (
               <button

@@ -1,10 +1,11 @@
 import React, { useRef, useState } from 'react';
-import type { ImageAssetKey, SlideData, TransitionMode } from '../types/presentation';
+import type { ChartKind, ImageAssetKey, SlideData, TransitionMode } from '../types/presentation';
 import type { CollaboratorPresenceRecord } from '../firebase/rbac';
 import { CanvasEditorContext } from './CanvasEditorContext';
 import { FptLogo } from './FptLogo';
 import { FreeformBlocksLayer } from './FreeformBlocksLayer';
 import {
+  BlankCanvasLayout,
   ClosingQaLayout,
   CoverLayout,
   SectionDividerLayout,
@@ -41,6 +42,10 @@ interface SlideRendererProps {
   activeSlidePeers?: CollaboratorPresenceRecord[];
   onSelectStyleKey?: (key: string | null) => void;
   onUpdateSlide?: (updated: SlideData) => void;
+  onInsertBlock?: (kind: 'text' | 'image' | 'chart') => void;
+  onInsertTable?: (preset: 'group-roster' | 'blank') => void;
+  onInsertChartPreset?: (kind: ChartKind) => void;
+  onOpenIconGifPicker?: () => void;
   onReportActivity?: (fieldKey: string | null, customLabel?: string) => void;
   onReportPointer?: (xPct: number, yPct: number) => void;
 }
@@ -62,6 +67,10 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   activeSlidePeers = [],
   onSelectStyleKey,
   onUpdateSlide,
+  onInsertBlock,
+  onInsertTable,
+  onInsertChartPreset,
+  onOpenIconGifPicker,
   onReportActivity,
   onReportPointer,
 }) => {
@@ -266,6 +275,16 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             slide={slide}
             customLogoUrl={customLogoUrl}
             customImages={customImages}
+          />
+        );
+      case 'blank':
+        return (
+          <BlankCanvasLayout
+            slide={slide}
+            onInsertBlock={onInsertBlock}
+            onInsertTable={onInsertTable}
+            onInsertChartPreset={onInsertChartPreset}
+            onOpenIconGifPicker={onOpenIconGifPicker}
           />
         );
     }

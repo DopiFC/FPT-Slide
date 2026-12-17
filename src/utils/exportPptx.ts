@@ -777,7 +777,9 @@ function renderSplitImageSlide(
     line: { color: SLATE_200, width: 1 },
   });
 
-  const imgData = resolvedImages[media.imageKey];
+  const imgData = media.customImageUrl?.startsWith('data:image/')
+    ? media.customImageUrl
+    : resolvedImages[media.imageKey];
   if (imgData) {
     pptxSlide.addImage({
       data: imgData,
@@ -2050,6 +2052,65 @@ function renderFreeformBlocks(
           sizing: { type: blk.imageFit === 'contain' ? 'contain' : 'cover', w: bw, h: bh },
         });
       }
+    } else if (blk.kind === 'table' && blk.tableData) {
+      const { title, headers, rows } = blk.tableData;
+      let tableY = by;
+      let tableH = bh;
+      if (title && title.trim()) {
+        pptxSlide.addText(title.trim(), {
+          x: bx,
+          y: by,
+          w: bw,
+          h: 0.34,
+          fontFace: FONT_FACE,
+          fontSize: 11,
+          bold: true,
+          color: FPT_NAVY,
+          valign: 'middle',
+        });
+        tableY = by + 0.36;
+        tableH = Math.max(0.6, bh - 0.36);
+      }
+
+      const tableRows: PptxGenJS.TableRow[] = [
+        headers.map((h) => ({
+          text: h,
+          options: {
+            bold: true,
+            color: WHITE,
+            fill: { color: FPT_NAVY },
+            fontFace: FONT_FACE,
+            fontSize: 9.5,
+            align: 'left' as const,
+            valign: 'middle' as const,
+            margin: [4, 6, 4, 6] as [number, number, number, number],
+          },
+        })),
+        ...rows.map((row, rIdx) =>
+          headers.map((_, cIdx) => ({
+            text: row[cIdx] ?? '',
+            options: {
+              bold: cIdx === 0,
+              color: FPT_NAVY,
+              fill: { color: rIdx % 2 === 1 ? 'F8FAFC' : WHITE },
+              fontFace: FONT_FACE,
+              fontSize: 9,
+              align: 'left' as const,
+              valign: 'middle' as const,
+              margin: [4, 6, 4, 6] as [number, number, number, number],
+            },
+          }))
+        ),
+      ];
+
+      pptxSlide.addTable(tableRows, {
+        x: bx,
+        y: tableY,
+        w: bw,
+        h: tableH,
+        border: { type: 'solid', color: SLATE_200, pt: 0.75 },
+        autoPage: false,
+      });
     }
   }
 }
@@ -2078,6 +2139,24 @@ export function buildPptxDeck(
       renderSectionDividerSlide(pptxSlide, slide, totalSlides, options.customLogoUrl);
     } else if (slide.layout === 'closing-qa') {
       renderClosingSlide(pptxSlide, slide, totalSlides, options.customLogoUrl);
+    } else if (slide.layout === 'blank') {
+      rawSlide.background = {
+        color: slide.theme === 'muted' ? FPT_SURFACE : WHITE,
+      };
+      addInnerHeaderAndTitle(pptxSlide, slide, totalSlides, options.customLogoUrl);
+      if (
+        !slide.hiddenElements?.includes('blank-header') &&
+        slide.title &&
+        slide.title.trim() !== 'Slide trắng mới'
+      ) {
+        addSlideHeadingBlock(pptxSlide, slide);
+      }
+      renderFreeformBlocks(
+        pptxSlide,
+        slide,
+        resolvedImages,
+        options.capturedFreeBlockImages?.[slide.id]
+      );
     } else {
       rawSlide.background = {
         color: slide.theme === 'muted' ? FPT_SURFACE : WHITE,

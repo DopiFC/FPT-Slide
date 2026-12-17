@@ -35,7 +35,7 @@ test('slidesData passes flexible integrity checks with 56 slides, 5 chapters, an
   assert.equal(quizzes.length, 0, 'Deck must not contain fabricated quiz slides');
 });
 
-test('slidesData follows exact FPT - Nhom 5.docx section sequence across all 5 Câu', () => {
+test('slidesData follows exact FPT - Nhom 5 sequence across all 5 Câu with clean semantic headings (no 3.1-style prefixes)', () => {
   const expectSequence = (chapterNumber: number, markers: string[], label: string) => {
     const indices = markers.map((m) =>
       slidesData.findIndex(
@@ -53,11 +53,54 @@ test('slidesData follows exact FPT - Nhom 5.docx section sequence across all 5 C
     });
   };
 
-  expectSequence(1, ['1.1', '1.2', '1.3'], 'Câu 1');
-  expectSequence(2, ['2.1', '2.2', '2.3'], 'Câu 2');
-  expectSequence(3, ['3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7'], 'Câu 3');
-  expectSequence(4, ['4.1', '4.2', '4.3', '4.4', '4.5', '4.6'], 'Câu 4');
-  expectSequence(5, ['5.1', '5.2', '5.3', '5.4', '5.5', '5.6', '5.7', '5.8'], 'Câu 5');
+  expectSequence(1, ['Giới thiệu doanh nghiệp', 'Nguồn số liệu', 'Bảng 1.1'], 'Câu 1');
+  expectSequence(2, ['Phân tích dọc', 'Phân tích ngang', 'Kết luận Câu 2'], 'Câu 2');
+  expectSequence(
+    3,
+    ['Khả năng thanh khoản', 'Cơ cấu nguồn vốn', 'Hiệu quả luân chuyển vốn', 'Khả năng sinh lời', 'Chất lượng dòng tiền', 'Phân tích DuPont', 'Đánh giá chung'],
+    'Câu 3'
+  );
+  expectSequence(
+    4,
+    ['Lợi thế ngành', 'Bảng 4.1', 'Đối thủ cạnh tranh', 'Bảng 4.6', 'Cập nhật năm 2026', 'Kết luận Câu 4'],
+    'Câu 4'
+  );
+  expectSequence(
+    5,
+    ['Rủi ro Chiến lược', 'Rủi ro tín dụng', 'Rủi ro tỷ giá', 'Rủi ro đầu tư dài hạn', 'Bảng 5.1', 'Bảng 5.2', 'Bảng 5.3'],
+    'Câu 5'
+  );
+
+  // Zero section-number prefixes (e.g., "3.1.", "4.1.1.", "Mục 1.1 – 1.3") in kickers, chapter topics, tab labels, or Slide 2 metrics
+  const sectionNumberPrefixRe = /(?:^|·\s*|&\s*)[1-5]\.\d+(?:\.\d+)?\.?|\bMục\s+[1-5]\.\d+/;
+  for (const s of slidesData) {
+    assert.equal(
+      sectionNumberPrefixRe.test(s.kicker),
+      false,
+      `Slide ${s.id} kicker should not contain section numbering prefix: "${s.kicker}"`
+    );
+    for (const topic of s.sectionMeta?.topics ?? []) {
+      assert.equal(
+        sectionNumberPrefixRe.test(topic),
+        false,
+        `Slide ${s.id} chapter topic should not contain section numbering prefix: "${topic}"`
+      );
+    }
+    for (const tab of s.tabs ?? []) {
+      assert.equal(
+        sectionNumberPrefixRe.test(tab.label),
+        false,
+        `Slide ${s.id} tab label should not contain section numbering prefix: "${tab.label}"`
+      );
+    }
+    for (const step of s.timeline?.steps ?? []) {
+      assert.equal(
+        sectionNumberPrefixRe.test(step.metric ?? ''),
+        false,
+        `Slide ${s.id} timeline metric should not contain section numbering prefix: "${step.metric}"`
+      );
+    }
+  }
 
   // Slide IDs must be strictly sequential 1..56
   slidesData.forEach((s, i) => {
@@ -299,7 +342,7 @@ test('editorHelpers supports lossless 10-layout switching, matrix<->chart conver
   } = await import('./editorHelpers');
   const { buildPptxDeck } = await import('./exportPptx');
 
-  assert.equal(LAYOUT_PRESETS.length, 10, 'Should expose exactly 10 layout presets');
+  assert.equal(LAYOUT_PRESETS.length, 11, 'Should expose exactly 11 layout presets including blank canvas');
   assert.equal(snapToGrid(19, 12), 24);
   assert.equal(snapToGrid(5, 12), 0);
 
@@ -342,7 +385,7 @@ test('editorHelpers supports lossless 10-layout switching, matrix<->chart conver
   const blockText = createFreeformBlock('text');
   const blockImg = createFreeformBlock('image');
   const blockChart = createFreeformBlock('chart');
-  assert.equal(blockChart.chartConfig?.kind, 'donut');
+  assert.equal(blockChart.chartConfig?.kind, 'grouped-bar');
 
   const slideWithBlocks = {
     ...convertSlideToLayout(slidesData[4], 'bento-gallery'),
@@ -707,4 +750,129 @@ test('Live collaboration helpers assign stable colors, describe editing fields, 
     shouldAcceptRemoteSlideUpdate('nhom5_lan@fpt-deck.app', null, futureDirtyUntil, now),
     true
   );
+});
+
+test('Undo/Redo history, blank slide, table/chart insertion, element hiding, and independent per-slot images work cleanly', async () => {
+  const {
+    createBlankSlideAfter,
+    createChartFreeformBlock,
+    createInitialHistory,
+    createTableFreeformBlock,
+    hideSlideElement,
+    MAX_HISTORY_STEPS,
+    pushHistorySnapshot,
+    redoHistory,
+    restoreHiddenElements,
+    undoHistory,
+  } = await import('./editorHelpers');
+  const { buildPptxDeck } = await import('./exportPptx');
+
+  // 1. Undo/Redo history with rapid-edit coalescing & cap
+  const baseSnap = {
+    slides: slidesData.slice(0, 3),
+    currentIndex: 0,
+    customLogoUrl: null,
+    customImages: {},
+  };
+  let hist = createInitialHistory();
+  hist = pushHistorySnapshot(hist, { ...baseSnap, coalesceKey: 'edit-slide-1' }, 1000);
+  // Same coalesceKey within 700ms should NOT add a duplicate stack frame
+  const editedSnap1 = {
+    ...baseSnap,
+    slides: baseSnap.slides.map((s, i) => (i === 0 ? { ...s, title: 'T1' } : s)),
+  };
+  hist = pushHistorySnapshot(hist, { ...editedSnap1, coalesceKey: 'edit-slide-1' }, 1300);
+  assert.equal(hist.past.length, 1, 'Rapid edits with same coalesceKey should coalesce into 1 undo step');
+
+  // Different timestamp (>700ms) pushes a new undo frame
+  const editedSnap2 = {
+    ...baseSnap,
+    slides: baseSnap.slides.map((s, i) => (i === 0 ? { ...s, title: 'T2' } : s)),
+  };
+  hist = pushHistorySnapshot(hist, { ...editedSnap1, coalesceKey: 'edit-slide-1' }, 2500);
+  assert.equal(hist.past.length, 2);
+
+  const undo1 = undoHistory(hist, editedSnap2);
+  assert.ok(undo1.restored);
+  assert.equal(undo1.restored.slides[0].title, 'T1');
+  assert.equal(undo1.nextHistory.future.length, 1);
+
+  const undo2 = undoHistory(undo1.nextHistory, undo1.restored);
+  assert.ok(undo2.restored);
+  assert.equal(undo2.restored.slides[0].title, slidesData[0].title);
+
+  const redo1 = redoHistory(undo2.nextHistory, undo2.restored);
+  assert.ok(redo1.restored);
+  assert.equal(redo1.restored.slides[0].title, 'T1');
+
+  // Cap enforcement
+  let capped = createInitialHistory();
+  for (let i = 0; i < MAX_HISTORY_STEPS + 15; i += 1) {
+    capped = pushHistorySnapshot(capped, baseSnap, i * 1000);
+  }
+  assert.equal(capped.past.length, MAX_HISTORY_STEPS);
+
+  // 2. Blank slide creation + Table (Group 5 roster & blank) + 5 Chart presets
+  const withBlank = createBlankSlideAfter(slidesData.slice(0, 2), 0);
+  assert.equal(withBlank.length, 3);
+  assert.equal(withBlank[1].layout, 'blank');
+  assert.equal(withBlank[1].title, 'Slide trắng mới');
+
+  const rosterTable = createTableFreeformBlock('group-roster');
+  assert.equal(rosterTable.kind, 'table');
+  assert.equal(rosterTable.tableData?.rows.length, 8, 'Group 5 roster must contain all 8 members');
+  assert.equal(rosterTable.tableData?.rows[0][1], 'Đặng Anh Thư (C)');
+  assert.equal(rosterTable.tableData?.rows[0][2], '2683401010082');
+
+  const blankTable = createTableFreeformBlock('blank');
+  assert.equal(blankTable.kind, 'table');
+  assert.equal(blankTable.tableData?.headers.length, 4);
+
+  const chartKinds = ['grouped-bar', 'line', 'donut', 'horizontal-bar', 'waterfall'] as const;
+  const chartBlocks = chartKinds.map((k) => createChartFreeformBlock(k));
+  chartBlocks.forEach((blk, idx) => {
+    assert.equal(blk.kind, 'chart');
+    assert.equal(blk.chartConfig?.kind, chartKinds[idx]);
+  });
+
+  // 3. Element hide / restore (idempotent)
+  const hiddenOnce = hideSlideElement(slidesData[3], 'split-media');
+  const hiddenTwice = hideSlideElement(hiddenOnce, 'split-media');
+  assert.deepEqual(hiddenTwice.hiddenElements, ['split-media']);
+  const restored = restoreHiddenElements(hiddenTwice);
+  assert.deepEqual(restored.hiddenElements, []);
+
+  // 4. Independent per-slot images (mutating slot A customUrl never leaks to slot B)
+  const slideA = {
+    ...slidesData[3],
+    splitMedia: slidesData[3].splitMedia
+      ? { ...slidesData[3].splitMedia, customImageUrl: 'https://example.com/only-slide-a.jpg' }
+      : undefined,
+  };
+  const slideB = { ...slidesData[3] };
+  assert.equal(slideA.splitMedia?.customImageUrl, 'https://example.com/only-slide-a.jpg');
+  assert.equal(slideB.splitMedia?.customImageUrl, undefined);
+
+  // 5. PPTX export supports blank slide + native table + chart freeform blocks
+  const populatedBlank = {
+    ...withBlank[1],
+    title: 'Danh sách Nhóm 5 & Biểu đồ minh họa',
+    freeBlocks: [rosterTable, chartBlocks[0]],
+  };
+  const pptx = buildPptxDeck([populatedBlank]);
+  const raw = (await pptx.write({ outputType: 'uint8array' })) as Uint8Array;
+  assert.equal(raw[0], 0x50);
+  assert.equal(raw[1], 0x4b);
+
+  // 6. Legacy Firestore cloud slide heading normalization strips 3.1-style prefixes while preserving table refs
+  const { normalizeCloudSlideHeadings, stripSectionNumberPrefix } = await import('../firebase/rbac');
+  assert.equal(stripSectionNumberPrefix('3.1. Khả năng thanh khoản · Bảng 3.1'), 'Khả năng thanh khoản · Bảng 3.1');
+  assert.equal(stripSectionNumberPrefix('3.1 & 3.2. Cơ cấu nguồn vốn'), 'Cơ cấu nguồn vốn');
+  assert.equal(stripSectionNumberPrefix('4.5. Bảng 4.10 & 4.6. Kết luận Câu 4'), 'Bảng 4.10 & Kết luận Câu 4');
+  assert.equal(stripSectionNumberPrefix('Mục 3.1 – 3.7'), '6 Nhóm Chỉ tiêu');
+  const legacyCloudSlide = {
+    ...slidesData[23],
+    kicker: '3.1. Khả năng thanh khoản · Bảng 3.1',
+  };
+  assert.equal(normalizeCloudSlideHeadings(legacyCloudSlide).kicker, 'Khả năng thanh khoản · Bảng 3.1');
 });

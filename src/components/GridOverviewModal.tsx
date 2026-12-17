@@ -28,6 +28,7 @@ const LAYOUT_LABELS: Record<SlideData['layout'], string> = {
   'bento-gallery': 'Bento đa ảnh',
   'photo-showcase': 'Bộ sưu tập ảnh',
   'closing-qa': 'Kết thúc Q&A',
+  blank: 'Slide trắng',
 };
 
 export const GridOverviewModal: React.FC<GridOverviewModalProps> = ({

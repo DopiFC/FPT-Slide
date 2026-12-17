@@ -1,6 +1,6 @@
 import React from 'react';
-import { BookOpen, Layers, Users } from 'lucide-react';
-import type { ImageAssetKey, SlideData } from '../../types/presentation';
+import { BarChart3, BookOpen, ImagePlus, Layers, PieChart, Sparkles, Table2, Type, Users } from 'lucide-react';
+import type { ChartKind, ImageAssetKey, SlideData } from '../../types/presentation';
 import { DEFAULT_IMAGE_ASSETS, getSlideVisualImages } from '../../data/assets';
 import { FptLogo } from '../FptLogo';
 import { ExecutiveIcon, pickSemanticIconForText } from '../ExecutiveIcons';
@@ -401,6 +401,147 @@ export const ClosingQaLayout: React.FC<LayoutBaseProps> = ({ slide, customLogoUr
               {closing.contactNote}
             </p>
           </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+interface BlankCanvasLayoutProps {
+  slide: SlideData;
+  onInsertBlock?: (kind: 'text' | 'image' | 'chart') => void;
+  onInsertTable?: (preset: 'group-roster' | 'blank') => void;
+  onInsertChartPreset?: (kind: ChartKind) => void;
+  onOpenIconGifPicker?: () => void;
+}
+
+export const BlankCanvasLayout: React.FC<BlankCanvasLayoutProps> = ({
+  slide,
+  onInsertBlock,
+  onInsertTable,
+  onInsertChartPreset,
+  onOpenIconGifPicker,
+}) => {
+  const ctx = useCanvasEditor();
+  const hasBlocks = (slide.freeBlocks?.length ?? 0) > 0;
+  const isEditMode = Boolean(ctx?.isEditMode);
+
+  return (
+    <div
+      data-testid="blank-slide-canvas"
+      className="h-full w-full flex flex-col justify-between min-h-0"
+    >
+      {/* Optional Editable Title (deletable via hover Trash button) */}
+      {(isEditMode || (slide.title && slide.title !== 'Slide trắng mới')) && (
+        <DraggableResizableBox
+          blockId="blank-header"
+          label="Tiêu đề trang trắng"
+          className="shrink-0 max-w-4xl"
+        >
+          <EditableText
+            as="h2"
+            styleKey="title"
+            value={slide.title || 'Slide trắng mới'}
+            onCommit={(title) => ctx?.onUpdateSlide({ ...slide, title })}
+            className="font-display font-extrabold text-2xl lg:text-[32px] leading-[1.16] text-[#061B3A]"
+          />
+          {slide.subtitle ? (
+            <EditableText
+              as="p"
+              styleKey="subtitle"
+              value={slide.subtitle}
+              onCommit={(subtitle) => ctx?.onUpdateSlide({ ...slide, subtitle })}
+              className="mt-1 text-sm lg:text-base text-slate-600 leading-snug"
+            />
+          ) : null}
+        </DraggableResizableBox>
+      )}
+
+      {/* Quick-Insert Starter Panel when Blank Slide is empty in Edit Mode */}
+      {isEditMode && !hasBlocks && (
+        <div
+          data-testid="blank-slide-quick-insert"
+          className="my-auto mx-auto w-full max-w-2xl rounded-2xl border-2 border-dashed border-[#0066B3]/30 bg-[#F8FAFC]/90 p-6 text-center shadow-xs"
+        >
+          <p className="font-display font-bold text-lg text-[#061B3A]">
+            Slide trắng tự do — Chọn phần tử để thêm ngay
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Mọi phần tử sau khi chèn đều có thể kéo thả, đổi kích thước, sửa trực tiếp và hoàn tác bằng Ctrl+Z.
+          </p>
+
+          <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              data-testid="blank-add-roster-table"
+              onClick={() => onInsertTable?.('group-roster')}
+              className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-white border border-[#0066B3]/30 hover:border-[#0066B3] hover:bg-[#0066B3]/5 text-[#061B3A] transition-colors cursor-pointer"
+            >
+              <Table2 className="w-5 h-5 text-[#0066B3]" />
+              <span className="text-xs font-bold">Bảng Danh sách Nhóm 5</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="blank-add-custom-table"
+              onClick={() => onInsertTable?.('blank')}
+              className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#0066B3] hover:bg-slate-50 text-[#061B3A] transition-colors cursor-pointer"
+            >
+              <Table2 className="w-5 h-5 text-[#F37021]" />
+              <span className="text-xs font-bold">Bảng trống tùy chỉnh</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="blank-add-bar-chart"
+              onClick={() => onInsertChartPreset?.('grouped-bar')}
+              className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#0DB14B] hover:bg-emerald-50/40 text-[#061B3A] transition-colors cursor-pointer"
+            >
+              <BarChart3 className="w-5 h-5 text-[#0DB14B]" />
+              <span className="text-xs font-bold">Biểu đồ Cột / Đường</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="blank-add-donut-chart"
+              onClick={() => onInsertChartPreset?.('donut')}
+              className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#0DB14B] hover:bg-emerald-50/40 text-[#061B3A] transition-colors cursor-pointer"
+            >
+              <PieChart className="w-5 h-5 text-[#0066B3]" />
+              <span className="text-xs font-bold">Biểu đồ Donut tỷ trọng</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="blank-add-text"
+              onClick={() => onInsertBlock?.('text')}
+              className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#0066B3] hover:bg-slate-50 text-[#061B3A] transition-colors cursor-pointer"
+            >
+              <Type className="w-5 h-5 text-[#061B3A]" />
+              <span className="text-xs font-bold">Ô văn bản mới</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="blank-add-image"
+              onClick={() => onInsertBlock?.('image')}
+              className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#F37021] hover:bg-orange-50/40 text-[#061B3A] transition-colors cursor-pointer"
+            >
+              <ImagePlus className="w-5 h-5 text-[#F37021]" />
+              <span className="text-xs font-bold">Khung hình ảnh</span>
+            </button>
+          </div>
+
+          {onOpenIconGifPicker && (
+            <button
+              type="button"
+              onClick={onOpenIconGifPicker}
+              className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F37021]/10 hover:bg-[#F37021] text-[#C84E0E] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Hoặc chèn Icon động FPT / Ảnh GIF</span>
+            </button>
+          )}
         </div>
       )}
     </div>

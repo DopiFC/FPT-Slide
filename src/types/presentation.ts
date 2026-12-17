@@ -12,7 +12,8 @@ export type SlideLayout =
   | 'quote'
   | 'closing-qa'
   | 'bento-gallery'
-  | 'photo-showcase';
+  | 'photo-showcase'
+  | 'blank';
 
 export type SlideTheme = 'light' | 'muted' | 'dark';
 
@@ -62,6 +63,7 @@ export interface TabItem {
   bullets: string[];
   accent: 'blue' | 'orange' | 'green';
   imageKey?: ImageAssetKey;
+  customImageUrl?: string;
 }
 
 export interface TimelineStep {
@@ -155,9 +157,15 @@ export type BoxStyleVariant =
   | 'comparison-risk'
   | 'financial-table';
 
+export interface FreeformTableData {
+  title?: string;
+  headers: string[];
+  rows: string[][];
+}
+
 export interface FreeformBlock {
   id: string;
-  kind: 'text' | 'image' | 'chart' | 'icon' | 'gif';
+  kind: 'text' | 'image' | 'chart' | 'icon' | 'gif' | 'table';
   x: number;
   y: number;
   width: number;
@@ -169,6 +177,7 @@ export interface FreeformBlock {
   imageCaption?: string;
   imageFit?: ImageFitMode;
   chartConfig?: ChartConfig;
+  tableData?: FreeformTableData;
   iconKey?: ExecutiveIconKey;
   iconColor?: string;
   iconAnimated?: boolean;
@@ -192,6 +201,7 @@ export interface SlideData {
   blockTransforms?: Record<string, BlockTransform>;
   textStyles?: Record<string, InlineTextStyle>;
   freeBlocks?: FreeformBlock[];
+  hiddenElements?: string[];
   positionsLocked?: boolean;
   hideMediaStrip?: boolean;
   layoutDensity?: 'comfortable' | 'compact';

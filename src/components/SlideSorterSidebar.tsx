@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   Copy,
+  FilePlus2,
   GripVertical,
   Image as ImageIcon,
   Plus,
@@ -19,6 +20,7 @@ interface SlideSorterSidebarProps {
   onSelectSlide: (index: number) => void;
   onReorderSlides: (fromIndex: number, toIndex: number) => void;
   onAddSlideAfter: (index: number) => void;
+  onAddBlankSlideAfter: (index: number) => void;
   onDuplicateSlide: (index: number) => void;
   onDeleteSlide: (index: number) => void;
 }
@@ -38,6 +40,7 @@ const LAYOUT_SHORT_LABELS: Record<SlideLayout, string> = {
   'bento-gallery': 'Bento Ảnh',
   'photo-showcase': '4 Ảnh',
   'closing-qa': 'Tổng kết',
+  blank: 'Slide trắng',
 };
 
 export const SlideSorterSidebar: React.FC<SlideSorterSidebarProps> = ({
@@ -47,6 +50,7 @@ export const SlideSorterSidebar: React.FC<SlideSorterSidebarProps> = ({
   onSelectSlide,
   onReorderSlides,
   onAddSlideAfter,
+  onAddBlankSlideAfter,
   onDuplicateSlide,
   onDeleteSlide,
 }) => {
@@ -65,22 +69,36 @@ export const SlideSorterSidebar: React.FC<SlideSorterSidebarProps> = ({
       className="w-[236px] shrink-0 bg-white border-r border-[#E2E8F0] flex flex-col h-full overflow-hidden"
     >
       {/* Sidebar Header */}
-      <div className="px-3 py-2.5 border-b border-[#E2E8F0] bg-[#F4F6F9] flex items-center justify-between gap-2 shrink-0">
-        <div>
-          <p className="text-xs font-bold text-[#061B3A]">Danh sách Slide</p>
-          <p className="text-[11px] font-mono text-slate-500 tabular-nums">
-            {slides.length} slides · Kéo để sắp xếp
-          </p>
+      <div className="px-3 py-2.5 border-b border-[#E2E8F0] bg-[#F4F6F9] space-y-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold text-[#061B3A]">Danh sách Slide</p>
+            <p className="text-[11px] font-mono text-slate-500 tabular-nums">
+              {slides.length} slides · Kéo để sắp xếp
+            </p>
+          </div>
         </div>
-        <button
-          type="button"
-          data-testid="add-slide-btn"
-          onClick={() => onAddSlideAfter(currentIndex)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0066B3] hover:bg-[#005291] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Thêm</span>
-        </button>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            data-testid="add-slide-btn"
+            onClick={() => onAddSlideAfter(currentIndex)}
+            className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-[#0066B3] hover:bg-[#005291] text-white text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Slide mẫu</span>
+          </button>
+          <button
+            type="button"
+            data-testid="add-blank-slide-btn"
+            onClick={() => onAddBlankSlideAfter(currentIndex)}
+            title="Tạo slide trắng tự do để tự thêm bảng, biểu đồ, ảnh..."
+            className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-white hover:bg-[#F37021] text-[#061B3A] hover:text-white border border-[#F37021]/45 text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <FilePlus2 className="w-3.5 h-3.5 text-[#F37021] group-hover:text-white" />
+            <span>Slide trắng</span>
+          </button>
+        </div>
       </div>
 
       {/* Scrollable Slide Thumbnails */}

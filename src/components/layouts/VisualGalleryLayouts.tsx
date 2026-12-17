@@ -28,8 +28,6 @@ interface GalleryLayoutProps {
 export const BentoGalleryLayout: React.FC<GalleryLayoutProps> = ({
   slide,
   customImages,
-  onReplaceImage,
-  onResetImage,
 }) => {
   const ctx = useCanvasEditor();
   const bento = slide.bento;
@@ -80,21 +78,19 @@ export const BentoGalleryLayout: React.FC<GalleryLayoutProps> = ({
             >
               <EditableImageFrame
                 imageKey={bento.images[0].imageKey}
-                customUrl={bento.images[0].customUrl ?? customImages[bento.images[0].imageKey]}
+                customUrl={
+                  bento.images[0].customUrl !== undefined
+                    ? bento.images[0].customUrl
+                    : customImages[bento.images[0].imageKey]
+                }
                 caption={bento.images[0].caption}
                 fit={bento.images[0].fit}
                 compact
-                onReplaceImage={(k, url) => {
-                  onReplaceImage(k, url);
-                  updateImageSlot(0, { customUrl: url });
-                }}
-                onResetImage={(k) => {
-                  onResetImage(k);
-                  updateImageSlot(0, { customUrl: undefined });
-                }}
+                onReplaceImage={(_, url) => updateImageSlot(0, { customUrl: url })}
+                onResetImage={() => updateImageSlot(0, { customUrl: '' })}
                 onChangeFit={(fit) => updateImageSlot(0, { fit })}
                 onChangeAssetKey={(imageKey) =>
-                  updateImageSlot(0, { imageKey, customUrl: undefined })
+                  updateImageSlot(0, { imageKey, customUrl: '' })
                 }
               />
             </DraggableResizableBox>
@@ -109,21 +105,17 @@ export const BentoGalleryLayout: React.FC<GalleryLayoutProps> = ({
             >
               <EditableImageFrame
                 imageKey={slot.imageKey}
-                customUrl={slot.customUrl ?? customImages[slot.imageKey]}
+                customUrl={
+                  slot.customUrl !== undefined ? slot.customUrl : customImages[slot.imageKey]
+                }
                 caption={slot.caption}
                 fit={slot.fit}
                 compact
-                onReplaceImage={(k, url) => {
-                  onReplaceImage(k, url);
-                  updateImageSlot(i + 1, { customUrl: url });
-                }}
-                onResetImage={(k) => {
-                  onResetImage(k);
-                  updateImageSlot(i + 1, { customUrl: undefined });
-                }}
+                onReplaceImage={(_, url) => updateImageSlot(i + 1, { customUrl: url })}
+                onResetImage={() => updateImageSlot(i + 1, { customUrl: '' })}
                 onChangeFit={(fit) => updateImageSlot(i + 1, { fit })}
                 onChangeAssetKey={(imageKey) =>
-                  updateImageSlot(i + 1, { imageKey, customUrl: undefined })
+                  updateImageSlot(i + 1, { imageKey, customUrl: '' })
                 }
               />
             </DraggableResizableBox>
@@ -207,8 +199,6 @@ export const BentoGalleryLayout: React.FC<GalleryLayoutProps> = ({
 export const PhotoShowcaseLayout: React.FC<GalleryLayoutProps> = ({
   slide,
   customImages,
-  onReplaceImage,
-  onResetImage,
 }) => {
   const ctx = useCanvasEditor();
   const showcase = slide.photoShowcase;
@@ -259,20 +249,14 @@ export const PhotoShowcaseLayout: React.FC<GalleryLayoutProps> = ({
           >
             <EditableImageFrame
               imageKey={slot.imageKey}
-              customUrl={slot.customUrl ?? customImages[slot.imageKey]}
+              customUrl={slot.customUrl !== undefined ? slot.customUrl : customImages[slot.imageKey]}
               caption={slot.caption}
               fit={slot.fit}
-              onReplaceImage={(k, url) => {
-                onReplaceImage(k, url);
-                updateImageSlot(idx, { customUrl: url });
-              }}
-              onResetImage={(k) => {
-                onResetImage(k);
-                updateImageSlot(idx, { customUrl: undefined });
-              }}
+              onReplaceImage={(_, url) => updateImageSlot(idx, { customUrl: url })}
+              onResetImage={() => updateImageSlot(idx, { customUrl: '' })}
               onChangeFit={(fit) => updateImageSlot(idx, { fit })}
               onChangeAssetKey={(imageKey) =>
-                updateImageSlot(idx, { imageKey, customUrl: undefined })
+                updateImageSlot(idx, { imageKey, customUrl: '' })
               }
             />
           </DraggableResizableBox>

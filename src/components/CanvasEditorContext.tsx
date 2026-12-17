@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { GripVertical, Maximize2 } from 'lucide-react';
+import { GripVertical, Maximize2, Trash2 } from 'lucide-react';
 import type { BlockTransform, InlineTextStyle, SlideData } from '../types/presentation';
 import type { CollaboratorPresenceRecord } from '../firebase/rbac';
-import { snapToGrid } from '../utils/editorHelpers';
+import { hideSlideElement, snapToGrid } from '../utils/editorHelpers';
 
 export interface CanvasEditorContextValue {
   canEdit: boolean;
@@ -172,10 +172,22 @@ export const DraggableResizableBox: React.FC<DraggableResizableBoxProps> = ({
   const ctx = useCanvasEditor();
   const isEditMode = Boolean(ctx?.isEditMode);
   const isLocked = Boolean(ctx?.isLocked || ctx?.slide.positionsLocked);
+  const isHidden = Boolean(ctx?.slide.hiddenElements?.includes(blockId));
   const saved: BlockTransform = ctx?.slide.blockTransforms?.[blockId] ?? { dx: 0, dy: 0 };
 
   const [liveTransform, setLiveTransform] = useState<BlockTransform | null>(null);
   const activeTransform = liveTransform ?? saved;
+
+  if (isHidden) {
+    return null;
+  }
+
+  const handleDeleteBlock = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!ctx || !ctx.isEditMode) return;
+    ctx.onUpdateSlide(hideSlideElement(ctx.slide, blockId));
+  };
 
   const editingPeer = ctx?.canEdit
     ? ctx.activeSlidePeers?.find(
@@ -314,6 +326,20 @@ export const DraggableResizableBox: React.FC<DraggableResizableBoxProps> = ({
 
       {children}
 
+      {isEditMode && (
+        <button
+          type="button"
+          onClick={handleDeleteBlock}
+          aria-label={`Xóa ${label}`}
+          title={`Xóa phần tử "${label}" khỏi slide (Ctrl+Z để hoàn tác)`}
+          data-testid={`delete-block-${blockId}`}
+          className="absolute -top-2.5 right-2 z-20 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold shadow-sm opacity-0 group-hover/block:opacity-100 focus:opacity-100 cursor-pointer transition-opacity"
+        >
+          <Trash2 className="w-3 h-3" />
+          <span>Xóa</span>
+        </button>
+      )}
+
       {isEditMode && !isLocked && (
         <>
           <button
@@ -340,7 +366,7 @@ export const DraggableResizableBox: React.FC<DraggableResizableBoxProps> = ({
           </button>
 
           {(hasMove || hasResize) && (
-            <span className="pointer-events-none absolute -top-2.5 right-2 z-20 px-1.5 py-0.5 rounded bg-[#061B3A]/85 text-white font-mono text-[10px] opacity-0 group-hover/block:opacity-100">
+            <span className="pointer-events-none absolute -top-2.5 right-16 z-20 px-1.5 py-0.5 rounded bg-[#061B3A]/85 text-white font-mono text-[10px] opacity-0 group-hover/block:opacity-100">
               {activeTransform.dx},{activeTransform.dy}
             </span>
           )}

@@ -15,10 +15,10 @@ export const slidesPart2: SlideData[] = [
       chapterIndex: '03',
       sectionBadge: 'Bảng 3.1 – 3.7 & Biểu đồ 3.1',
       topics: [
-        '3.1 & 3.2. Khả năng thanh khoản, cơ cấu nguồn vốn & bảo đảm nợ',
-        '3.3. Hiệu quả luân chuyển vốn, công nợ & chu kỳ chuyển đổi tiền (CCC)',
-        '3.4 & 3.5. Tỷ suất sinh lời, chất lượng dòng tiền & tự tài trợ (Biểu đồ 3.1)',
-        '3.6 & 3.7. Phân rã ROE theo DuPont & đánh giá chung năng lực tài chính',
+        'Khả năng thanh khoản, cơ cấu nguồn vốn và mức độ bảo đảm nghĩa vụ nợ',
+        'Hiệu quả luân chuyển vốn, quản trị công nợ và chu kỳ chuyển đổi tiền (CCC)',
+        'Khả năng sinh lời (ROA, ROE, EPS), chất lượng dòng tiền và năng lực tự tài trợ',
+        'Phân rã ROE theo mô hình DuPont và đánh giá tổng hợp năng lực tài chính FPT',
       ],
     },
     speakerNotes: [
@@ -34,7 +34,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Phân tích Năng lực Tài chính',
     layout: 'data-chart',
     theme: 'light',
-    kicker: '3.1. Khả năng thanh khoản · Bảng 3.1',
+    kicker: 'Khả năng thanh khoản · Bảng 3.1',
     title: 'Hệ số Thanh khoản Cải thiện đều, Vốn Lưu động Ròng Tăng 3,1 lần',
     subtitle: 'Hệ số thanh toán hiện hành tăng từ 1,18 lên 1,40 lần; vốn lưu động ròng mở rộng từ 5.357.267 lên 16.612.509 triệu đồng.',
     chart: {
@@ -106,7 +106,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Phân tích Năng lực Tài chính',
     layout: 'ecosystem-matrix',
     theme: 'muted',
-    kicker: '3.2. Cơ cấu nguồn vốn và khả năng thanh toán nợ · Bảng 3.2',
+    kicker: 'Cơ cấu nguồn vốn và khả năng thanh toán nợ · Bảng 3.2',
     title: 'Hệ số Nợ Ổn định ~50%, Vị thế Tiền Ròng Đạt +19.079.605 triệu đồng',
     subtitle: 'Sức chịu đựng đòn bẩy vững vàng với TIE đạt 17,11 lần và nguồn vốn dài hạn vượt TSDH 1,55 lần, nhưng vay ngắn hạn chiếm 90,97% tổng vay.',
     matrix: {
@@ -148,7 +148,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Phân tích Năng lực Tài chính',
     layout: 'big-kpi',
     theme: 'light',
-    kicker: '3.2. Phân tích Sâu Đòn bẩy Tài chính & Nghĩa vụ Trả nợ Gốc',
+    kicker: 'Phân tích Sâu Đòn bẩy Tài chính & Nghĩa vụ Trả nợ Gốc',
     title: 'Đòn bẩy Dương Suốt 5 năm, nhưng Luân chuyển Nợ Gốc Rất Lớn',
     subtitle: 'Tỷ suất sinh lời cơ bản (BEP) vượt trội chi phí lãi vay bình quân trong cả 5 năm, song quy mô đảo nợ năm 2025 đòi hỏi dự báo dòng tiền sát sao.',
     kpis: [
@@ -194,7 +194,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Phân tích Năng lực Tài chính',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '3.3. Hiệu quả luân chuyển vốn · Bảng 3.3',
+    kicker: 'Hiệu quả luân chuyển vốn · Bảng 3.3',
     title: 'Quản trị Hàng tồn kho, Công nợ và Chu kỳ Chuyển đổi Tiền (CCC)',
     subtitle: 'Tồn kho tinh gọn còn 16,72 ngày, nhưng kỳ thu tiền khách hàng tăng lên 60,57 ngày năm 2025 đẩy CCC lên 43,20 ngày.',
     matrix: {
@@ -236,7 +236,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Phân tích Năng lực Tài chính',
     layout: 'data-chart',
     theme: 'muted',
-    kicker: '3.3. Diễn biến Chu kỳ Tiền & Bảng 3.4 Hiệu suất Sử dụng Tài sản',
+    kicker: 'Diễn biến Chu kỳ Tiền & Bảng 3.4 Hiệu suất Sử dụng Tài sản',
     title: 'Mỗi Ngày Chậm Thu tiền Tương ứng ~192.090 triệu đồng Vốn Lưu động',
     subtitle: 'Vòng quay tổng tài sản giảm từ 0,95 (2024) xuống 0,88 vòng (2025) do tài sản tài chính ngắn hạn và công nợ mở rộng nhanh hơn doanh thu.',
     chart: {
@@ -308,7 +308,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Phân tích Năng lực Tài chính',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '3.4. Khả năng sinh lời · Bảng 3.5',
+    kicker: 'Khả năng sinh lời · Bảng 3.5',
     title: 'ROE Duy trì Vùng Cao 26,73%–28,72%, EPS Tăng Đều Lên 5.216 đồng/cp',
     subtitle: 'Biên LNST đạt đỉnh 16,02% năm 2025, trong khi ROA (14,03%) và ROE (28,27%) lùi nhẹ từ đỉnh 2024 do tài sản bình quân mở rộng nhanh.',
     matrix: {
@@ -349,7 +349,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Phân tích Năng lực Tài chính',
     layout: 'data-chart',
     theme: 'muted',
-    kicker: '3.5. Chất lượng dòng tiền & tự tài trợ · Biểu đồ 3.1 & Bảng 3.6',
+    kicker: 'Chất lượng dòng tiền & tự tài trợ · Biểu đồ 3.1 & Bảng 3.6',
     title: 'Biểu đồ 3.1: So sánh LNST và CFO cùng Áp lực Capex Tăng 55,65%',
     subtitle: 'CFO vượt LNST ở 3/5 năm (2021, 2023, 2024) nhưng giảm dưới LNST năm 2025 (90,24%) khi Capex vọt lên 5.097.919 triệu đồng.',
     chart: {
@@ -409,7 +409,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Phân tích Năng lực Tài chính',
     layout: 'comparison-grid',
     theme: 'light',
-    kicker: '3.6. Phân tích DuPont · Bảng 3.7',
+    kicker: 'Phân tích DuPont · Bảng 3.7',
     title: 'Phân rã ROE (DuPont): ROS Kéo Tăng +1,95 đ.%, Vòng quay TS Kéo Giảm −2,41 đ.%',
     subtitle: 'ROE 2021–2024 tăng bền vững dù đòn bẩy giảm (2,38 → 2,01 lần); năm 2025 ROE lùi nhẹ về 28,27% hoàn toàn do suy giảm vòng quay tổng tài sản.',
     comparison: {
@@ -485,7 +485,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Phân tích Năng lực Tài chính',
     layout: 'quote',
     theme: 'muted',
-    kicker: '3.7. Đánh giá chung năng lực tài chính',
+    kicker: 'Đánh giá chung năng lực tài chính',
     title: 'Nền tảng Tự chủ Tài chính Vững mạnh Song hành 4 Cảnh báo Năm 2025',
     quote: {
       statement:
@@ -529,10 +529,10 @@ export const slidesPart2: SlideData[] = [
       chapterIndex: '04',
       sectionBadge: 'Bảng 4.1 – 4.10 · Cập nhật 10T/2026',
       topics: [
-        '4.1 & 4.2. Lợi thế ngành 3 lĩnh vực, cơ cấu khối (Bảng 4.1) & lợi thế cạnh tranh',
-        '4.3. Ma trận đối thủ 6 phân khúc, đối chiếu quy mô, thị phần & 5 áp lực Porter',
-        '4.4. Tác động đến lợi nhuận: CNTT quốc tế vs nội địa & Cầu nối LNTT (Bảng 4.7)',
-        '4.5 & 4.6. Cập nhật tách hợp nhất FPT Telecom, KQKD 10T/2026 & Kết luận',
+        'Lợi thế ngành ở 3 lĩnh vực, cơ cấu sinh lời theo khối (Bảng 4.1) và năng lực cạnh tranh cốt lõi',
+        'Ma trận đối thủ 6 phân khúc, đối chiếu quy mô, thị phần và mô hình 5 áp lực Porter',
+        'Tác động cạnh tranh đến lợi nhuận: CNTT quốc tế vs nội địa & Cầu nối LNTT 2024–2025',
+        'Cập nhật tách hợp nhất FPT Telecom từ 01/01/2026, kết quả 10 tháng 2026 và kết luận',
       ],
     },
     speakerNotes: [
@@ -548,13 +548,13 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'interactive-tabs',
     theme: 'light',
-    kicker: '4.1. Lợi thế ngành và cơ hội phát triển theo từng lĩnh vực',
+    kicker: 'Lợi thế ngành và cơ hội phát triển theo từng lĩnh vực',
     title: 'Cơ hội Tăng trưởng và Giới hạn Thị trường tại 3 Ngành FPT Tham gia',
     subtitle: 'Lợi thế ngành tạo điều kiện thuận lợi chung; chuyển hóa thành lợi nhuận bền vững phụ thuộc năng lực cạnh tranh riêng của doanh nghiệp.',
     tabs: [
       {
         id: 'it-ai',
-        label: '4.1.1. CNTT, CĐS & AI',
+        label: 'CNTT, CĐS & AI',
         metricLabel: 'Công nghiệp Công nghệ số VN 2025',
         metricValue: '~215 tỷ USD (+36% YoY)',
         summary: 'Nhu cầu hiện đại hóa hệ thống, Cloud, dữ liệu, an ninh mạng và AI mở rộng dư địa dịch vụ CNTT trong nước và thuê ngoài quốc tế.',
@@ -568,7 +568,7 @@ export const slidesPart2: SlideData[] = [
       },
       {
         id: 'telecom-idc',
-        label: '4.1.2. Viễn thông & Hạ tầng số',
+        label: 'Viễn thông & Hạ tầng số',
         metricLabel: 'Tổng công suất IDC VN (12/2025)',
         metricValue: '104 MW · Cáp quang 87,6%',
         summary: 'Internet thuê bao tạo nguồn thu định kỳ; dữ liệu và AI thúc đẩy IDC & Cloud, nhưng thị trường băng rộng hộ gia đình đã gần bão hòa.',
@@ -582,13 +582,13 @@ export const slidesPart2: SlideData[] = [
       },
       {
         id: 'edu-hr',
-        label: '4.1.3. Giáo dục & Nguồn nhân lực',
+        label: 'Giáo dục & Nguồn nhân lực',
         metricLabel: 'Động lực đào tạo công nghệ',
         metricValue: 'AI · Dữ liệu · Bán dẫn',
         summary: 'Nhu cầu kỹ sư AI, dữ liệu, bán dẫn và an ninh mạng mở rộng thị trường đào tạo gắn kết trực tiếp với doanh nghiệp.',
         bullets: [
           'FPT có ưu thế kết nối chương trình đào tạo thực tiễn với hệ sinh thái công nghệ nội bộ (FPT, 2026a).',
-          'Đ đặc thù ngành đòi hỏi vốn đầu tư cơ sở vật chất lớn, đội ngũ giảng viên chất lượng và thời gian hoàn vốn dài.',
+          'Đặc thù ngành đòi hỏi vốn đầu tư cơ sở vật chất lớn, đội ngũ giảng viên chất lượng và thời gian hoàn vốn dài.',
           'Hiệu quả sinh lời phụ thuộc trực tiếp vào quy mô tuyển sinh, chất lượng đầu ra và tỷ lệ khai thác công suất cơ sở đào tạo.',
         ],
         accent: 'green',
@@ -608,7 +608,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'data-chart',
     theme: 'muted',
-    kicker: '4.2.1. Cơ cấu doanh thu và khả năng sinh lời theo khối · Bảng 4.1',
+    kicker: 'Cơ cấu doanh thu và khả năng sinh lời theo khối · Bảng 4.1',
     title: 'Công nghệ Dẫn đầu Doanh thu (63,4%), Viễn thông Vượt trội Biên LNTT (22,4%)',
     subtitle: 'Toàn Tập đoàn 2025 đạt 70.112.825 triệu đồng doanh thu và 13.043.633 triệu đồng LNTT (biên 18,6%).',
     chart: {
@@ -668,7 +668,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'split-image',
     theme: 'light',
-    kicker: '4.2.2. Các lợi thế cạnh tranh chủ yếu',
+    kicker: 'Các lợi thế cạnh tranh chủ yếu',
     title: 'Ba Trụ cột Lợi thế Cạnh tranh: Quốc tế hóa, Dịch vụ Đồng bộ & Hệ sinh thái',
     subtitle: 'Năm 2025, dịch vụ CNTT nước ngoài ghi nhận giá trị ký mới 40.636.000 triệu đồng (+23,2%) và thắng 26 dự án quy mô trên 10 triệu USD.',
     splitMedia: {
@@ -708,7 +708,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'ecosystem-matrix',
     theme: 'muted',
-    kicker: '4.3. Đối thủ cạnh tranh trong nước và quốc tế · Bảng 4.2',
+    kicker: 'Đối thủ cạnh tranh trong nước và quốc tế · Bảng 4.2',
     title: 'Ma trận Nhận diện Đối thủ theo 6 Phân khúc & Cơ chế Tác động',
     subtitle: 'Xác định đối thủ dựa trên giao thoa sản phẩm, khách hàng và thị trường; tách bạch IDC (trung tâm dữ liệu) và Cloud (điện toán đám mây).',
     matrix: {
@@ -744,7 +744,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'comparison-grid',
     theme: 'light',
-    kicker: '4.3.1. Đối chiếu quy mô đối thủ đại diện (rút gọn) · Bảng 4.3',
+    kicker: 'Đối chiếu quy mô đối thủ đại diện (rút gọn) · Bảng 4.3',
     title: 'So sánh Tham khảo Cấp Tập đoàn: FPT, Viettel và CMC (triệu đồng)',
     subtitle: 'Viettel vượt trội về quy mô hạ tầng viễn thông, trong khi CMC giao thoa gần với dịch vụ CNTT; FPT giữ vị thế cân bằng giữa quy mô và biên LNTT 18,6%.',
     comparison: {
@@ -810,7 +810,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'data-chart',
     theme: 'muted',
-    kicker: '4.3.2. Thị trường cạnh tranh · Bảng 4.4 (FPTS 2025; TelecomLead 2026)',
+    kicker: 'Thị trường cạnh tranh · Bảng 4.4 (FPTS 2025; TelecomLead 2026)',
     title: 'Thị phần Băng rộng Cố định: FPT Đi ngang 17,5%, Viettel Mở rộng lên 44,5%',
     subtitle: 'Viettel và VNPT nắm vị trí thống lĩnh thị trường (Báo ĐT Chính phủ, 2025); ở mảng IDC, FPT Telecom đứng thứ tư về tương quan thị phần (11%).',
     chart: {
@@ -876,7 +876,7 @@ export const slidesPart2: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '4.3.2. Phân tích cấu trúc ngành theo M. Porter · Bảng 4.5',
+    kicker: 'Phân tích cấu trúc ngành theo M. Porter · Bảng 4.5',
     title: 'Đánh giá Năm Áp lực Cạnh tranh trên 3 Lĩnh vực Hoạt động của FPT',
     subtitle: 'Áp lực đối thủ hiện hữu ở mức Cao trên cả 3 ngành; riêng Công nghệ chịu thêm áp lực Cao từ khách hàng, nhân lực/GPU và sản phẩm thay thế AI.',
     matrix: {

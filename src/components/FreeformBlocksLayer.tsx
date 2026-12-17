@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GripVertical, Maximize2, Trash2 } from 'lucide-react';
-import type { FreeformBlock, ImageAssetKey, SlideData } from '../types/presentation';
+import { GripVertical, Maximize2, Pencil, Plus, Minus, Trash2 } from 'lucide-react';
+import type {
+  ChartKind,
+  FreeformBlock,
+  FreeformTableData,
+  ImageAssetKey,
+  SlideData,
+} from '../types/presentation';
 import type { CollaboratorPresenceRecord } from '../firebase/rbac';
 import { snapToGrid } from '../utils/editorHelpers';
 import { AnimatedChart } from './AnimatedChart';
@@ -21,6 +27,16 @@ interface FreeformBlocksLayerProps {
   onReportActivity?: (fieldKey: string | null, customLabel?: string) => void;
 }
 
+const CHART_KIND_OPTIONS: { kind: ChartKind; label: string }[] = [
+  { kind: 'grouped-bar', label: 'Cột nhóm' },
+  { kind: 'line', label: 'Đường xu hướng' },
+  { kind: 'donut', label: 'Donut tỷ trọng' },
+  { kind: 'horizontal-bar', label: 'Cột ngang' },
+  { kind: 'waterfall', label: 'Thác nước' },
+];
+
+const SERIES_COLORS = ['#0066B3', '#F37021', '#0DB14B', '#061B3A'] as const;
+
 export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
   slide,
   isEditMode,
@@ -29,12 +45,12 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
   activeSlidePeers = [],
   customImages,
   onUpdateSlide,
-  onResetImage,
   onDraggingChange,
   onReportActivity,
 }) => {
   const blocks = slide.freeBlocks ?? [];
   const [liveBlock, setLiveBlock] = useState<FreeformBlock | null>(null);
+  const [editingChartId, setEditingChartId] = useState<string | null>(null);
   const textTimersRef = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
@@ -45,6 +61,10 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    if (!isEditMode) setEditingChartId(null);
+  }, [isEditMode, slide.id]);
+
   if (blocks.length === 0) return null;
 
   const updateBlock = (nextBlock: FreeformBlock) => {
@@ -53,8 +73,13 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
   };
 
   const removeBlock = (id: string) => {
+    if (editingChartId === id) setEditingChartId(null);
     const nextBlocks = blocks.filter((b) => b.id !== id);
     onUpdateSlide({ ...slide, freeBlocks: nextBlocks });
+  };
+
+  const updateTableData = (block: FreeformBlock, tableData: FreeformTableData) => {
+    updateBlock({ ...block, tableData });
   };
 
   const startDrag = (block: FreeformBlock, e: React.PointerEvent<HTMLButtonElement>) => {
@@ -96,14 +121,14 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
     onDraggingChange?.(true);
     onReportActivity?.(`resize:free:${block.id}`, 'Đang đổi kích thước khối tự do');
     let latest = { ...block };
-    const minW = block.kind === 'icon' || block.kind === 'gif' ? 108 : 180;
-    const minH = block.kind === 'icon' || block.kind === 'gif' ? 96 : 84;
+    const minW = block.kind === 'icon' || block.kind === 'gif' ? 108 : block.kind === 'table' ? 320 : 180;
+    const minH = block.kind === 'icon' || block.kind === 'gif' ? 96 : block.kind === 'table' ? 140 : 84;
 
     const onMove = (ev: PointerEvent) => {
       latest = {
         ...block,
-        width: Math.max(minW, Math.min(920, snapToGrid(block.width + (ev.clientX - startX)))),
-        height: Math.max(minH, Math.min(540, snapToGrid(block.height + (ev.clientY - startY)))),
+        width: Math.max(minW, Math.min(1180, snapToGrid(block.width + (ev.clientX - startX)))),
+        height: Math.max(minH, Math.min(620, snapToGrid(block.height + (ev.clientY - startY)))),
       };
       setLiveBlock(latest);
     };
@@ -141,7 +166,11 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                 ? 'Icon FPT'
                 : block.kind === 'gif'
                   ? 'Ảnh GIF động'
-                  : 'Biểu đồ';
+                  : block.kind === 'table'
+                    ? 'Bảng dữ liệu'
+                    : 'Biểu đồ';
+
+        const isEditingThisChart = isEditMode && block.kind === 'chart' && editingChartId === block.id;
 
         return (
           <div
@@ -158,7 +187,7 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
               height: block.height,
               ...(editingPeer ? { boxShadow: `0 0 0 2px ${editingPeer.accentColor}` } : {}),
             }}
-            className={`pointer-events-auto absolute rounded-2xl bg-white/95 backdrop-blur-xs border shadow-md flex flex-col ${
+            className={`pointer-events-auto absolute rounded-2xl bg-white/97 backdrop-blur-xs border shadow-md flex flex-col ${
               isEditMode
                 ? 'border-[#0066B3]/60 ring-2 ring-[#0066B3]/15'
                 : 'border-[#E2E8F0]'
@@ -177,22 +206,114 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
             )}
 
             {isEditMode && (
-              <div className="flex items-center justify-between gap-2 px-2.5 py-1 bg-[#061B3A] text-white rounded-t-2xl text-[11px]">
+              <div className="flex items-center justify-between gap-2 px-2.5 py-1 bg-[#061B3A] text-white rounded-t-2xl text-[11px] shrink-0">
                 <button
                   type="button"
                   disabled={isLocked}
                   onPointerDown={(e) => startDrag(block, e)}
                   aria-label="Kéo khối tự do"
-                  className="inline-flex items-center gap-1 font-semibold cursor-grab active:cursor-grabbing disabled:opacity-50"
+                  className="inline-flex items-center gap-1 font-semibold cursor-grab active:cursor-grabbing disabled:opacity-50 shrink-0"
                 >
                   <GripVertical className="w-3.5 h-3.5 text-[#FF9859]" />
                   <span>{kindLabel}</span>
                 </button>
+
+                {/* Inline Table Row/Col Controls */}
+                {block.kind === 'table' && block.tableData && (
+                  <div className="flex items-center gap-1 ml-auto mr-1">
+                    <button
+                      type="button"
+                      data-testid="table-add-row-btn"
+                      onClick={() => {
+                        const td = block.tableData!;
+                        const nextRowIdx = td.rows.length + 1;
+                        const newRow = td.headers.map((h, ci) =>
+                          ci === 0 && /^stt$/i.test(h.trim()) ? String(nextRowIdx) : ''
+                        );
+                        updateTableData(block, { ...td, rows: [...td.rows, newRow] });
+                      }}
+                      title="Thêm hàng mới"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[10px] font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-2.5 h-2.5" />
+                      Hàng
+                    </button>
+                    <button
+                      type="button"
+                      disabled={block.tableData.rows.length <= 1}
+                      onClick={() => {
+                        const td = block.tableData!;
+                        if (td.rows.length <= 1) return;
+                        updateTableData(block, { ...td, rows: td.rows.slice(0, -1) });
+                      }}
+                      title="Xóa hàng cuối"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/25 disabled:opacity-35 text-[10px] font-semibold cursor-pointer"
+                    >
+                      <Minus className="w-2.5 h-2.5" />
+                      Hàng
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="table-add-col-btn"
+                      onClick={() => {
+                        const td = block.tableData!;
+                        const nextHeaders = [...td.headers, `Cột ${td.headers.length + 1}`];
+                        const nextRows = td.rows.map((r) => [...r, '']);
+                        updateTableData(block, { ...td, headers: nextHeaders, rows: nextRows });
+                      }}
+                      title="Thêm cột mới"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[10px] font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-2.5 h-2.5" />
+                      Cột
+                    </button>
+                    <button
+                      type="button"
+                      disabled={block.tableData.headers.length <= 2}
+                      onClick={() => {
+                        const td = block.tableData!;
+                        if (td.headers.length <= 2) return;
+                        updateTableData(block, {
+                          ...td,
+                          headers: td.headers.slice(0, -1),
+                          rows: td.rows.map((r) => r.slice(0, -1)),
+                        });
+                      }}
+                      title="Xóa cột cuối"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/25 disabled:opacity-35 text-[10px] font-semibold cursor-pointer"
+                    >
+                      <Minus className="w-2.5 h-2.5" />
+                      Cột
+                    </button>
+                  </div>
+                )}
+
+                {/* Inline Chart Data Editor Toggle */}
+                {block.kind === 'chart' && block.chartConfig && (
+                  <button
+                    type="button"
+                    data-testid="free-chart-edit-data-btn"
+                    onClick={() =>
+                      setEditingChartId((cur) => (cur === block.id ? null : block.id))
+                    }
+                    className={`ml-auto mr-1 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${
+                      isEditingThisChart
+                        ? 'bg-[#F37021] text-white'
+                        : 'bg-white/15 hover:bg-white/25 text-white'
+                    }`}
+                  >
+                    <Pencil className="w-2.5 h-2.5" />
+                    <span>{isEditingThisChart ? 'Xem biểu đồ' : 'Sửa số liệu'}</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
+                  data-testid={`delete-free-block-${block.id}`}
                   onClick={() => removeBlock(block.id)}
                   aria-label="Xóa khối này"
-                  className="p-0.5 rounded hover:bg-white/15 text-white/80 hover:text-white cursor-pointer"
+                  title="Xóa phần tử này (Ctrl+Z để hoàn tác)"
+                  className="p-0.5 rounded hover:bg-red-500/80 text-white/80 hover:text-white cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -248,8 +369,11 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                 <EditableImageFrame
                   imageKey={block.imageKey ?? 'boardroom'}
                   customUrl={
-                    block.customImageUrl ??
-                    (block.imageKey ? customImages[block.imageKey] : undefined)
+                    block.customImageUrl !== undefined
+                      ? block.customImageUrl
+                      : block.imageKey
+                        ? customImages[block.imageKey]
+                        : undefined
                   }
                   caption={block.imageCaption ?? ''}
                   fit={block.imageFit ?? 'cover'}
@@ -258,23 +382,288 @@ export const FreeformBlocksLayer: React.FC<FreeformBlocksLayerProps> = ({
                     updateBlock({ ...block, customImageUrl: dataUrl })
                   }
                   onResetImage={() => {
-                    onResetImage(block.imageKey ?? 'boardroom');
-                    updateBlock({ ...block, customImageUrl: undefined });
+                    updateBlock({ ...block, customImageUrl: '' });
                   }}
                   onChangeFit={(fit) => updateBlock({ ...block, imageFit: fit })}
                   onChangeAssetKey={(imageKey) =>
-                    updateBlock({ ...block, imageKey, customImageUrl: undefined })
+                    updateBlock({ ...block, imageKey, customImageUrl: '' })
                   }
                   onRemoveSlot={isEditMode ? () => removeBlock(block.id) : undefined}
                 />
               )}
 
+              {block.kind === 'table' && block.tableData && (
+                <div className="flex-1 min-h-0 flex flex-col gap-2">
+                  {(block.tableData.title || isEditMode) && (
+                    <div
+                      contentEditable={isEditMode}
+                      suppressContentEditableWarning
+                      spellCheck={false}
+                      onFocus={() => onReportActivity?.(`free:${block.id}`, 'Đang sửa tiêu đề bảng')}
+                      onBlur={(e) => {
+                        const title = (e.currentTarget.textContent ?? '').trim();
+                        if (title !== (block.tableData?.title ?? '')) {
+                          updateTableData(block, { ...block.tableData!, title });
+                        }
+                        onReportActivity?.(null);
+                      }}
+                      className="font-display font-bold text-sm text-[#061B3A] outline-none px-1"
+                    >
+                      {block.tableData.title || 'Tiêu đề bảng'}
+                    </div>
+                  )}
+
+                  <div className="flex-1 min-h-0 overflow-auto rounded-xl border border-[#0066B3]/25">
+                    <table className="w-full border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#061B3A] text-white">
+                          {block.tableData.headers.map((header, colIdx) => (
+                            <th
+                              key={`th-${colIdx}`}
+                              className="px-2.5 py-2 text-left font-bold border-r border-white/15 last:border-r-0 whitespace-nowrap"
+                            >
+                              <div
+                                contentEditable={isEditMode}
+                                suppressContentEditableWarning
+                                spellCheck={false}
+                                onFocus={() =>
+                                  onReportActivity?.(`free:${block.id}`, 'Đang sửa tiêu đề cột bảng')
+                                }
+                                onBlur={(e) => {
+                                  const nextVal = (e.currentTarget.textContent ?? '').trim();
+                                  if (nextVal !== header) {
+                                    const headers = block.tableData!.headers.map((h, i) =>
+                                      i === colIdx ? nextVal : h
+                                    );
+                                    updateTableData(block, { ...block.tableData!, headers });
+                                  }
+                                  onReportActivity?.(null);
+                                }}
+                                className="outline-none min-w-[28px]"
+                              >
+                                {header}
+                              </div>
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {block.tableData.rows.map((row, rowIdx) => (
+                          <tr
+                            key={`tr-${rowIdx}`}
+                            className={rowIdx % 2 === 0 ? 'bg-white' : 'bg-[#F4F6F9]/80'}
+                          >
+                            {block.tableData!.headers.map((_, colIdx) => {
+                              const cellVal = row[colIdx] ?? '';
+                              return (
+                                <td
+                                  key={`td-${rowIdx}-${colIdx}`}
+                                  className={`px-2.5 py-1.5 border-r border-slate-200/75 last:border-r-0 align-top text-slate-800 ${
+                                    colIdx === 0 ? 'font-mono font-semibold text-[#061B3A] w-10' : ''
+                                  } ${colIdx === 2 ? 'font-mono tabular-nums' : ''}`}
+                                >
+                                  <div
+                                    contentEditable={isEditMode}
+                                    suppressContentEditableWarning
+                                    spellCheck={false}
+                                    onFocus={() =>
+                                      onReportActivity?.(`free:${block.id}`, 'Đang nhập dữ liệu bảng')
+                                    }
+                                    onBlur={(e) => {
+                                      const nextVal = (e.currentTarget.textContent ?? '').trim();
+                                      if (nextVal !== cellVal) {
+                                        const nextRows = block.tableData!.rows.map((r, rI) => {
+                                          if (rI !== rowIdx) return r;
+                                          const padded = [...r];
+                                          while (padded.length < block.tableData!.headers.length) {
+                                            padded.push('');
+                                          }
+                                          padded[colIdx] = nextVal;
+                                          return padded;
+                                        });
+                                        updateTableData(block, { ...block.tableData!, rows: nextRows });
+                                      }
+                                      onReportActivity?.(null);
+                                    }}
+                                    className={`outline-none min-h-[18px] leading-snug ${
+                                      isEditMode ? 'cursor-text focus:bg-blue-50/70 rounded px-0.5' : ''
+                                    }`}
+                                  >
+                                    {cellVal}
+                                  </div>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
               {block.kind === 'chart' && block.chartConfig && (
-                <AnimatedChart
-                  config={block.chartConfig}
-                  isEditMode={isEditMode}
-                  onUpdateConfig={(chartConfig) => updateBlock({ ...block, chartConfig })}
-                />
+                isEditingThisChart ? (
+                  <div className="flex-1 min-h-0 flex flex-col gap-2 text-xs overflow-auto">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="flex items-center gap-1 font-semibold text-[#061B3A]">
+                        <span>Loại:</span>
+                        <select
+                          value={block.chartConfig.kind}
+                          onChange={(e) =>
+                            updateBlock({
+                              ...block,
+                              chartConfig: {
+                                ...block.chartConfig!,
+                                kind: e.target.value as ChartKind,
+                              },
+                            })
+                          }
+                          className="px-2 py-1 rounded border border-slate-300 bg-white text-xs"
+                        >
+                          {CHART_KIND_OPTIONS.map((opt) => (
+                            <option key={opt.kind} value={opt.kind}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="flex items-center gap-1 font-semibold text-[#061B3A]">
+                        <span>Đơn vị:</span>
+                        <input
+                          type="text"
+                          value={block.chartConfig.yAxisUnit}
+                          onChange={(e) =>
+                            updateBlock({
+                              ...block,
+                              chartConfig: {
+                                ...block.chartConfig!,
+                                yAxisUnit: e.target.value,
+                              },
+                            })
+                          }
+                          className="w-24 px-2 py-1 rounded border border-slate-300 text-xs"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cfg = block.chartConfig!;
+                          const nextLabels = [...cfg.labels, `Mốc ${cfg.labels.length + 1}`];
+                          const nextSeries = cfg.series.map((s) => ({
+                            ...s,
+                            values: [...s.values, 0],
+                          }));
+                          updateBlock({
+                            ...block,
+                            chartConfig: { ...cfg, labels: nextLabels, series: nextSeries },
+                          });
+                        }}
+                        className="px-2 py-1 rounded bg-[#0066B3]/10 text-[#0066B3] font-semibold hover:bg-[#0066B3]/20 cursor-pointer"
+                      >
+                        + Mốc
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cfg = block.chartConfig!;
+                          const color = SERIES_COLORS[cfg.series.length % SERIES_COLORS.length];
+                          const nextSeries = [
+                            ...cfg.series,
+                            {
+                              name: `Chuỗi ${cfg.series.length + 1}`,
+                              color,
+                              values: cfg.labels.map(() => 0),
+                              unit: cfg.yAxisUnit,
+                            },
+                          ];
+                          updateBlock({
+                            ...block,
+                            chartConfig: { ...cfg, series: nextSeries },
+                          });
+                        }}
+                        className="px-2 py-1 rounded bg-[#0DB14B]/10 text-[#067A33] font-semibold hover:bg-[#0DB14B]/20 cursor-pointer"
+                      >
+                        + Chuỗi
+                      </button>
+                    </div>
+
+                    <div className="overflow-auto rounded-lg border border-slate-200">
+                      <table className="w-full border-collapse text-[11px]">
+                        <thead>
+                          <tr className="bg-slate-100 text-[#061B3A]">
+                            <th className="p-1.5 text-left font-bold border-r border-slate-200">
+                              Chuỗi dữ liệu
+                            </th>
+                            {block.chartConfig.labels.map((lbl, lIdx) => (
+                              <th key={`cl-${lIdx}`} className="p-1 border-r border-slate-200">
+                                <input
+                                  type="text"
+                                  value={lbl}
+                                  onChange={(e) => {
+                                    const cfg = block.chartConfig!;
+                                    const labels = cfg.labels.map((x, i) =>
+                                      i === lIdx ? e.target.value : x
+                                    );
+                                    updateBlock({ ...block, chartConfig: { ...cfg, labels } });
+                                  }}
+                                  className="w-16 px-1 py-0.5 rounded border border-slate-300 bg-white text-center font-semibold"
+                                />
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {block.chartConfig.series.map((s, sIdx) => (
+                            <tr key={`cs-${sIdx}`} className="border-t border-slate-200">
+                              <td className="p-1 border-r border-slate-200">
+                                <input
+                                  type="text"
+                                  value={s.name}
+                                  onChange={(e) => {
+                                    const cfg = block.chartConfig!;
+                                    const series = cfg.series.map((item, i) =>
+                                      i === sIdx ? { ...item, name: e.target.value } : item
+                                    );
+                                    updateBlock({ ...block, chartConfig: { ...cfg, series } });
+                                  }}
+                                  className="w-28 px-1 py-0.5 rounded border border-slate-300 font-semibold"
+                                />
+                              </td>
+                              {block.chartConfig!.labels.map((_, vIdx) => (
+                                <td key={`cv-${sIdx}-${vIdx}`} className="p-1 border-r border-slate-200">
+                                  <input
+                                    type="number"
+                                    step="any"
+                                    value={s.values[vIdx] ?? 0}
+                                    onChange={(e) => {
+                                      const num = Number.parseFloat(e.target.value);
+                                      const cfg = block.chartConfig!;
+                                      const series = cfg.series.map((item, i) => {
+                                        if (i !== sIdx) return item;
+                                        const vals = [...item.values];
+                                        vals[vIdx] = Number.isNaN(num) ? 0 : num;
+                                        return { ...item, values: vals };
+                                      });
+                                      updateBlock({ ...block, chartConfig: { ...cfg, series } });
+                                    }}
+                                    className="w-16 px-1 py-0.5 rounded border border-slate-300 font-mono text-right"
+                                  />
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ) : (
+                  <AnimatedChart
+                    config={block.chartConfig}
+                    isEditMode={isEditMode}
+                    onUpdateConfig={(chartConfig) => updateBlock({ ...block, chartConfig })}
+                  />
+                )
               )}
 
               {block.kind === 'icon' && (

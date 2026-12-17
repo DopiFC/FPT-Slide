@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { slidesData } from './data/slidesData';
 import type {
+  ChartKind,
   FreeformBlock,
   ImageAssetKey,
   SlideData,
@@ -14,14 +15,24 @@ import {
 } from './utils/presentation';
 import {
   convertSlideToLayout,
+  createBlankSlideAfter,
+  createChartFreeformBlock,
   createFreeformBlock,
+  createInitialHistory,
   createNewSlideAfter,
+  createTableFreeformBlock,
   deleteSlideAt,
   duplicateSlideAt,
+  type HistorySnapshot,
+  type HistoryState,
   parseProjectState,
   PROJECT_STORAGE_KEY,
+  pushHistorySnapshot,
+  redoHistory,
   reorderSlides,
+  restoreHiddenElements,
   serializeProjectState,
+  undoHistory,
 } from './utils/editorHelpers';
 import { triggerBlobDownload } from './utils/exportPptx';
 import { autoBalanceSlideLayout } from './utils/smartSlideEngine';
@@ -100,6 +111,8 @@ export default function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  const [history, setHistory] = useState<HistoryState>(createInitialHistory);
+
   const statusTimerRef = useRef<number | null>(null);
   const isFirstRenderRef = useRef(true);
   const slidesRef = useRef(slides);
@@ -108,6 +121,22 @@ export default function App() {
   logoRef.current = customLogoUrl;
   const imagesRef = useRef(customImages);
   imagesRef.current = customImages;
+  const currentIndexRef = useRef(currentIndex);
+  currentIndexRef.current = currentIndex;
+  const historyRef = useRef(history);
+  historyRef.current = history;
+
+  const recordUndoPoint = useCallback((coalesceKey?: string) => {
+    setHistory((prev) =>
+      pushHistorySnapshot(prev, {
+        slides: slidesRef.current,
+        customLogoUrl: logoRef.current,
+        customImages: imagesRef.current,
+        currentIndex: currentIndexRef.current,
+        coalesceKey,
+      })
+    );
+  }, []);
 
   const flashStatus = useCallback((msg: string) => {
     setStatusMessage(msg);
@@ -277,13 +306,47 @@ export default function App() {
       }
 
       const target = e.target as HTMLElement | null;
-      const isTyping =
+      const isFormInput = Boolean(
         target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable ||
-          Boolean(target.closest('[contenteditable="true"]')));
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT')
+      );
+      const isContentEditableTarget = Boolean(
+        target &&
+          (target.isContentEditable || target.closest('[contenteditable="true"]'))
+      );
+
+      // Ctrl/Cmd + Z (Undo) & Ctrl/Cmd + Y / Ctrl/Cmd + Shift + Z (Redo)
+      if (
+        canEdit &&
+        (e.ctrlKey || e.metaKey) &&
+        !isFormInput &&
+        !isLoginModalOpen &&
+        !isShareModalOpen &&
+        !isExportOpen &&
+        !isIconGifModalOpen
+      ) {
+        const lower = e.key.toLowerCase();
+        if (lower === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          if (isContentEditableTarget) {
+            (document.activeElement as HTMLElement | null)?.blur?.();
+          }
+          handleUndoRef.current();
+          return;
+        }
+        if (lower === 'y' || (lower === 'z' && e.shiftKey)) {
+          e.preventDefault();
+          if (isContentEditableTarget) {
+            (document.activeElement as HTMLElement | null)?.blur?.();
+          }
+          handleRedoRef.current();
+          return;
+        }
+      }
+
+      const isTyping = isFormInput || isContentEditableTarget;
 
       if (isTyping) {
         if (e.key === 'Escape') {
@@ -379,12 +442,101 @@ export default function App() {
   ]);
 
   // =========================================================================
-  // Protected Mutation Handlers (Strictly guarded by canEdit + Cloud Sync)
+  // Protected Mutation Handlers (Strictly guarded by canEdit + Undo + Cloud Sync)
   // =========================================================================
+
+  const applyRestoredSnapshot = useCallback(
+    (restored: HistorySnapshot, label: string) => {
+      const prevSlides = slidesRef.current;
+      const prevLogo = logoRef.current;
+      const prevImages = imagesRef.current;
+
+      setSlides(restored.slides);
+      setCustomLogoUrl(restored.customLogoUrl);
+      setCustomImages(restored.customImages);
+      setCurrentIndex(clampSlideIndex(restored.currentIndex, restored.slides.length));
+
+      const sameOrderAndLength =
+        prevSlides.length === restored.slides.length &&
+        prevSlides.every((s, idx) => s.id === restored.slides[idx]?.id);
+      const sameGlobals =
+        prevLogo === restored.customLogoUrl &&
+        JSON.stringify(prevImages) === JSON.stringify(restored.customImages);
+
+      if (sameOrderAndLength && sameGlobals) {
+        const changedSlides = restored.slides.filter(
+          (s, idx) => JSON.stringify(s) !== JSON.stringify(prevSlides[idx])
+        );
+        if (changedSlides.length === 1) {
+          collab.syncSingleSlide(
+            changedSlides[0],
+            restored.slides,
+            restored.customLogoUrl,
+            restored.customImages
+          );
+          flashStatus(label);
+          return;
+        }
+      }
+
+      const prevIds = new Set(prevSlides.map((s) => s.id));
+      const nextIds = new Set(restored.slides.map((s) => s.id));
+      const addedSlide = restored.slides.find((s) => !prevIds.has(s.id));
+      const deletedSlide = prevSlides.find((s) => !nextIds.has(s.id));
+
+      void collab.syncDeckStructure({
+        slides: restored.slides,
+        logoUrl: restored.customLogoUrl,
+        customImages: restored.customImages,
+        ...(addedSlide ? { createdOrUpdatedSlide: addedSlide } : {}),
+        ...(deletedSlide ? { deletedSlideId: deletedSlide.id } : {}),
+      });
+      flashStatus(label);
+    },
+    [collab, flashStatus]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (!canEdit) return;
+    const { nextHistory, restored } = undoHistory(historyRef.current, {
+      slides: slidesRef.current,
+      customLogoUrl: logoRef.current,
+      customImages: imagesRef.current,
+      currentIndex: currentIndexRef.current,
+    });
+    if (!restored) {
+      flashStatus('Không còn thao tác để hoàn tác');
+      return;
+    }
+    setHistory(nextHistory);
+    applyRestoredSnapshot(restored, 'Đã hoàn tác (Ctrl+Z)');
+  }, [canEdit, applyRestoredSnapshot, flashStatus]);
+
+  const handleRedo = useCallback(() => {
+    if (!canEdit) return;
+    const { nextHistory, restored } = redoHistory(historyRef.current, {
+      slides: slidesRef.current,
+      customLogoUrl: logoRef.current,
+      customImages: imagesRef.current,
+      currentIndex: currentIndexRef.current,
+    });
+    if (!restored) {
+      flashStatus('Không còn thao tác để làm lại');
+      return;
+    }
+    setHistory(nextHistory);
+    applyRestoredSnapshot(restored, 'Đã làm lại (Ctrl+Y)');
+  }, [canEdit, applyRestoredSnapshot, flashStatus]);
+
+  const handleUndoRef = useRef(handleUndo);
+  handleUndoRef.current = handleUndo;
+  const handleRedoRef = useRef(handleRedo);
+  handleRedoRef.current = handleRedo;
 
   const handleUploadLogo = useCallback(
     (url: string) => {
       if (!canEdit) return;
+      recordUndoPoint();
       setCustomLogoUrl(url);
       void collab.syncDeckStructure({
         slides: slidesRef.current,
@@ -393,11 +545,12 @@ export default function App() {
       });
       flashStatus('Đã cập nhật Logo FPT');
     },
-    [canEdit, collab, flashStatus]
+    [canEdit, recordUndoPoint, collab, flashStatus]
   );
 
   const handleResetLogo = useCallback(() => {
     if (!canEdit) return;
+    recordUndoPoint();
     setCustomLogoUrl(null);
     void collab.syncDeckStructure({
       slides: slidesRef.current,
@@ -405,11 +558,12 @@ export default function App() {
       customImages: imagesRef.current,
     });
     flashStatus('Đã khôi phục Logo FPT gốc');
-  }, [canEdit, collab, flashStatus]);
+  }, [canEdit, recordUndoPoint, collab, flashStatus]);
 
   const handleReplaceImage = useCallback(
     (key: ImageAssetKey, dataUrl: string) => {
       if (!canEdit) return;
+      recordUndoPoint();
       const nextImages = { ...imagesRef.current, [key]: dataUrl };
       setCustomImages(nextImages);
       void collab.syncDeckStructure({
@@ -419,12 +573,13 @@ export default function App() {
       });
       flashStatus('Đã cập nhật hình ảnh');
     },
-    [canEdit, collab, flashStatus]
+    [canEdit, recordUndoPoint, collab, flashStatus]
   );
 
   const handleResetImage = useCallback(
     (key: ImageAssetKey) => {
       if (!canEdit) return;
+      recordUndoPoint();
       const nextImages = { ...imagesRef.current };
       delete nextImages[key];
       setCustomImages(nextImages);
@@ -435,34 +590,49 @@ export default function App() {
       });
       flashStatus('Đã khôi phục ảnh mặc định');
     },
-    [canEdit, collab, flashStatus]
+    [canEdit, recordUndoPoint, collab, flashStatus]
   );
 
   const handleUpdateSlide = useCallback(
     (updated: SlideData) => {
       if (!canEdit) return;
+      recordUndoPoint(`slide:${updated.id}`);
       const nextSlides = slidesRef.current.map((s) => (s.id === updated.id ? updated : s));
       setSlides(nextSlides);
       collab.syncSingleSlide(updated, nextSlides, logoRef.current, imagesRef.current);
     },
-    [canEdit, collab]
+    [canEdit, recordUndoPoint, collab]
   );
+
+  const handleRestoreHiddenElements = useCallback(() => {
+    if (!canEdit) return;
+    const target = slidesRef.current[currentIndexRef.current];
+    if (!target || !target.hiddenElements?.length) return;
+    recordUndoPoint();
+    const restored = restoreHiddenElements(target);
+    const nextSlides = slidesRef.current.map((s) => (s.id === restored.id ? restored : s));
+    setSlides(nextSlides);
+    collab.syncSingleSlide(restored, nextSlides, logoRef.current, imagesRef.current);
+    flashStatus('Đã khôi phục tất cả phần tử đã ẩn trên slide');
+  }, [canEdit, recordUndoPoint, collab, flashStatus]);
 
   const handleResetSlide = useCallback(
     (slideId: number) => {
       if (!canEdit) return;
       const original = slidesData.find((s) => s.id === slideId);
       if (!original) return;
+      recordUndoPoint();
       const nextSlides = slidesRef.current.map((s) => (s.id === slideId ? original : s));
       setSlides(nextSlides);
       collab.syncSingleSlide(original, nextSlides, logoRef.current, imagesRef.current);
       flashStatus(`Đã khôi phục Slide ${slideId}`);
     },
-    [canEdit, collab, flashStatus]
+    [canEdit, recordUndoPoint, collab, flashStatus]
   );
 
   const handleResetAllSlides = useCallback(() => {
     if (!canEdit) return;
+    recordUndoPoint();
     setSlides(slidesData);
     setCustomLogoUrl(null);
     setCustomImages({});
@@ -478,11 +648,12 @@ export default function App() {
     } else {
       flashStatus(`Đã khôi phục ${slidesData.length} slide gốc cục bộ (chỉ Admin được đồng bộ lại toàn bộ Cloud)`);
     }
-  }, [canEdit, isAdmin, collab, flashStatus]);
+  }, [canEdit, isAdmin, recordUndoPoint, collab, flashStatus]);
 
   const handleReorderSlides = useCallback(
     (fromIndex: number, toIndex: number) => {
       if (!canEdit) return;
+      recordUndoPoint();
       const nextSlides = reorderSlides(slidesRef.current, fromIndex, toIndex);
       setSlides(nextSlides);
       setCurrentIndex((curr) => {
@@ -498,12 +669,13 @@ export default function App() {
       });
       flashStatus('Đã đổi thứ tự slide');
     },
-    [canEdit, collab, flashStatus]
+    [canEdit, recordUndoPoint, collab, flashStatus]
   );
 
   const handleAddSlideAfter = useCallback(
     (index: number) => {
       if (!canEdit) return;
+      recordUndoPoint();
       const nextSlides = createNewSlideAfter(slidesRef.current, index);
       const created = nextSlides[index + 1];
       setSlides(nextSlides);
@@ -516,12 +688,32 @@ export default function App() {
       });
       flashStatus('Đã thêm slide mới');
     },
-    [canEdit, collab, flashStatus]
+    [canEdit, recordUndoPoint, collab, flashStatus]
+  );
+
+  const handleAddBlankSlideAfter = useCallback(
+    (index: number) => {
+      if (!canEdit) return;
+      recordUndoPoint();
+      const nextSlides = createBlankSlideAfter(slidesRef.current, index);
+      const created = nextSlides[index + 1];
+      setSlides(nextSlides);
+      setCurrentIndex(index + 1);
+      void collab.syncDeckStructure({
+        slides: nextSlides,
+        logoUrl: logoRef.current,
+        customImages: imagesRef.current,
+        createdOrUpdatedSlide: created,
+      });
+      flashStatus('Đã tạo slide trắng mới');
+    },
+    [canEdit, recordUndoPoint, collab, flashStatus]
   );
 
   const handleDuplicateSlide = useCallback(
     (index: number) => {
       if (!canEdit) return;
+      recordUndoPoint();
       const nextSlides = duplicateSlideAt(slidesRef.current, index);
       const duplicated = nextSlides[index + 1];
       setSlides(nextSlides);
@@ -534,13 +726,14 @@ export default function App() {
       });
       flashStatus('Đã nhân bản slide');
     },
-    [canEdit, collab, flashStatus]
+    [canEdit, recordUndoPoint, collab, flashStatus]
   );
 
   const handleDeleteSlide = useCallback(
     (index: number) => {
       if (!canEdit) return;
       if (slidesRef.current.length <= 1) return;
+      recordUndoPoint();
       const removedSlide = slidesRef.current[index];
       const nextSlides = deleteSlideAt(slidesRef.current, index);
       setSlides(nextSlides);
@@ -553,20 +746,23 @@ export default function App() {
       });
       flashStatus('Đã xóa slide');
     },
-    [canEdit, collab, flashStatus]
+    [canEdit, recordUndoPoint, collab, flashStatus]
   );
 
   const handleInsertBlock = useCallback(
     (kind: 'text' | 'image' | 'chart') => {
       if (!canEdit) return;
+      recordUndoPoint();
       const blk = createFreeformBlock(kind);
-      const target = slidesRef.current[currentIndex];
+      const target = slidesRef.current[currentIndexRef.current];
       if (!target) return;
       const updatedSlide: SlideData = {
         ...target,
         freeBlocks: [...(target.freeBlocks ?? []), blk],
       };
-      const nextSlides = slidesRef.current.map((s, i) => (i === currentIndex ? updatedSlide : s));
+      const nextSlides = slidesRef.current.map((s, i) =>
+        i === currentIndexRef.current ? updatedSlide : s
+      );
       setSlides(nextSlides);
       collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
       flashStatus(
@@ -577,19 +773,66 @@ export default function App() {
             : 'Đã chèn biểu đồ mới'
       );
     },
-    [canEdit, collab, currentIndex, flashStatus]
+    [canEdit, recordUndoPoint, collab, flashStatus]
+  );
+
+  const handleInsertTable = useCallback(
+    (preset: 'group-roster' | 'blank') => {
+      if (!canEdit) return;
+      recordUndoPoint();
+      const blk = createTableFreeformBlock(preset);
+      const target = slidesRef.current[currentIndexRef.current];
+      if (!target) return;
+      const updatedSlide: SlideData = {
+        ...target,
+        freeBlocks: [...(target.freeBlocks ?? []), blk],
+      };
+      const nextSlides = slidesRef.current.map((s, i) =>
+        i === currentIndexRef.current ? updatedSlide : s
+      );
+      setSlides(nextSlides);
+      collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
+      flashStatus(
+        preset === 'group-roster' ? 'Đã chèn bảng Danh sách Nhóm 5' : 'Đã chèn bảng trống tùy chỉnh'
+      );
+    },
+    [canEdit, recordUndoPoint, collab, flashStatus]
+  );
+
+  const handleInsertChartPreset = useCallback(
+    (kind: ChartKind) => {
+      if (!canEdit) return;
+      recordUndoPoint();
+      const blk = createChartFreeformBlock(kind);
+      const target = slidesRef.current[currentIndexRef.current];
+      if (!target) return;
+      const updatedSlide: SlideData = {
+        ...target,
+        freeBlocks: [...(target.freeBlocks ?? []), blk],
+      };
+      const nextSlides = slidesRef.current.map((s, i) =>
+        i === currentIndexRef.current ? updatedSlide : s
+      );
+      setSlides(nextSlides);
+      collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
+      flashStatus('Đã chèn biểu đồ mới vào slide');
+    },
+    [canEdit, recordUndoPoint, collab, flashStatus]
   );
 
   const handleInsertCustomBlock = useCallback(
     (block: FreeformBlock) => {
       if (!canEdit) return;
-      const target = slidesRef.current[currentIndex];
+      recordUndoPoint();
+      const target = slidesRef.current[currentIndexRef.current];
       if (!target) return;
       const updatedSlide: SlideData = {
         ...target,
         freeBlocks: [...(target.freeBlocks ?? []), block],
       };
-      const nextSlides = slidesRef.current.map((s, i) => (i === currentIndex ? updatedSlide : s));
+      const nextSlides = slidesRef.current.map((s, i) =>
+        i === currentIndexRef.current ? updatedSlide : s
+      );
       setSlides(nextSlides);
       collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
       flashStatus(
@@ -600,33 +843,39 @@ export default function App() {
             : 'Đã chèn khối mới vào slide'
       );
     },
-    [canEdit, collab, currentIndex, flashStatus]
+    [canEdit, recordUndoPoint, collab, flashStatus]
   );
 
   const handleSwitchLayout = useCallback(
     (layout: SlideLayout, imagePosition?: 'left' | 'right', hideMediaStrip?: boolean) => {
       if (!canEdit) return;
-      const target = slidesRef.current[currentIndex];
+      recordUndoPoint();
+      const target = slidesRef.current[currentIndexRef.current];
       if (!target) return;
       const updatedSlide = convertSlideToLayout(target, layout, imagePosition, hideMediaStrip);
-      const nextSlides = slidesRef.current.map((s, i) => (i === currentIndex ? updatedSlide : s));
+      const nextSlides = slidesRef.current.map((s, i) =>
+        i === currentIndexRef.current ? updatedSlide : s
+      );
       setSlides(nextSlides);
       collab.syncSingleSlide(updatedSlide, nextSlides, logoRef.current, imagesRef.current);
       flashStatus('Đã đổi bố cục slide');
     },
-    [canEdit, collab, currentIndex, flashStatus]
+    [canEdit, recordUndoPoint, collab, flashStatus]
   );
 
   const handleAutoBalanceSlide = useCallback(() => {
     if (!canEdit) return;
-    const target = slidesRef.current[currentIndex];
+    recordUndoPoint();
+    const target = slidesRef.current[currentIndexRef.current];
     if (!target) return;
     const { balancedSlide, summary } = autoBalanceSlideLayout(target);
-    const nextSlides = slidesRef.current.map((s, i) => (i === currentIndex ? balancedSlide : s));
+    const nextSlides = slidesRef.current.map((s, i) =>
+      i === currentIndexRef.current ? balancedSlide : s
+    );
     setSlides(nextSlides);
     collab.syncSingleSlide(balancedSlide, nextSlides, logoRef.current, imagesRef.current);
     flashStatus(summary);
-  }, [canEdit, collab, currentIndex, flashStatus]);
+  }, [canEdit, recordUndoPoint, collab, flashStatus]);
 
   const handleExportProjectJson = useCallback(() => {
     if (!canEdit) return;
@@ -653,6 +902,7 @@ export default function App() {
         flashStatus('File JSON không hợp lệ');
         return;
       }
+      recordUndoPoint();
       setSlides(parsed.slides);
       setCustomLogoUrl(parsed.customLogoUrl);
       setCustomImages(parsed.customImages);
@@ -663,7 +913,7 @@ export default function App() {
         flashStatus(`Đã nhập dự án (${parsed.slides.length} slides)`);
       }
     },
-    [canEdit, isAdmin, collab, flashStatus]
+    [canEdit, isAdmin, recordUndoPoint, collab, flashStatus]
   );
 
   // Compute diff summary for SlideEditorDrawer & ExportModal
@@ -724,7 +974,15 @@ export default function App() {
         onJumpToSlideId={handleJumpToSlideId}
         onUploadLogo={handleUploadLogo}
         onResetLogo={handleResetLogo}
+        canUndo={history.past.length > 0}
+        canRedo={history.future.length > 0}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onAddBlankSlide={() => handleAddBlankSlideAfter(currentIndex)}
         onInsertBlock={handleInsertBlock}
+        onInsertTable={handleInsertTable}
+        onInsertChartPreset={handleInsertChartPreset}
+        onRestoreHiddenElements={handleRestoreHiddenElements}
         onOpenIconGifPicker={() => {
           if (canEdit) setIsIconGifModalOpen(true);
         }}
@@ -747,6 +1005,7 @@ export default function App() {
             onSelectSlide={goToSlide}
             onReorderSlides={handleReorderSlides}
             onAddSlideAfter={handleAddSlideAfter}
+            onAddBlankSlideAfter={handleAddBlankSlideAfter}
             onDuplicateSlide={handleDuplicateSlide}
             onDeleteSlide={handleDeleteSlide}
           />
@@ -771,6 +1030,10 @@ export default function App() {
             activeSlidePeers={collab.activeSlidePeers}
             onSelectStyleKey={setActiveStyleKey}
             onUpdateSlide={canEdit ? handleUpdateSlide : undefined}
+            onInsertBlock={canEdit ? handleInsertBlock : undefined}
+            onInsertTable={canEdit ? handleInsertTable : undefined}
+            onInsertChartPreset={canEdit ? handleInsertChartPreset : undefined}
+            onOpenIconGifPicker={canEdit ? () => setIsIconGifModalOpen(true) : undefined}
             onReportActivity={canEdit ? collab.reportEditingActivity : undefined}
             onReportPointer={canEdit ? collab.reportCanvasPointer : undefined}
           />

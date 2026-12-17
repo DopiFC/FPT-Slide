@@ -45,8 +45,6 @@ interface InteractiveMediaProps {
 export const InteractiveTabsLayout: React.FC<InteractiveMediaProps> = ({
   slide,
   customImages,
-  onReplaceImage,
-  onResetImage,
 }) => {
   const ctx = useCanvasEditor();
   const tabs = slide.tabs ?? [];
@@ -193,12 +191,28 @@ export const InteractiveTabsLayout: React.FC<InteractiveMediaProps> = ({
             <div className="lg:col-span-5 p-4 bg-[#F4F6F9] border-t lg:border-t-0 lg:border-l border-[#E2E8F0]">
               <EditableImageFrame
                 imageKey={activeTab.imageKey}
-                customUrl={customImages[activeTab.imageKey]}
+                customUrl={
+                  activeTab.customImageUrl !== undefined
+                    ? activeTab.customImageUrl
+                    : customImages[activeTab.imageKey]
+                }
                 caption={`Minh họa ${activeTab.label} — Nhấp ảnh để thay ảnh thực tế`}
-                onReplaceImage={onReplaceImage}
-                onResetImage={onResetImage}
+                onReplaceImage={(_, url) => {
+                  const nextTabs = tabs.map((t, i) =>
+                    i === activeIdx ? { ...t, customImageUrl: url } : t
+                  );
+                  ctx?.onUpdateSlide({ ...slide, tabs: nextTabs });
+                }}
+                onResetImage={() => {
+                  const nextTabs = tabs.map((t, i) =>
+                    i === activeIdx ? { ...t, customImageUrl: '' } : t
+                  );
+                  ctx?.onUpdateSlide({ ...slide, tabs: nextTabs });
+                }}
                 onChangeAssetKey={(imageKey) => {
-                  const nextTabs = tabs.map((t, i) => (i === activeIdx ? { ...t, imageKey } : t));
+                  const nextTabs = tabs.map((t, i) =>
+                    i === activeIdx ? { ...t, imageKey, customImageUrl: '' } : t
+                  );
                   ctx?.onUpdateSlide({ ...slide, tabs: nextTabs });
                 }}
               />
@@ -213,8 +227,6 @@ export const InteractiveTabsLayout: React.FC<InteractiveMediaProps> = ({
 export const DataChartLayout: React.FC<InteractiveMediaProps> = ({
   slide,
   customImages,
-  onReplaceImage,
-  onResetImage,
 }) => {
   const ctx = useCanvasEditor();
   const chartData = slide.chart;
@@ -281,21 +293,19 @@ export const DataChartLayout: React.FC<InteractiveMediaProps> = ({
             <div className="h-[64px] shrink-0 hidden 2xl:block">
               <EditableImageFrame
                 imageKey={slots[0].imageKey}
-                customUrl={slots[0].customUrl ?? customImages[slots[0].imageKey]}
+                customUrl={
+                  slots[0].customUrl !== undefined
+                    ? slots[0].customUrl
+                    : customImages[slots[0].imageKey]
+                }
                 caption=""
                 fit={slots[0].fit}
                 compact
-                onReplaceImage={(k, url) => {
-                  onReplaceImage(k, url);
-                  updateVisualSlot({ customUrl: url });
-                }}
-                onResetImage={(k) => {
-                  onResetImage(k);
-                  updateVisualSlot({ customUrl: undefined });
-                }}
+                onReplaceImage={(_, url) => updateVisualSlot({ customUrl: url })}
+                onResetImage={() => updateVisualSlot({ customUrl: '' })}
                 onChangeFit={(fit) => updateVisualSlot({ fit })}
                 onChangeAssetKey={(imageKey) =>
-                  updateVisualSlot({ imageKey, customUrl: undefined })
+                  updateVisualSlot({ imageKey, customUrl: '' })
                 }
                 onRemoveSlot={
                   ctx?.isEditMode
@@ -394,13 +404,19 @@ export const DataChartLayout: React.FC<InteractiveMediaProps> = ({
 export const ComparisonGridLayout: React.FC<InteractiveMediaProps> = ({
   slide,
   customImages,
-  onReplaceImage,
-  onResetImage,
 }) => {
   const ctx = useCanvasEditor();
   const comp = slide.comparison;
   const slots = getSlideVisualImages(slide);
   if (!comp) return null;
+
+  const updateVisualSlot = (patch: Partial<SlideImageSlot>) => {
+    if (!ctx) return;
+    const base = slide.visualImages && slide.visualImages.length > 0 ? slide.visualImages : slots;
+    if (!base[0]) return;
+    const next = base.map((item, i) => (i === 0 ? { ...item, ...patch } : item));
+    ctx.onUpdateSlide({ ...slide, visualImages: next });
+  };
 
   const isCompact =
     slide.layoutDensity === 'compact' ||
@@ -438,12 +454,25 @@ export const ComparisonGridLayout: React.FC<InteractiveMediaProps> = ({
           <div className="hidden 2xl:block w-[200px] h-[76px] shrink-0">
             <EditableImageFrame
               imageKey={slots[0].imageKey}
-              customUrl={slots[0].customUrl ?? customImages[slots[0].imageKey]}
+              customUrl={
+                slots[0].customUrl !== undefined
+                  ? slots[0].customUrl
+                  : customImages[slots[0].imageKey]
+              }
               caption=""
               fit={slots[0].fit}
               compact
-              onReplaceImage={onReplaceImage}
-              onResetImage={onResetImage}
+              onReplaceImage={(_, url) => updateVisualSlot({ customUrl: url })}
+              onResetImage={() => updateVisualSlot({ customUrl: '' })}
+              onChangeFit={(fit) => updateVisualSlot({ fit })}
+              onChangeAssetKey={(imageKey) =>
+                updateVisualSlot({ imageKey, customUrl: '' })
+              }
+              onRemoveSlot={
+                ctx?.isEditMode
+                  ? () => ctx.onUpdateSlide({ ...slide, hideMediaStrip: true, visualImages: [] })
+                  : undefined
+              }
             />
           </div>
         )}
@@ -627,13 +656,19 @@ function isNumericHeader(header: string): boolean {
 export const EcosystemMatrixLayout: React.FC<InteractiveMediaProps> = ({
   slide,
   customImages,
-  onReplaceImage,
-  onResetImage,
 }) => {
   const ctx = useCanvasEditor();
   const mat = slide.matrix;
   const slots = getSlideVisualImages(slide);
   if (!mat) return null;
+
+  const updateVisualSlot = (patch: Partial<SlideImageSlot>) => {
+    if (!ctx) return;
+    const base = slide.visualImages && slide.visualImages.length > 0 ? slide.visualImages : slots;
+    if (!base[0]) return;
+    const next = base.map((item, i) => (i === 0 ? { ...item, ...patch } : item));
+    ctx.onUpdateSlide({ ...slide, visualImages: next });
+  };
 
   const table = mat.table;
   const rowCount = table.rows.length;
@@ -690,12 +725,25 @@ export const EcosystemMatrixLayout: React.FC<InteractiveMediaProps> = ({
           <div className="hidden xl:block w-[200px] h-[82px] shrink-0">
             <EditableImageFrame
               imageKey={slots[0].imageKey}
-              customUrl={slots[0].customUrl ?? customImages[slots[0].imageKey]}
+              customUrl={
+                slots[0].customUrl !== undefined
+                  ? slots[0].customUrl
+                  : customImages[slots[0].imageKey]
+              }
               caption=""
               fit={slots[0].fit}
               compact
-              onReplaceImage={onReplaceImage}
-              onResetImage={onResetImage}
+              onReplaceImage={(_, url) => updateVisualSlot({ customUrl: url })}
+              onResetImage={() => updateVisualSlot({ customUrl: '' })}
+              onChangeFit={(fit) => updateVisualSlot({ fit })}
+              onChangeAssetKey={(imageKey) =>
+                updateVisualSlot({ imageKey, customUrl: '' })
+              }
+              onRemoveSlot={
+                ctx?.isEditMode
+                  ? () => ctx.onUpdateSlide({ ...slide, hideMediaStrip: true, visualImages: [] })
+                  : undefined
+              }
             />
           </div>
         )}

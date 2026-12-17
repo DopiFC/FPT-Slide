@@ -231,6 +231,94 @@ export function stripUndefinedDeep<T>(value: T): T {
   return out as T;
 }
 
+const TIMELINE_METRIC_REPLACEMENTS: Record<string, string> = {
+  'Mục 1.1 – 1.3': 'Nền tảng & Quy mô',
+  'Mục 2.1 – 2.3': 'Cơ cấu & Xu hướng',
+  'Mục 3.1 – 3.7': '6 Nhóm Chỉ tiêu',
+  'Mục 4.1 – 4.6': 'Ngành & Cập nhật 2026',
+  'Mục 5.1 – 5.8': 'Rủi ro & Hành động',
+};
+
+/**
+ * Lược bỏ tiền tố đánh số tiểu mục dạng "3.1.", "4.1.1.", "3.1 & 3.2.", "5.3 – 5.5."
+ * mà vẫn giữ nguyên tuyệt đối tên Bảng/Biểu đồ (VD: "Bảng 3.1") và toàn bộ số liệu tài chính.
+ */
+export function stripSectionNumberPrefix(raw: string): string {
+  if (!raw) return raw;
+  const trimmed = raw.trim();
+  if (TIMELINE_METRIC_REPLACEMENTS[trimmed]) {
+    return TIMELINE_METRIC_REPLACEMENTS[trimmed];
+  }
+  return raw
+    // Leading "3.1. ", "4.1.1. ", "3.1 & 3.2. ", "5.3 – 5.5. "
+    .replace(
+      /^\s*[1-5]\.\d+(?:\.\d+)?(?:\s*(?:&|–|-)\s*[1-5]\.\d+(?:\.\d+)?)?\.?\s+/u,
+      ''
+    )
+    // Mid-string after "& " or "· " (e.g., "& 4.6. Kết luận Câu 4")
+    .replace(
+      /([&·]\s*)[1-5]\.\d+(?:\.\d+)?\.\s+/gu,
+      '$1'
+    )
+    .replace(/\bĐ đặc thù\b/g, 'Đặc thù')
+    .trim();
+}
+
+export function normalizeCloudSlideHeadings(slide: SlideData): SlideData {
+  let changed = false;
+  const nextKicker = slide.kicker ? stripSectionNumberPrefix(slide.kicker) : slide.kicker;
+  if (nextKicker !== slide.kicker) changed = true;
+
+  let nextSectionMeta = slide.sectionMeta;
+  if (slide.sectionMeta?.topics?.length) {
+    const cleanedTopics = slide.sectionMeta.topics.map((t) => stripSectionNumberPrefix(t));
+    if (cleanedTopics.some((t, i) => t !== slide.sectionMeta!.topics[i])) {
+      nextSectionMeta = { ...slide.sectionMeta, topics: cleanedTopics };
+      changed = true;
+    }
+  }
+
+  let nextTabs = slide.tabs;
+  if (slide.tabs?.length) {
+    const cleanedTabs = slide.tabs.map((tab) => {
+      const cleanedLabel = stripSectionNumberPrefix(tab.label);
+      const cleanedBullets = tab.bullets.map((b) => b.replace(/\bĐ đặc thù\b/g, 'Đặc thù'));
+      const tabChanged =
+        cleanedLabel !== tab.label ||
+        cleanedBullets.some((b, i) => b !== tab.bullets[i]);
+      if (!tabChanged) return tab;
+      changed = true;
+      return { ...tab, label: cleanedLabel, bullets: cleanedBullets };
+    });
+    if (changed) nextTabs = cleanedTabs;
+  }
+
+  let nextTimeline = slide.timeline;
+  if (slide.timeline?.steps?.length) {
+    let stepsChanged = false;
+    const cleanedSteps = slide.timeline.steps.map((st) => {
+      if (!st.metric) return st;
+      const cleanedMetric = stripSectionNumberPrefix(st.metric);
+      if (cleanedMetric === st.metric) return st;
+      stepsChanged = true;
+      return { ...st, metric: cleanedMetric };
+    });
+    if (stepsChanged) {
+      nextTimeline = { ...slide.timeline, steps: cleanedSteps };
+      changed = true;
+    }
+  }
+
+  if (!changed) return slide;
+  return {
+    ...slide,
+    kicker: nextKicker,
+    ...(nextSectionMeta ? { sectionMeta: nextSectionMeta } : {}),
+    ...(nextTabs ? { tabs: nextTabs } : {}),
+    ...(nextTimeline ? { timeline: nextTimeline } : {}),
+  };
+}
+
 /**
  * Ghép danh sách slide từ Firestore subcollection với mảng slideOrder của deck metadata.
  */
@@ -262,14 +350,14 @@ export function mergeCloudSlidesWithOrder(
     const matched = cloudSlidesById[id] ?? fallbackById.get(id);
     if (matched) {
       seen.add(id);
-      result.push(matched);
+      result.push(normalizeCloudSlideHeadings(matched));
     }
   }
 
   for (const [id, slide] of Object.entries(cloudSlidesById)) {
     if (!seen.has(id)) {
       seen.add(id);
-      result.push(slide);
+      result.push(normalizeCloudSlideHeadings(slide));
     }
   }
 

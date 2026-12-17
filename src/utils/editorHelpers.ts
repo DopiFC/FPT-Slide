@@ -1,6 +1,7 @@
 import { DEFAULT_IMAGE_ASSETS, getSlideVisualImages } from '../data/assets';
 import type {
   ChartConfig,
+  ChartKind,
   ExecutiveIconKey,
   FreeformBlock,
   ImageAssetKey,
@@ -86,7 +87,133 @@ export const LAYOUT_PRESETS: readonly LayoutPresetOption[] = [
     shortDesc: 'Thông điệp trọng tâm và 3 cột hành động',
     layout: 'quote',
   },
+  {
+    id: 'blank',
+    label: 'Slide trắng tự do',
+    shortDesc: 'Trang trắng để tự chèn bảng, biểu đồ, ảnh, văn bản',
+    layout: 'blank',
+  },
 ] as const;
+
+export const MAX_HISTORY_STEPS = 50;
+export const HISTORY_COALESCE_MS = 700;
+
+export interface HistorySnapshot {
+  slides: SlideData[];
+  customLogoUrl: string | null;
+  customImages: Partial<Record<ImageAssetKey, string>>;
+  currentIndex: number;
+  timestamp: number;
+  coalesceKey?: string;
+}
+
+export interface HistoryState {
+  past: HistorySnapshot[];
+  future: HistorySnapshot[];
+}
+
+export function createInitialHistory(): HistoryState {
+  return { past: [], future: [] };
+}
+
+function cloneSnapshotData(
+  snap: Omit<HistorySnapshot, 'timestamp'>
+): Omit<HistorySnapshot, 'timestamp'> {
+  return {
+    slides: JSON.parse(JSON.stringify(snap.slides)) as SlideData[],
+    customLogoUrl: snap.customLogoUrl,
+    customImages: { ...snap.customImages },
+    currentIndex: snap.currentIndex,
+    coalesceKey: snap.coalesceKey,
+  };
+}
+
+export function pushHistorySnapshot(
+  history: HistoryState,
+  current: Omit<HistorySnapshot, 'timestamp'>,
+  now = Date.now()
+): HistoryState {
+  const last = history.past[history.past.length - 1];
+  if (
+    last &&
+    current.coalesceKey &&
+    last.coalesceKey === current.coalesceKey &&
+    now - last.timestamp <= HISTORY_COALESCE_MS
+  ) {
+    // Coalesce rapid edits on the same slide/field into one undo step
+    const updatedPast = [
+      ...history.past.slice(0, -1),
+      { ...last, timestamp: now },
+    ];
+    return { past: updatedPast, future: [] };
+  }
+
+  const nextEntry: HistorySnapshot = {
+    ...cloneSnapshotData(current),
+    timestamp: now,
+  };
+  const past = [...history.past, nextEntry].slice(-MAX_HISTORY_STEPS);
+  return { past, future: [] };
+}
+
+export function undoHistory(
+  history: HistoryState,
+  current: Omit<HistorySnapshot, 'timestamp'>,
+  now = Date.now()
+): { nextHistory: HistoryState; restored: HistorySnapshot | null } {
+  if (history.past.length === 0) {
+    return { nextHistory: history, restored: null };
+  }
+  const restored = history.past[history.past.length - 1];
+  const nextPast = history.past.slice(0, -1);
+  const currentEntry: HistorySnapshot = {
+    ...cloneSnapshotData(current),
+    timestamp: now,
+  };
+  const nextFuture = [currentEntry, ...history.future].slice(0, MAX_HISTORY_STEPS);
+  return {
+    nextHistory: { past: nextPast, future: nextFuture },
+    restored,
+  };
+}
+
+export function redoHistory(
+  history: HistoryState,
+  current: Omit<HistorySnapshot, 'timestamp'>,
+  now = Date.now()
+): { nextHistory: HistoryState; restored: HistorySnapshot | null } {
+  if (history.future.length === 0) {
+    return { nextHistory: history, restored: null };
+  }
+  const restored = history.future[0];
+  const nextFuture = history.future.slice(1);
+  const currentEntry: HistorySnapshot = {
+    ...cloneSnapshotData(current),
+    timestamp: now,
+  };
+  const nextPast = [...history.past, currentEntry].slice(-MAX_HISTORY_STEPS);
+  return {
+    nextHistory: { past: nextPast, future: nextFuture },
+    restored,
+  };
+}
+
+export function hideSlideElement(slide: SlideData, blockId: string): SlideData {
+  const existing = slide.hiddenElements ?? [];
+  if (existing.includes(blockId)) return slide;
+  return {
+    ...slide,
+    hiddenElements: [...existing, blockId],
+  };
+}
+
+export function restoreHiddenElements(slide: SlideData): SlideData {
+  if (!slide.hiddenElements || slide.hiddenElements.length === 0) return slide;
+  return {
+    ...slide,
+    hiddenElements: [],
+  };
+}
 
 export function snapToGrid(value: number, gridSize = GRID_SNAP_PX): number {
   if (gridSize <= 1) return Math.round(value);
@@ -169,6 +296,28 @@ export function createNewSlideAfter(slides: SlideData[], index: number): SlideDa
   };
   const next = [...slides];
   next.splice(index + 1, 0, newSlide);
+  return next;
+}
+
+export function createBlankSlideAfter(slides: SlideData[], index: number): SlideData[] {
+  const refSlide = slides[index] ?? slides[0];
+  const maxId = slides.reduce((max, s) => Math.max(max, s.id), 0);
+  const blankSlide: SlideData = {
+    id: maxId + 1,
+    chapterNumber: refSlide?.chapterNumber ?? 0,
+    chapterTitle: refSlide?.chapterTitle ?? 'Slide tùy chỉnh',
+    layout: 'blank',
+    theme: 'light',
+    kicker: '',
+    title: 'Slide trắng mới',
+    subtitle: '',
+    freeBlocks: [],
+    speakerNotes: [
+      'Slide trắng tự do — chèn bảng danh sách nhóm, biểu đồ, ảnh hoặc khung văn bản từ thanh công cụ.',
+    ],
+  };
+  const next = [...slides];
+  next.splice(index + 1, 0, blankSlide);
   return next;
 }
 
@@ -630,14 +779,201 @@ export function createGifFreeformBlock(options: {
   };
 }
 
+export function createTableFreeformBlock(
+  preset: 'group-roster' | 'blank' = 'blank'
+): FreeformBlock {
+  const id = `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  if (preset === 'group-roster') {
+    return {
+      id,
+      kind: 'table',
+      x: 48,
+      y: 48,
+      width: 820,
+      height: 396,
+      tableData: {
+        title: 'DANH SÁCH NHÓM 5 — PHÂN TÍCH BCTC FPT',
+        headers: ['STT', 'Họ và tên', 'MSSV', 'Nhiệm vụ', 'Tỷ lệ hoàn thành'],
+        rows: [
+          ['1', 'Đặng Anh Thư (C)', '2683401010082', 'Lên kế hoạch, triển khai nhiệm vụ nhóm.', ''],
+          ['2', 'Nguyễn Cát Triều Giang', '2683401010050', '', ''],
+          ['3', 'Mai Thanh Hoàng', '2683401010057', '', ''],
+          ['4', 'Nguyễn Ngọc Khánh Linh', '2683401010064', '', ''],
+          ['5', 'Nguyễn Hồ Gia Bảo', '2683401010047', '', ''],
+          ['6', 'Phạm Thị Thắm', '2683401010085', '', ''],
+          ['7', 'Huỳnh Quang Thành', '2683401010078', '', ''],
+          ['8', 'Huỳnh Công Thành', '2683401010080', '', ''],
+        ],
+      },
+    };
+  }
+  return {
+    id,
+    kind: 'table',
+    x: 84,
+    y: 84,
+    width: 640,
+    height: 276,
+    tableData: {
+      title: 'Bảng số liệu tùy chỉnh',
+      headers: ['STT', 'Hạng mục', 'Giá trị', 'Ghi chú'],
+      rows: [
+        ['1', 'Chỉ tiêu 01', '100', 'Nhấp trực tiếp vào ô để chỉnh sửa'],
+        ['2', 'Chỉ tiêu 02', '200', 'Thêm/xóa hàng & cột ngay trên thanh bảng'],
+        ['3', 'Chỉ tiêu 03', '300', 'Hỗ trợ xuất trực tiếp ra PowerPoint (.pptx)'],
+      ],
+    },
+  };
+}
+
+export function createChartFreeformBlock(kind: ChartKind = 'grouped-bar'): FreeformBlock {
+  const id = `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  if (kind === 'donut') {
+    return {
+      id,
+      kind: 'chart',
+      x: 96,
+      y: 84,
+      width: 500,
+      height: 312,
+      chartConfig: {
+        kind: 'donut',
+        labels: ['Công nghệ', 'Viễn thông', 'Giáo dục & Khác'],
+        yAxisUnit: '%',
+        decimals: 1,
+        series: [
+          {
+            name: 'Cơ cấu Doanh thu 2025',
+            color: '#0066B3',
+            values: [63.4, 27.8, 8.8],
+            unit: '%',
+          },
+        ],
+      },
+    };
+  }
+  if (kind === 'line') {
+    return {
+      id,
+      kind: 'chart',
+      x: 96,
+      y: 84,
+      width: 560,
+      height: 312,
+      chartConfig: {
+        kind: 'line',
+        labels: ['2021', '2022', '2023', '2024', '2025'],
+        yAxisUnit: '%',
+        decimals: 2,
+        series: [
+          {
+            name: 'Biên LN gộp',
+            color: '#0066B3',
+            values: [38.23, 39.01, 38.62, 37.71, 36.92],
+            unit: '%',
+          },
+          {
+            name: 'Biên LNST (ROS)',
+            color: '#F37021',
+            values: [15.0, 14.75, 14.8, 15.0, 16.02],
+            unit: '%',
+          },
+        ],
+      },
+    };
+  }
+  if (kind === 'horizontal-bar') {
+    return {
+      id,
+      kind: 'chart',
+      x: 96,
+      y: 84,
+      width: 560,
+      height: 312,
+      chartConfig: {
+        kind: 'horizontal-bar',
+        labels: ['Công nghệ', 'Viễn thông', 'Giáo dục & Khác'],
+        yAxisUnit: 'tỷ đồng',
+        decimals: 0,
+        series: [
+          {
+            name: 'Doanh thu 2025',
+            color: '#0066B3',
+            values: [44475, 19507, 6132],
+            unit: 'tỷ đồng',
+          },
+        ],
+      },
+    };
+  }
+  if (kind === 'waterfall') {
+    return {
+      id,
+      kind: 'chart',
+      x: 96,
+      y: 84,
+      width: 580,
+      height: 312,
+      chartConfig: {
+        kind: 'waterfall',
+        labels: ['LNTT 2024', 'LN cốt lõi', 'Tài chính', 'CTLK & Khác', 'LNTT 2025'],
+        yAxisUnit: 'tỷ đồng',
+        decimals: 0,
+        series: [
+          {
+            name: 'Cầu nối LNTT',
+            color: '#0066B3',
+            values: [11070, 480, 1181, 313, 13044],
+            unit: 'tỷ đồng',
+          },
+        ],
+      },
+    };
+  }
+  return {
+    id,
+    kind: 'chart',
+    x: 96,
+    y: 84,
+    width: 560,
+    height: 312,
+    chartConfig: {
+      kind: 'grouped-bar',
+      labels: ['2021', '2022', '2023', '2024', '2025'],
+      yAxisUnit: 'tỷ đồng',
+      decimals: 0,
+      series: [
+        {
+          name: 'Doanh thu thuần',
+          color: '#0066B3',
+          values: [35657, 44010, 52618, 62849, 70113],
+          unit: 'tỷ đồng',
+        },
+        {
+          name: 'Lợi nhuận sau thuế',
+          color: '#F37021',
+          values: [5349, 6491, 7788, 9427, 11232],
+          unit: 'tỷ đồng',
+        },
+      ],
+    },
+  };
+}
+
 export function createFreeformBlock(
-  kind: 'text' | 'image' | 'chart' | 'icon' | 'gif'
+  kind: 'text' | 'image' | 'chart' | 'icon' | 'gif' | 'table'
 ): FreeformBlock {
   if (kind === 'icon') {
     return createIconFreeformBlock();
   }
   if (kind === 'gif') {
     return createGifFreeformBlock({ gifUrl: '' });
+  }
+  if (kind === 'table') {
+    return createTableFreeformBlock('blank');
+  }
+  if (kind === 'chart') {
+    return createChartFreeformBlock('grouped-bar');
   }
   const id = `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   if (kind === 'text') {
@@ -652,40 +988,16 @@ export function createFreeformBlock(
       textStyle: { fontSize: 'md', bold: true, color: '#061B3A', align: 'left' },
     };
   }
-  if (kind === 'image') {
-    return {
-      id,
-      kind: 'image',
-      x: 132,
-      y: 132,
-      width: 360,
-      height: 240,
-      imageKey: 'boardroom',
-      imageCaption: 'Khung ảnh FPT mới — Nhấp để tải ảnh hoặc dán link',
-      imageFit: 'cover',
-    };
-  }
   return {
     id,
-    kind: 'chart',
-    x: 120,
-    y: 120,
-    width: 480,
-    height: 300,
-    chartConfig: {
-      kind: 'donut',
-      labels: ['Công nghệ', 'Viễn thông', 'Giáo dục & Khác'],
-      yAxisUnit: '%',
-      decimals: 1,
-      series: [
-        {
-          name: 'Cơ cấu Doanh thu 2025',
-          color: '#0066B3',
-          values: [63.4, 27.8, 8.8],
-          unit: '%',
-        },
-      ],
-    },
+    kind: 'image',
+    x: 132,
+    y: 132,
+    width: 360,
+    height: 240,
+    imageKey: 'boardroom',
+    imageCaption: 'Khung ảnh FPT mới — Nhấp để tải ảnh hoặc dán link',
+    imageFit: 'cover',
   };
 }
 

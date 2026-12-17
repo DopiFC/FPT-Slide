@@ -8,7 +8,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'comparison-grid',
     theme: 'muted',
-    kicker: '4.4.1. Tăng trưởng và chuyển dịch cơ cấu dịch vụ · Bảng 4.6',
+    kicker: 'Tăng trưởng và chuyển dịch cơ cấu dịch vụ · Bảng 4.6',
     title: 'CNTT Nước ngoài Gánh 92,6% LNTT Công nghệ, Biên Cao gấp 3,2 lần Nội địa',
     subtitle: 'Trong khi CNTT nước ngoài đạt biên LNTT 15,45% (+14,6% LNTT), CNTT trong nước giảm −4,5% LNTT do đầu tư nền tảng chiến lược và AI Factory.',
     comparison: {
@@ -84,7 +84,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'data-chart',
     theme: 'light',
-    kicker: '4.4.2. Phân tích biến động lợi nhuận · Bảng 4.7 (Biểu đồ Cầu nối)',
+    kicker: 'Phân tích biến động lợi nhuận · Bảng 4.7 (Biểu đồ Cầu nối)',
     title: 'Cầu nối LNTT 2024 → 2025: Lãi Thuần Tài chính Đóng góp 59,8% Mức Tăng',
     subtitle: 'LNTT tăng +1.973.967 triệu đồng (từ 11.069.666 lên 13.043.633), trong đó hoạt động cốt lõi sau CPBH–CPQL chỉ tăng +480.197 triệu đồng.',
     chart: {
@@ -138,7 +138,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'ecosystem-matrix',
     theme: 'muted',
-    kicker: '4.4.2. Đối chiếu Chi tiết Bảng 4.7 & Bảng 4.8 (2024 vs 2025)',
+    kicker: 'Đối chiếu Chi tiết Bảng 4.7 & Bảng 4.8 (2024 vs 2025)',
     title: 'Biên Lợi nhuận Cốt lõi Giảm −1,05 đ.% dù Biên LNTT Tăng +0,99 đ.%',
     subtitle: 'Trên BCTC Việt Nam, LN thuần từ HĐKD gồm cả lãi tài chính và lãi CTLK nên cần bóc tách riêng để đánh giá sức mạnh cạnh tranh cốt lõi.',
     matrix: {
@@ -183,7 +183,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '4.4.3 & 4.4.4. Cơ chế tác động cạnh tranh, AI hai chiều & Dòng tiền · Bảng 4.9',
+    kicker: 'Cơ chế tác động cạnh tranh, AI hai chiều & Dòng tiền · Bảng 4.9',
     title: 'Tổng hợp 7 Yếu tố Ảnh hưởng đến Lợi nhuận và Dòng tiền Tập đoàn',
     subtitle: 'AI giúp năng suất CNTT nước ngoài tăng +8,2% (FPT, 2026a) nhưng cũng gây áp lực đơn giá và đòi hỏi đầu tư GPU; Capex 2025 tăng +55,65%.',
     matrix: {
@@ -199,12 +199,12 @@ export const slidesPart3: SlideData[] = [
           ['Điều khoản hợp đồng', 'Ổn định nguồn việc và dòng tiền dự án', 'Nghiệm thu chậm, thu tiền chậm, tăng chi phí tài trợ'],
         ],
         compact: true,
-        footnote: 'Nguồn: Bảng 4.9 & Mục 4.4.3–4.4.4 — FPT (2026a), Nhóm 5 tổng hợp. Hợp đồng cố định sợ vượt giờ; hợp đồng T&M sợ AI giảm số giờ tính phí.',
+        footnote: 'Nguồn: Bảng 4.9 — FPT (2026a), Nhóm 5 tổng hợp. Hợp đồng cố định sợ vượt giờ; hợp đồng T&M sợ AI giảm số giờ tính phí.',
       },
       summaryPoints: [
         'AI tác động 2 chiều: tăng +8,2% năng suất CNTT nước ngoài không đồng nghĩa tổng chi phí giảm 8,2% — phải đo tiết kiệm ròng sau chi phí công nghệ.',
         'Đòn bẩy hoạt động cao ở Viễn thông/IDC/Giáo dục: mở rộng công suất trước khi có khách thuê sẽ lập tức kéo giảm lợi nhuận do khấu hao.',
-        'Kỷ luật vốn (4.4.4): vòng quay TS giảm (0,88), DSO tăng (60,57 ngày), Capex +55,65% ⇒ bắt buộc thẩm định NPV/IRR và kiểm soát công nợ.',
+        'Kỷ luật vốn & dòng tiền: vòng quay TS giảm (0,88), DSO tăng (60,57 ngày), Capex +55,65% ⇒ bắt buộc thẩm định NPV/IRR và kiểm soát công nợ.',
       ],
     },
     speakerNotes: [
@@ -220,7 +220,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'split-image',
     theme: 'muted',
-    kicker: '4.5. Cập nhật năm 2026 · Thay đổi phạm vi hợp nhất kế toán',
+    kicker: 'Cập nhật năm 2026 · Thay đổi phạm vi hợp nhất kế toán',
     title: 'Từ 01/01/2026: Chuyển FPT Telecom sang Phương pháp Vốn Chủ Sở hữu',
     subtitle: 'CBTT ngày 18/03/2026 gắn với chuyển giao quyền đại diện vốn Nhà nước và củng cố vai trò Bộ Công an tại FPT Telecom (FPT, 2026b).',
     splitMedia: {
@@ -260,7 +260,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Lợi thế Ngành, Cạnh tranh & Cập nhật 2026',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '4.5. Bảng 4.10 (công bố 18/11/2026) & 4.6. Kết luận Câu 4',
+    kicker: 'Kết quả 10 Tháng 2026 (Bảng 4.10) & Kết luận Câu 4',
     title: 'Kết quả 10 Tháng 2026: LNTT +16,8%, Ký mới +20,8% & AI Bứt phá +50,4%',
     subtitle: 'Tăng trưởng so với cùng kỳ 2025 đã điều chỉnh theo phương pháp VCSH cho FPT Telecom; AI/Data Analytics đạt 3.291.860 triệu đồng.',
     matrix: {
@@ -282,7 +282,7 @@ export const slidesPart3: SlideData[] = [
       summaryPoints: [
         'Hiệu ứng tỷ giá Nhật Bản rõ nét: tăng +23,9% tính bằng đồng Yên (JPY) nhưng chỉ còn +17,7% khi quy đổi ra VND.',
         'AI/Data Analytics tăng mạnh +50,4% (3.291.860 triệu đồng), nhưng doanh thu AI tăng nhanh chưa đồng nghĩa biên lợi nhuận cao ngay lập tức.',
-        'Kết luận 4.6: Ưu tiên hàng đầu của FPT là nâng giá trị dịch vụ, bảo vệ biên dự án, kỷ luật đầu tư và chất lượng dòng tiền thay vì chỉ mở rộng doanh thu.',
+        'Kết luận Câu 4: Ưu tiên hàng đầu của FPT là nâng giá trị dịch vụ, bảo vệ biên dự án, kỷ luật đầu tư và chất lượng dòng tiền thay vì chỉ mở rộng doanh thu.',
       ],
     },
     speakerNotes: [
@@ -305,10 +305,10 @@ export const slidesPart3: SlideData[] = [
       chapterIndex: '05',
       sectionBadge: 'Bảng 5.1 – 5.3 · Kết luận & 17 Tài liệu',
       topics: [
-        '5.1 & 5.2. Rủi ro chiến lược, thị trường, AI, nhân lực & thực hiện dự án',
-        '5.3 – 5.5. Rủi ro tín dụng, thanh khoản, tỷ giá, lãi suất, đầu tư & an ninh mạng',
-        '5.6. Lượng hóa 6 tình huống độ nhạy tài chính trên cơ sở 2025 (Bảng 5.1)',
-        '5.7 & 5.8. Mục tiêu quản trị đo lường (Bảng 5.2) & Cơ chế giám sát (Bảng 5.3)',
+        'Rủi ro chiến lược, thị trường, công nghệ AI, nhân lực và quản trị thực hiện dự án',
+        'Rủi ro tín dụng thương mại, thanh khoản, tỷ giá, lãi suất, đầu tư dài hạn và an ninh mạng',
+        'Lượng hóa 6 kịch bản kiểm tra độ nhạy tài chính trên cơ sở BCTC 2025 (Bảng 5.1)',
+        'Mục tiêu quản trị rủi ro đo lường được (Bảng 5.2) và cơ chế giám sát 3 tuyến phòng thủ',
       ],
     },
     speakerNotes: [
@@ -323,13 +323,13 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'interactive-tabs',
     theme: 'light',
-    kicker: '5.1 & 5.2. Rủi ro Chiến lược, Công nghệ AI và Nhân lực – Dự án',
+    kicker: 'Rủi ro Chiến lược, Công nghệ AI và Nhân lực – Dự án',
     title: 'Quản trị Chuỗi “Thị trường – Công nghệ AI – Nhân sự – Biên Dự án”',
     subtitle: 'CNTT nước ngoài chiếm ~50% doanh thu (35.382.000 triệu đồng) và nghĩa vụ phải trả người lao động tăng gần gấp đôi lên 5.724.811 triệu đồng.',
     tabs: [
       {
         id: 'strat-market',
-        label: '5.1. Chiến lược & Thị trường',
+        label: 'Chiến lược & Thị trường',
         metricLabel: 'Quy mô CNTT nước ngoài 2025',
         metricValue: '35.382.000 triệu đồng (~50% DT)',
         summary: 'Phụ thuộc chi tiêu CNTT khách hàng và biến động thương mại khiến doanh thu & mức sử dụng nhân lực nhạy cảm khi khách cắt giảm ngân sách.',
@@ -343,7 +343,7 @@ export const slidesPart3: SlideData[] = [
       },
       {
         id: 'tech-ai',
-        label: '5.1. Công nghệ & AI Factory',
+        label: 'Công nghệ & AI Factory',
         metricLabel: 'Rủi ro thương mại hóa AI',
         metricValue: 'Tự động hóa & Khấu hao',
         summary: 'Công cụ AI tự động hóa làm giảm tác vụ lặp lại (đe dọa hợp đồng tính giờ), còn đầu tư công nghệ lệch nhu cầu tạo gánh nặng khấu hao.',
@@ -357,7 +357,7 @@ export const slidesPart3: SlideData[] = [
       },
       {
         id: 'hr-project',
-        label: '5.2. Nhân lực & Thực hiện Dự án',
+        label: 'Nhân lực & Thực hiện Dự án',
         metricLabel: 'Phải trả người lao động 2021 → 2025',
         metricValue: '2.926.229 → 5.724.811 triệu đồng',
         summary: 'Thiếu kỹ sư AI, dữ liệu, an ninh mạng, ngoại ngữ đẩy chi phí tuyển dụng/lương; sai sót ước lượng dự án giá cố định trực tiếp ăn mòn biên.',
@@ -383,7 +383,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'split-image',
     theme: 'muted',
-    kicker: '5.3. Rủi ro tín dụng thương mại và thanh khoản',
+    kicker: 'Rủi ro tín dụng thương mại và thanh khoản',
     title: 'Kiểm soát Tuổi nợ Phải thu & Dự báo Dòng tiền 13 Tuần',
     subtitle: 'Phải thu khách hàng tăng +105,0% (2021–2025) vượt doanh thu (+96,6%); dự phòng khó đòi đạt 586.167 triệu đồng và vay ngắn hạn chiếm 91,0%.',
     splitMedia: {
@@ -422,7 +422,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'comparison-grid',
     theme: 'light',
-    kicker: '5.4. Rủi ro tỷ giá, lãi suất và đầu tư tài chính',
+    kicker: 'Rủi ro tỷ giá, lãi suất và đầu tư tài chính',
     title: 'Phòng ngừa Vị thế Ngoại tệ Ròng, Lãi suất & Danh mục Dự phòng 2.667.028 triệu đồng',
     subtitle: 'Dư nợ vay 2025 tăng +41,0% đẩy chi phí lãi vay lên 809.760 triệu đồng; dự phòng tổn thất đầu tư dài hạn 2025 đạt 2.667.028 triệu đồng.',
     comparison: {
@@ -498,7 +498,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'split-image',
     theme: 'muted',
-    kicker: '5.5. Rủi ro đầu tư dài hạn, an ninh mạng và tuân thủ',
+    kicker: 'Rủi ro đầu tư dài hạn, an ninh mạng và tuân thủ',
     title: 'Kỷ luật Thẩm định NPV/IRR cho Hạ tầng AI–IDC & An toàn Thông tin',
     subtitle: 'Chi đầu tư tài sản dài hạn năm 2025 tăng +55,6% lên 5.097.919 triệu đồng trong khi hiệu suất tài sản giảm — đòi hỏi kiểm soát tốc độ giải ngân và bảo mật.',
     splitMedia: {
@@ -538,7 +538,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'data-chart',
     theme: 'light',
-    kicker: '5.6. Lượng hóa tình huống rủi ro tài chính · Bảng 5.1',
+    kicker: 'Lượng hóa tình huống rủi ro tài chính · Bảng 5.1',
     title: 'Kiểm tra Độ nhạy 2025: Biên Gộp (−1 đ.%) Tác động Gấp 3,3 lần Lãi suất (+1 đ.%)',
     subtitle: 'Các cú sốc độc lập tính trước thuế trên BCTC 2025 (không cộng cơ học); nhờ vị thế tiền ròng, lãi suất tăng +1 đ.% lại tạo tác động ròng +109.949 triệu đồng.',
     chart: {
@@ -599,7 +599,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'ecosystem-matrix',
     theme: 'muted',
-    kicker: '5.7. Mục tiêu quản trị và hành động ưu tiên · Bảng 5.2',
+    kicker: 'Mục tiêu quản trị và hành động ưu tiên · Bảng 5.2',
     title: '5 Mục tiêu Quản trị Rủi ro Đo lường được cho Giai đoạn Tới',
     subtitle: 'Chuyển hóa kết quả kiểm tra độ nhạy thành ngưỡng mục tiêu định lượng rõ ràng, trong đó rút DSO dưới 55 ngày giải phóng ~1.069.941 triệu đồng VLĐ.',
     matrix: {
@@ -634,7 +634,7 @@ export const slidesPart3: SlideData[] = [
     chapterTitle: 'Quản trị Rủi ro, Kết luận & Tài liệu',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '5.8. Tổ chức thực hiện và giám sát rủi ro · Bảng 5.3',
+    kicker: 'Tổ chức thực hiện và giám sát rủi ro · Bảng 5.3',
     title: 'Cơ chế Giám sát Rủi ro Theo Chỉ tiêu (KRI) & Mô hình 3 Tuyến Phòng thủ',
     subtitle: 'Xác định ngưỡng cảnh báo theo mức chịu đựng rủi ro do HĐQT phê duyệt, gắn trách nhiệm rõ từng đơn vị chủ trì và thời hạn xử lý.',
     matrix: {

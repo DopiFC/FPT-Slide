@@ -43,35 +43,35 @@ export const slidesPart1: SlideData[] = [
           marker: 'Câu 1',
           title: 'Tổng hợp thông tin BCTC',
           subtitle: 'Giới thiệu doanh nghiệp, quy ước số liệu & Bảng 1.1 các chỉ tiêu chủ yếu 2021–2025',
-          metric: 'Mục 1.1 – 1.3',
+          metric: 'Nền tảng & Quy mô',
           accent: 'blue',
         },
         {
           marker: 'Câu 2',
           title: 'Tỷ trọng & Xu hướng',
           subtitle: 'Phân tích dọc, phân tích ngang, chỉ số định gốc (2021=100) & tự tài trợ',
-          metric: 'Mục 2.1 – 2.3',
+          metric: 'Cơ cấu & Xu hướng',
           accent: 'orange',
         },
         {
           marker: 'Câu 3',
           title: 'Năng lực Tài chính',
           subtitle: 'Thanh khoản, cơ cấu vốn, vòng quay, sinh lời, chất lượng dòng tiền & DuPont',
-          metric: 'Mục 3.1 – 3.7',
+          metric: '6 Nhóm Chỉ tiêu',
           accent: 'green',
         },
         {
           marker: 'Câu 4',
           title: 'Ngành, Cạnh tranh & 2026',
           subtitle: 'Lợi thế 3 khối, đối thủ, Porter 5 Forces, cầu nối LNTT & cập nhật 10T/2026',
-          metric: 'Mục 4.1 – 4.6',
+          metric: 'Ngành & Cập nhật 2026',
           accent: 'blue',
         },
         {
           marker: 'Câu 5',
           title: 'Rủi ro, Giải pháp & Kết luận',
           subtitle: '5 nhóm rủi ro, kiểm tra độ nhạy 2025, mục tiêu đo lường & 3 tuyến phòng thủ',
-          metric: 'Mục 5.1 – 5.8',
+          metric: 'Rủi ro & Hành động',
           accent: 'orange',
         },
       ],
@@ -106,10 +106,10 @@ export const slidesPart1: SlideData[] = [
       chapterIndex: '01',
       sectionBadge: '3 phần nội dung · Bảng 1.1 & Biểu đồ 1.1',
       topics: [
-        '1.1. Giới thiệu Công ty Cổ phần FPT và 3 khối kinh doanh',
-        '1.2. Nguồn số liệu hợp nhất và quy ước tính toán thống nhất',
-        '1.3. Tổng hợp các chỉ tiêu tài chính chủ yếu 2021–2025 (Bảng 1.1)',
-        'Nhận diện 4 vấn đề trọng tâm cần làm rõ ở các câu tiếp theo',
+        'Giới thiệu Công ty Cổ phần FPT và mô hình hệ sinh thái 3 khối kinh doanh',
+        'Nguồn dữ liệu BCTC hợp nhất 2021–2025 và quy ước tính toán thống nhất',
+        'Tổng hợp quy mô tài sản, kết quả kinh doanh và dòng tiền chủ yếu (Bảng 1.1)',
+        'Nhận diện 4 điểm nhấn tài chính trọng tâm cần đào sâu ở các chương tiếp theo',
       ],
     },
     speakerNotes: [
@@ -125,7 +125,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Tổng hợp thông tin Báo cáo Tài chính',
     layout: 'split-image',
     theme: 'light',
-    kicker: '1.1. Giới thiệu doanh nghiệp · HOSE: FPT',
+    kicker: 'Giới thiệu doanh nghiệp · HOSE: FPT',
     title: 'Công ty Cổ phần FPT: Quy mô Hợp nhất & Dấu ấn Toàn cầu',
     subtitle: 'Thành lập ngày 13/09/1988, niêm yết trên HOSE ngày 13/12/2006 với mã FPT; doanh thu hợp nhất năm 2025 đạt 70.112.825 triệu đồng.',
     splitMedia: {
@@ -165,7 +165,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Tổng hợp thông tin Báo cáo Tài chính',
     layout: 'interactive-tabs',
     theme: 'muted',
-    kicker: '1.1. Mô hình tổ chức hoạt động của Tập đoàn FPT',
+    kicker: 'Mô hình tổ chức hoạt động của Tập đoàn FPT',
     title: 'Ba Khối Kinh doanh Trụ cột Tạo nên Hệ sinh thái FPT',
     subtitle: 'Bấm chuyển từng khối để xem đơn vị thành viên trực thuộc, lĩnh vực hoạt động và đóng góp doanh thu năm 2025.',
     tabs: [
@@ -225,7 +225,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Tổng hợp thông tin Báo cáo Tài chính',
     layout: 'comparison-grid',
     theme: 'light',
-    kicker: '1.2. Nguồn số liệu và quy ước tính toán',
+    kicker: 'Nguồn số liệu và quy ước tính toán',
     title: 'Chuẩn hóa Dữ liệu Hợp nhất & Quy ước Phân tích Toàn bài',
     subtitle: 'Đảm bảo tính nhất quán tuyệt đối giữa BCTC hợp nhất 2021–2025, số liệu theo khối, đối thủ và cập nhật 10 tháng 2026.',
     comparison: {
@@ -291,7 +291,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Tổng hợp thông tin Báo cáo Tài chính',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '1.3. Tổng hợp các chỉ tiêu tài chính chủ yếu · Bảng 1.1 (Phần 1/2)',
+    kicker: 'Tổng hợp các chỉ tiêu tài chính chủ yếu · Bảng 1.1 (Phần 1/2)',
     title: 'Quy mô Tài sản & Nguồn vốn FPT Mở rộng Bền vững 2021–2025',
     subtitle: 'Tổng tài sản tăng bình quân 13,2%/năm lên 88.141.992 triệu đồng; Vốn chủ sở hữu tăng 19,5%/năm, gấp 2,3 lần tốc độ tăng nợ.',
     matrix: {
@@ -328,7 +328,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Tổng hợp thông tin Báo cáo Tài chính',
     layout: 'data-chart',
     theme: 'muted',
-    kicker: '1.3. Biểu đồ 1.1 & Kết quả Kinh doanh · Bảng 1.1 (Phần 2/2)',
+    kicker: 'Biểu đồ 1.1 & Kết quả Kinh doanh · Bảng 1.1 (Phần 2/2)',
     title: 'Doanh thu Thuần Gần Gấp đôi, LNST & EPS Tăng trên 20%/năm',
     subtitle: 'Doanh thu tăng từ 35.657.263 lên 70.112.825 triệu đồng (CAGR 18,4%); LNST tăng 20,4%/năm nhưng LN gộp chỉ tăng 17,4%/năm.',
     chart: {
@@ -388,7 +388,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Tổng hợp thông tin Báo cáo Tài chính',
     layout: 'data-chart',
     theme: 'light',
-    kicker: '1.3. Lưu chuyển tiền tệ (Bảng 1.1) & 4 Vấn đề Trọng tâm',
+    kicker: 'Lưu chuyển tiền tệ (Bảng 1.1) & 4 Vấn đề Trọng tâm',
     title: 'Dòng tiền Kinh doanh Dương cả 5 năm, Đạt Tổng 42.250.443 triệu đồng',
     subtitle: 'Tổng CFO 5 năm vượt tổng LNST (40.288.456 triệu đồng); Tiền cuối kỳ tăng đều từ 5.417.845 lên 10.522.106 triệu đồng (CAGR 18,1%).',
     chart: {
@@ -461,10 +461,10 @@ export const slidesPart1: SlideData[] = [
       chapterIndex: '02',
       sectionBadge: 'Bảng 2.1 – 2.13 & Biểu đồ 2.1',
       topics: [
-        '2.1. Phân tích dọc: BCĐKT, Kết quả kinh doanh & Lưu chuyển tiền tệ',
-        '2.2. Phân tích ngang: Chênh lệch tuyệt đối, tốc độ tăng liên hoàn & định gốc',
-        '2.2.4. Khả năng tự tài trợ: Dòng tiền sau đầu tư dài hạn và cổ tức',
-        '2.3. Kết luận hai bước chuyển cơ cấu & dấu hiệu phân kỳ năm 2025',
+        'Phân tích dọc: Cơ cấu tài sản – nguồn vốn, chi phí và dòng tiền trên 100 đồng doanh thu',
+        'Phân tích ngang: Chênh lệch tuyệt đối và tốc độ tăng trưởng liên hoàn 2021–2025',
+        'Xu hướng định gốc (2021 = 100) và năng lực tự tài trợ sau đầu tư, cổ tức',
+        'Tổng kết hai bước chuyển cơ cấu tài chính & dấu hiệu phân kỳ lợi nhuận – dòng tiền 2025',
       ],
     },
     speakerNotes: [
@@ -546,7 +546,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Phân tích Tỷ trọng & Xu hướng',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '2.1.1. Phân tích dọc Bảng Cân đối Kế toán · Bảng 2.1',
+    kicker: 'Phân tích dọc Bảng Cân đối Kế toán · Bảng 2.1',
     title: 'Tỷ trọng Tài sản & Nguồn vốn (% Tổng Tài sản): TSNH Đạt 65,96%',
     subtitle: 'Tiền và đầu tư tài chính ngắn hạn chiếm 45,56% tổng tài sản năm 2025 (~96,7% nợ ngắn hạn); nợ phải trả ổn định quanh 50%.',
     matrix: {
@@ -589,7 +589,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Phân tích Tỷ trọng & Xu hướng',
     layout: 'data-chart',
     theme: 'muted',
-    kicker: '2.1.1. Trực quan hóa Cơ cấu Nguồn vốn (Bảng 2.1)',
+    kicker: 'Trực quan hóa Cơ cấu Nguồn vốn (Bảng 2.1)',
     title: 'Cơ cấu Nguồn vốn: Tỷ trọng Vốn Chủ Sở hữu Tăng từ 39,89% lên 49,63%',
     subtitle: 'Tỷ trọng nợ giảm mạnh 9,20 đ.% trong năm 2022 và duy trì ổn định quanh mốc 50% ba năm liên tiếp.',
     chart: {
@@ -654,7 +654,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Phân tích Tỷ trọng & Xu hướng',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '2.1.2. Phân tích dọc Báo cáo KQKD · Bảng 2.2',
+    kicker: 'Phân tích dọc Báo cáo KQKD · Bảng 2.2',
     title: 'Chi phí và Lợi nhuận trên 100 đồng Doanh thu Thuần (%)',
     subtitle: 'Giá vốn tăng từ 60,99% (2022) lên 63,08% (2025), nhưng CP quản lý giảm 2,81 đ.% và tài chính ròng dương 1,87 đ.% đã kéo biên LNST lên 16,02%.',
     matrix: {
@@ -697,7 +697,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Phân tích Tỷ trọng & Xu hướng',
     layout: 'data-chart',
     theme: 'muted',
-    kicker: '2.1.2. Biểu đồ 2.1 · Diễn biến Biên Lợi nhuận 2021–2025',
+    kicker: 'Biểu đồ 2.1 · Diễn biến Biên Lợi nhuận 2021–2025',
     title: 'Nghịch lý Biên Lợi nhuận: Biên Gộp Giảm 3 năm, Biên LNST Đạt Đỉnh 16,02%',
     subtitle: 'Trên cùng quy mô 100 đồng doanh thu, giá vốn năm 2025 tiêu tốn thêm 2,09 đồng so với đỉnh biên gộp 2022.',
     chart: {
@@ -756,7 +756,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Phân tích Tỷ trọng & Xu hướng',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '2.1.3. Phân tích dọc Báo cáo Lưu chuyển Tiền tệ · Bảng 2.3 & Bảng 2.4',
+    kicker: 'Phân tích dọc Báo cáo Lưu chuyển Tiền tệ · Bảng 2.3 & Bảng 2.4',
     title: 'Dòng tiền trên 100 đồng Doanh thu & Mức chuyển Lợi nhuận thành Tiền',
     subtitle: 'Tỷ lệ Tiền kinh doanh / LNST giảm mạnh từ 124,15% (2024) xuống 90,24% (2025) do phải thu hút tiền và thuế TNDN thực nộp tăng.',
     matrix: {
@@ -797,7 +797,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Phân tích Tỷ trọng & Xu hướng',
     layout: 'ecosystem-matrix',
     theme: 'muted',
-    kicker: '2.2.1. Phân tích ngang Bảng Cân đối · Bảng 2.5 & Bảng 2.6',
+    kicker: 'Phân tích ngang Bảng Cân đối · Bảng 2.5 & Bảng 2.6',
     title: 'Biến động Tài sản & Nguồn vốn So với Năm Liền trước (triệu đồng & %)',
     subtitle: 'Sau nhịp thu hẹp −3,81% năm 2022, tổng tài sản tăng tốc liên tục 3 năm: +16,71% (2023), +19,44% (2024) và +22,42% (2025).',
     matrix: {
@@ -842,7 +842,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Phân tích Tỷ trọng & Xu hướng',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '2.2.1. Giải mã Động lực Tăng Tài sản & Nguồn vốn · Bảng 2.7',
+    kicker: 'Giải mã Động lực Tăng Tài sản & Nguồn vốn · Bảng 2.7',
     title: 'Quy mô 8 Khoản mục Giải thích Biến động BCĐKT (triệu đồng)',
     subtitle: 'Năm 2025, ĐTTC ngắn hạn (+7.845.773) và Phải thu ngắn hạn (+3.020.493) đóng góp tới 67,3% tổng mức tăng tài sản (+16.141.996 triệu đồng).',
     matrix: {
@@ -882,7 +882,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Phân tích Tỷ trọng & Xu hướng',
     layout: 'ecosystem-matrix',
     theme: 'muted',
-    kicker: '2.2.2. Biến động Kết quả Hoạt động Kinh doanh · Bảng 2.8 & Bảng 2.9',
+    kicker: 'Biến động Kết quả Hoạt động Kinh doanh · Bảng 2.8 & Bảng 2.9',
     title: 'Chênh lệch & Tốc độ Tăng KQKD qua 4 Kỳ So sánh (22/21 → 25/24)',
     subtitle: 'Năm 2024 đạt mức tăng doanh thu tuyệt đối lớn nhất (+10.230.893 triệu đồng); năm 2025 doanh thu chậm lại (+11,56%) nhưng LNST vẫn tăng +19,15%.',
     matrix: {
@@ -925,7 +925,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Phân tích Tỷ trọng & Xu hướng',
     layout: 'ecosystem-matrix',
     theme: 'light',
-    kicker: '2.2.3. Biến động Lưu chuyển Tiền tệ · Bảng 2.10 & Bảng 2.11',
+    kicker: 'Biến động Lưu chuyển Tiền tệ · Bảng 2.10 & Bảng 2.11',
     title: 'Quy mô Dòng tiền Có dấu (2021–2025) & Chênh lệch 25/24 (triệu đồng)',
     subtitle: 'CFO đạt đỉnh 11.703.777 triệu đồng năm 2024 rồi giảm −1.567.733 triệu đồng năm 2025 do thuế thực nộp và biến động phải thu tăng chi mạnh.',
     matrix: {
@@ -964,7 +964,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Phân tích Tỷ trọng & Xu hướng',
     layout: 'data-chart',
     theme: 'muted',
-    kicker: '2.2.4. Xu hướng Định gốc (Năm 2021 = 100) · Bảng 2.12',
+    kicker: 'Xu hướng Định gốc (Năm 2021 = 100) · Bảng 2.12',
     title: 'Chỉ số Định gốc 2025: LNST (210,0) & Phải thu (209,3) Vượt xa CFO (173,6)',
     subtitle: 'Trên cùng nền năm 2021 = 100, lợi nhuận sau thuế và phải thu ngắn hạn đều tăng hơn gấp đôi, trong khi CFO tăng chậm hơn đáng kể.',
     chart: {
@@ -1036,7 +1036,7 @@ export const slidesPart1: SlideData[] = [
     chapterTitle: 'Phân tích Tỷ trọng & Xu hướng',
     layout: 'data-chart',
     theme: 'light',
-    kicker: '2.2.4. Khả năng Tự tài trợ (Bảng 2.13) & 2.3. Kết luận Câu 2',
+    kicker: 'Khả năng Tự tài trợ (Bảng 2.13) & Kết luận Câu 2',
     title: 'Tiền còn lại Sau Đầu tư & Cổ tức Thu hẹp còn 464.371 triệu đồng năm 2025',
     subtitle: 'CFO 10.136.044 đủ trang trải Capex 5.097.919 và Cổ tức 4.573.754 triệu đồng, nhưng cộng cả đầu tư tài chính thì CFO + CFI âm 1.488.700 triệu đồng.',
     chart: {
@@ -1076,7 +1076,7 @@ export const slidesPart1: SlideData[] = [
           accent: 'orange',
         },
         {
-          label: 'Hai bước chuyển (Kết luận 2.3)',
+          label: 'Hai bước chuyển cơ cấu (Kết luận Câu 2)',
           value: '2022 vs 2023–2025',
           text: '2022 thu hẹp ĐTTC NH & trả nợ; từ 2023 mở rộng lại với tỷ trọng nợ ~50%, nhưng 2025 tăng tài sản dồn vào ĐTTC NH & phải thu.',
           accent: 'blue',
